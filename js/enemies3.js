@@ -384,12 +384,12 @@
       }
     } else if (e.state === "windCharge") {
       // head down, pawing the ground, tracking you until the last moment
-      if (e.st < 0.65) e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 5);
+      if (e.st < 0.5) e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 5);      // locks on a little earlier: a late sidestep beats it
       if (Math.random() < 0.35) Combat.addPart({ x: e.x - Math.cos(e.aim) * 10 + rnd(-4, 4), y: e.y, vx: -Math.cos(e.aim) * rnd(20, 60), vy: rnd(-30, -10), g: 120, life: 0.5, col: css(R().soil[4]), size: 2, kind: "smoke" });
       if (e.st > 0.9) { e.state = "charge"; e.st = 0; e.hitSet = {}; e.dist0 = d; sfx(api, "bruteCharge"); }
     } else if (e.state === "charge") {
       // the ram: straight through, and anything in the way is thrown aside
-      const sp = 250 * Math.min(1, 0.4 + e.st * 3);
+      const sp = 228 * Math.min(1, 0.4 + e.st * 3);
       e.moving = tryMove(e, Math.cos(e.aim) * sp * dt, Math.sin(e.aim) * sp * dt);
       if (hitAny(e, e.x + Math.cos(e.aim) * 10, e.y - 14, 20, 2, e.hitSet, "ram")) Combat.shake = Math.min(1, Combat.shake + 0.35);
       if (Math.random() < 0.6) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y, vx: -Math.cos(e.aim) * 40, vy: rnd(-25, -5), g: 30, life: 0.5, col: css(R().soil[4]), size: 2, kind: "smoke" });
@@ -398,30 +398,30 @@
     } else if (e.state === "skid") { tryMove(e, Math.cos(e.aim) * 120 * (1 - e.st / 0.45) * dt, Math.sin(e.aim) * 120 * (1 - e.st / 0.45) * dt); if (e.st > 0.45) { e.state = "walk"; e.st = 0; e.cd = rnd(1.2, 2); } }
     else if (e.state === "windHook") {
       // the stone fist drawn back across the body
-      e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 4); e.face = Math.cos(e.aim) >= 0 ? 1 : -1;
-      if (e.st > 0.5) { e.state = "hook"; e.st = 0; e.hitSet = {}; e.hooks = (e.hooks || 0) + 1; sfx(api, "bruteHook"); }
+      e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 2.6); e.face = Math.cos(e.aim) >= 0 ? 1 : -1;
+      if (e.st > 0.58) { e.state = "hook"; e.st = 0; e.hitSet = {}; e.hooks = (e.hooks || 0) + 1; sfx(api, "bruteHook"); }
     } else if (e.state === "hook") {
       // a heavy step in and a wide swing of the fist
       const u = Math.min(1, e.st / 0.22);
       tryMove(e, Math.cos(e.aim) * 240 * (1 - u) * dt, Math.sin(e.aim) * 240 * (1 - u) * dt);
-      for (const q of E.alive || []) { const k = keyOf(q); if (e.hitSet[k]) continue; const dq = Math.hypot(q.x - e.x, q.y - e.y); if (dq < 50 && Math.abs(angDiff(Math.atan2(q.y - e.y, q.x - e.x), e.aim)) < 1.1 && q._api.hurt(2, e.x, e.y, "fists")) { e.hitSet[k] = 1; Combat.shake = Math.min(1, Combat.shake + 0.3); } }
+      for (const q of E.alive || []) { const k = keyOf(q); if (e.hitSet[k]) continue; const dq = Math.hypot(q.x - e.x, q.y - e.y); if (dq < 47 && Math.abs(angDiff(Math.atan2(q.y - e.y, q.x - e.x), e.aim)) < 0.98 && q._api.hurt(2, e.x, e.y, "fists")) { e.hitSet[k] = 1; Combat.shake = Math.min(1, Combat.shake + 0.3); } }
       // sometimes the other fist follows straight after
-      if (e.st > 0.3) { if (e.hooks < 2 && Math.random() < 0.55 && d < 90) { e.state = "windHook"; e.st = 0.3; } else { e.hooks = 0; e.state = "walk"; e.st = 0; e.cd = d < 60 ? rnd(0.45, 0.8) : rnd(1.1, 1.8); } }
+      if (e.st > 0.3) { if (e.hooks < 2 && Math.random() < 0.4 && d < 90) { e.state = "windHook"; e.st = 0.2; } else { e.hooks = 0; e.state = "walk"; e.st = 0; e.cd = d < 60 ? rnd(0.45, 0.8) : rnd(1.1, 1.8); } }
     } else if (e.state === "windToss") {
       // tears a slab out of the ground and lifts it overhead, tracking you
       e.aim = toP;
       if (e.st < 0.3 && Math.random() < 0.5) Combat.addPart({ x: e.x + e.face * 8 + rnd(-4, 4), y: e.y, vx: rnd(-30, 30), vy: rnd(-70, -30), g: 240, life: 0.5, col: css(R().soil[4]), size: 2, kind: "debris" });
       if (e.st > 0.75) {
         e.state = "toss"; e.st = 0;
-        const lead = Math.min(0.5, d / 260);
-        L.fx.push({ kind: "rock", x: P.x + (P.vx || 0) * lead + rnd(-6, 6), y: P.y + (P.vy || 0) * lead + rnd(-4, 4), t: 0, dur: 0.85, R: 20, dmg: 2 });
+        const lead = Math.min(0.32, d / 300);
+        L.fx.push({ kind: "rock", x: P.x + (P.vx || 0) * lead + rnd(-6, 6), y: P.y + (P.vy || 0) * lead + rnd(-4, 4), t: 0, dur: 0.95, R: 20, dmg: 2 });
         sfx(api, "throw");
       }
     } else if (e.state === "toss") { if (e.st > 0.45) { e.state = "walk"; e.st = 0; e.cd = rnd(1.2, 2); } }
     else if (e.state === "windSlam") {
       // at the last moment he lunges in, so a guard raised too late doesn't save you
-      if (e.st > 0.42 && d > 22 && d < 110) { const a = Math.atan2(P.y - e.y, P.x - e.x); tryMove(e, Math.cos(a) * 260 * dt, Math.sin(a) * 260 * dt); e.face = Math.cos(a) >= 0 ? 1 : -1; }
-      if (e.st > 0.65) { e.state = "slam"; e.st = 0; e.hitSet = {}; hitAny(e, e.x, e.y - 6, 30, 2, e.hitSet, "fists"); L.fx.push({ kind: "quake", x: e.x, y: e.y + 2, t: 0, dur: 0.5, R: 62, dmg: 1 }); sfx(api, "stone"); Combat.shake = Math.min(1, Combat.shake + 0.5); } }
+      if (e.st > 0.48 && d > 22 && d < 110) { const a = Math.atan2(P.y - e.y, P.x - e.x); tryMove(e, Math.cos(a) * 225 * dt, Math.sin(a) * 225 * dt); e.face = Math.cos(a) >= 0 ? 1 : -1; }
+      if (e.st > 0.74) { e.state = "slam"; e.st = 0; e.hitSet = {}; hitAny(e, e.x, e.y - 6, 30, 2, e.hitSet, "fists"); L.fx.push({ kind: "quake", x: e.x, y: e.y + 2, t: 0, dur: 0.5, R: 62, dmg: 1 }); sfx(api, "stone"); Combat.shake = Math.min(1, Combat.shake + 0.5); } }
     else if (e.state === "slam") { if (e.st > 0.5) { e.state = "walk"; e.st = 0; e.cd = d < 60 ? rnd(0.5, 0.9) : rnd(1.4, 2.2); } }
     else if (e.state === "stagger") { e.armor = 1.6; if (e.st > 1.4) { e.state = "walk"; e.st = 0; e.cd = 0.8; } }
   };

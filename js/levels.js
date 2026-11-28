@@ -1014,15 +1014,17 @@
     L.air = makeAir(L);
     Level.cur = L;
     L.ahu = []; L.checkpoint = null;
-    if (!def.dojo) L.arenas.forEach((a, i) => { if (isBossFight(def.arenas[i])) { const c = makeAhu(L, a, i); if (c) { L.ahu.push(c); L.props.push(c.prop); L.solids.push(...c.prop.solids); } } });
+    if (!def.dojo) L.arenas.forEach((a, i) => { if (isKeyFight(def.arenas[i])) { const c = makeAhu(L, a, i); if (c) { L.ahu.push(c); L.props.push(c.prop); L.solids.push(...c.prop.solids); } } });
     return L;
   };
 
   // ------------------------------------------------------------------ checkpoints before boss fights
-  // An ahu (a stone cairn) stands outside every boss arena, on the way you come to it. Pass it (or spring
+  // An ahu (a stone cairn) stands outside every boss arena, and outside the last fight of a land without
+  // a boss (the one that opens the way on), on the way you come to it. Pass it (or spring
   // the fight) and it is lit; fall after that and you wake beside it with the fight reset, instead of back
   // at the start of the land. Everything else you have done in the land stays done.
   const isBossFight = (a) => !!a.final || a.waves.some((w) => w.some((s) => (Enemies.STATS[s.e] || {}).boss));
+  const isKeyFight = (a) => isBossFight(a) || !!a.unlocks;
   const ahuSpots = {};
   let ahuArt = null;
   function ahuSpot(L, a, i) {
@@ -1048,16 +1050,19 @@
       // on its own ground: never on a stair or bridge (it would block the way), and out of the water if any land is near
       let pen = 0;
       for (const [ox, oy] of [[0, 0], [-22, 0], [22, 0], [0, -16], [0, 16]]) { const v = tAt(px + ox, py + oy); pen += v === STAIR || v === BH || v === BV || v === WOOD ? 300 : v === MED ? 60 : v === SHAL ? 25 : 0; }
+      // and in the open: no plant or prop standing in front of it (or close behind) to hide it
+      for (const pr of L.props) if (!pr.ground && Math.abs(pr.x - px) < 40 && pr.y - py > -30 && pr.y - py < 64) pen += 250;
       const sc = dist[c] * 0.25 + Math.abs(ds - 2.6 * T) / C * 3 + pen;
       if (!best || sc < best.sc) best = { x: px, y: py, sc };
     }
     if (!best) return (ahuSpots[key] = null);
     // where you wake: in front of it if there's room, else beside it; never inside the arena
-    let wake = { x: best.x, y: best.y + 30 };
-    for (const ang of [Math.PI / 2, 0, Math.PI, Math.PI * 0.25, Math.PI * 0.75, -Math.PI / 2]) {
-      const wx = best.x + Math.cos(ang) * 26, wy = best.y + Math.sin(ang) * 30;
-      if (free(wx, wy) && !inRect(wx, wy, T * 0.6)) { wake = { x: wx, y: wy }; break; }
-    }
+    let wake = { x: best.x, y: best.y + 30 }, wb = 1e9;
+    const hidden = (wx, wy) => L.props.some((pr) => !pr.ground && Math.abs(pr.x - wx) < 30 && pr.y - wy > -8 && pr.y - wy < 56);
+    [Math.PI / 2, 0, Math.PI, Math.PI * 0.25, Math.PI * 0.75, -Math.PI / 2].forEach((ang, k) => {
+      const wx = best.x + Math.cos(ang) * 26, wy = best.y + Math.sin(ang) * 30, sc = k + (hidden(wx, wy) ? 100 : 0);
+      if (free(wx, wy) && !inRect(wx, wy, T * 0.6) && sc < wb) { wb = sc; wake = { x: wx, y: wy }; }
+    });
     return (ahuSpots[key] = { x: best.x, y: best.y, wake });
   }
   function makeAhu(L, a, i) {

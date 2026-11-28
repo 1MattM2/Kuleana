@@ -83,7 +83,8 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 - **Scaling:** two heroes face 1.75× the creatures of a solo hero and three face 2.5×, spawned spread out instead
   of in clumps. Creatures get +25% health with two heroes and +40% with three. Bosses and
   mini-bosses (`boss: true`) get ×2 or ×3 health instead.
-- **Checkpoints:** an ahu (stone cairn) stands outside every boss arena on the way in. It lights as you pass it (or
+- **Checkpoints:** an ahu (stone cairn) stands outside every boss arena, and outside the last fight of a land with no
+  boss (the one that opens the next land), on the way in. It lights as you pass it (or
   when the fight springs). Fall after that and you wake beside it with full hearts and the boss fight reset; everything
   else you did in the land stays done. In co-op it is used once every hero is down.
 - **Knocked down:** in co-op, falling knocks you down. A partner revives you by standing over you and holding
