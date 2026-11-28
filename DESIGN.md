@@ -124,8 +124,8 @@ grows as you clear levels. There are 2 shards and 1 talisman to begin with, then
 - **Creature health** rises by zone (`hpMul`), bosses get one health bar per hero.
 - **Creature damage** rises from Zone 3: ×1.25, ×1.5, ×1.75, ×2 by Zone 6 (`Gear.ZONE_DMG`), so the extra
   hearts from later suits and tempering matter.
-- **Co-op:** each extra hero adds about half as many creatures again, spread out, with +25% health (two heroes)
-  or +40% (three); with three, an arena gains one more wave; bosses get a full health bar per hero. Tested with
+- **Co-op:** two heroes face 1.75× the creatures and three face 2.5×, spread out, with +25% health (two
+  heroes) or +40% (three); bosses get a full health bar per hero. Tested with
   three connected heroes on the new levels (the frenzy and the Storm Ray stay in step on every screen).
 
 ## Bosses and challengers

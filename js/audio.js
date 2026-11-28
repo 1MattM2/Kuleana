@@ -581,6 +581,7 @@
       case "berry":     oscLayer("sine", t, 320, 620, 0.06, 0.002, 0.35); noiseLayer(white, "bandpass", t, 0.06, 2400, 1600, 2, 0.002, 0.4); harp(t + 0.04, HARP[3], 0.18); harp(t + 0.1, HARP[5], 0.14); break;
       // ---- arenas
       case "sealUp":    grind(t, 0.9, 1.0); ignite(t + 0.1, 0.6); thoom(t, 0.7); break;
+      case "ahuLight":  knock(t, 0.55); ignite(t + 0.06, 0.9); flame(t + 0.12, 1.4, 0.4, 300, 1500); thoom(t, 0.3); break;
       case "sealDown":  grind(t, 0.6, 0.7); noiseLayer(pinkB, "bandpass", t + 0.2, 1.0, 2400, 300, 0.9, 0.05, 0.6, 0, true); thoom(t, 0.4); break;
       case "warcry":    shout(t, 0.75, 118, 0.3, -0.4); shout(t + 0.04, 0.72, 134, 0.26, 0.4); shout(t + 0.08, 0.7, 152, 0.2, 0); pahu(t, 0.9); pahu(t + 0.28, 0.8); break;
       // the tiki brute: a deep, creaking wooden bellow as it lowers its head, then the charge itself,

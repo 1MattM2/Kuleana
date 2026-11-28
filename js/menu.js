@@ -26,7 +26,7 @@
         <div class="mn-status"></div>
         <ul class="mn-list">
           <li>The host leads: when anyone uses a door, gate or exit, the whole party goes.</li>
-          <li>Creatures fight whoever is closest. Each extra hero brings about half as many creatures again, spread wider and a little tougher. With three heroes, arenas gain an extra wave, and bosses get one health bar per hero.</li>
+          <li>Creatures fight whoever is closest. Two heroes face 1.75× the creatures and three face 2.5×, spread wider and a little tougher. Bosses get one health bar per hero.</li>
           <li>Fall in battle and you are knocked down. A partner revives you by standing over you and holding E (USE on a phone) for 3 seconds; you get up with half your hearts. If everyone falls, the area starts over.</li>
           <li>Berries heal whoever grabs them. Pele's shrine gives the Ember Heel to you both.</li>
           <li>The host wears red, the second hero gold and the third teal; arrows in their colour at the screen edge point to partners off screen.</li>

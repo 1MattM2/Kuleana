@@ -222,6 +222,7 @@
       }
       case "snap": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { Enemies.applySnap(Level.cur, m.en); Level.applySnap(Level.cur, m.lvl, time); for (const k of m.sfx || []) Ambience.sfx && Ambience.sfx(k); } break;
       case "scene": if (Net.isGuest()) { netGo = true; fade.dir = 0; Level.players = m.n || Net.count(); goTo(m.to); netGo = false; } break;
+      case "ahu": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { player.dead = false; player.downed = false; player.hp = player.maxHp; player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = { x: m.x, y: m.y }; } break;
       case "hurt": hurtPlayer(m.d, m.x, m.y, m.s); break;
       case "heal": player.hp = Math.min(player.maxHp, player.hp + m.n * Gear.stats().healMul); break;
       case "shard": gotShard(m.el); break;
@@ -998,6 +999,7 @@
     fade.a += fade.dir * dt * 1.6;
     if (fade.dir === 1 && fade.a >= 1) {
       fade.a = 1; fade.dir = -1;
+      if (fade.to === "@ahu") { wakeAtAhu(fade.wake); return; }
       if (fade.to === "cave") {
         scene = "cave"; player.x = Cave.ENTRY.x; player.y = Cave.ENTRY.y + 18; player.dir = "down";
         banner = { title: "ANA ʻŌLINO", sub: "The Glowing Sea Cave", t0: time + 0.3 };
@@ -1036,6 +1038,17 @@
     } else if (fade.dir === -1 && fade.a <= 0) { fade.a = 0; fade.dir = 0; Game.save(); }
   }
 
+  // woken at a lit ahu (see Level.resetFights): the host or solo hero puts the fights back, everyone
+  // stands up beside the cairn with full hearts, a guest a step to the side of the host
+  function wakeAtAhu(w) {
+    if (scene !== "level" || !Level.cur || !w) return;
+    if (!(window.Net && Net.isGuest())) Level.resetFights(Level.cur);
+    player.x = w.x + (window.Net && Net.isGuest() ? 18 * (Net.slot === 2 ? -1 : 1) : 0); player.y = w.y; player.dir = "down";
+    if (blocked(player.x, player.y)) unstick();
+    player.hp = player.maxHp; player.dead = false; player.downed = false; player.inv = Math.max(player.inv, 2.2); player.rolling = false;
+    Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
+    banner = { title: "YOU WAKE AT THE AHU", sub: "Rise, and face it again", t0: time + 0.3 };
+  }
   let rackHover = -1;
   let dialog = null; // {name, text}
   let prompt = null; // {x, y, label}
@@ -2010,7 +2023,11 @@
       if (player.downed && up.length) { /* knocked down: wait for a partner to revive you */ }
       else if (!(window.Net && Net.isGuest() && mateHere())) {      // everyone is down (or solo): wake at the start of the area
         player.dead = false; player.downed = false; player.hp = player.maxHp; player.inv = 1.5;
-        if (scene === "level") { const n = Level.cur.name; scene = "level"; fade.dir = 1; fade.to = n; fade.from = "dead"; if (window.Net && Net.isHost()) Net.send({ t: "scene", to: n, n: Net.count() }); }
+        const cp = scene === "level" && Level.cur.checkpoint;
+        if (cp) {                                    // a lit ahu: wake beside it, the fight put back to before it began
+          player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = cp.wake;
+          if (window.Net && Net.isHost()) Net.send({ t: "ahu", x: cp.wake.x, y: cp.wake.y, lv: Level.cur.name });
+        } else if (scene === "level") { const n = Level.cur.name; scene = "level"; fade.dir = 1; fade.to = n; fade.from = "dead"; if (window.Net && Net.isHost()) Net.send({ t: "scene", to: n, n: Net.count() }); }
         else { player.x = World.START.x; player.y = World.START.y; }
       }
     }

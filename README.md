@@ -80,9 +80,12 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 - The host runs the world (creatures, arenas, berries). Each hero moves and swings for themselves, and partners'
   swings play out on your screen. Doors, gates and exits take the whole party.
 - Heroes are told apart by colour: the host wears red, the second hero gold and the third teal.
-- **Scaling:** each extra hero adds about 50% more creatures, spawned spread out instead of in clumps. Creatures
-  get +25% health with two heroes and +40% with three. With three heroes every arena gains an extra wave. Bosses and
+- **Scaling:** two heroes face 1.75× the creatures of a solo hero and three face 2.5×, spawned spread out instead
+  of in clumps. Creatures get +25% health with two heroes and +40% with three. Bosses and
   mini-bosses (`boss: true`) get ×2 or ×3 health instead.
+- **Checkpoints:** an ahu (stone cairn) stands outside every boss arena on the way in. It lights as you pass it (or
+  when the fight springs). Fall after that and you wake beside it with full hearts and the boss fight reset; everything
+  else you did in the land stays done. In co-op it is used once every hero is down.
 - **Knocked down:** in co-op, falling knocks you down. A partner revives you by standing over you and holding
   **E** (**USE** on a phone) for 3 seconds, and you get up with half your hearts. If everyone falls, the area
   starts over.
@@ -104,7 +107,7 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   - **The Thundering Ridge:** survive a gecko **stampede**. Herds charge across from every side while swarms
     press in, against a countdown.
   - **The Garden of Many Heads:** the mini-boss **Lau-Poʻo**, a mound of leaves with three vine heads that lash
-    and spit on their own. Wound it and it grows a fourth head, then a fifth.
+    and spit on their own. Wound it to half and it grows a fourth head.
 - **Level 3: The Scorched Crown.** Ash-burnt sand, lava cracks far below, crystals everywhere.
   - **Fire-dancer tikis:** twirl a staff burning at both ends. They spin into you, sweep, and throw rings of
     fire.

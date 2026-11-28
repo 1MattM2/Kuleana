@@ -221,6 +221,45 @@
     return { bowl, flames, W, H };
   };
 
+  // ---------------------------------------------------------------- the ahu (checkpoint cairn)
+  // A cairn of stacked basalt before every great fight, a flat stone on top to hold a fire and ti
+  // leaves laid at its foot. Cold, its carved sun is dark; once lit, the sun glows gold and the fire
+  // burns on top. Two bodies (cold / lit); the flame is the brazier's.
+  R.ahu = function () {
+    const W = 30, H = 32, O = ramp("obsidian"), S = ramp("stone"), G = ramp("fern"), U = ramp("sun");
+    const stones = [[15, 26, 11.2, 4.4], [14.4, 20.4, 8.8, 4.1], [15.4, 15, 7, 3.5], [14.8, 10.4, 5.6, 2.9]];   // cx, cy, rx, ry, bottom up
+    const leaves = [[5, 28.6, -0.32, 9], [25.4, 29, 0.36, 8], [8.6, 30, 0.12, 6]];
+    const body = (lit) => raster(W, H, (x, y) => {
+      const px = x + 0.5, py = y + 0.5;
+      // the hearth stone on top, a dark scorch (or embers) in its dish
+      if (py > 5.6 && py < 8.6 && Math.abs(px - 14.8) < 6.4 - (py < 6.6 ? 1.2 : 0)) return py < 6.6 ? S[5] : py < 7.6 ? (Math.abs(px - 14.8) < 3.6 ? (lit ? PAL.i("fire", (x & 1) ? 2 : 1) : O[1]) : S[4]) : S[2];
+      for (let k = stones.length - 1; k >= 0; k--) {                  // each stone sits over the one below
+        const [cx, cy, rx, ry] = stones[k], wob = 1 + 0.07 * Math.sin(Math.atan2(py - cy, px - cx) * 3 + k * 2.3);
+        const dx = (px - cx) / (rx * wob), dy = (py - cy) / (ry * wob), d = dx * dx + dy * dy;
+        if (d > 1) continue;
+        if (k === 1) {                                                  // a carved sun on the broad stone
+          const gx = px - cx, gy = (py - cy) * 1.6, r = Math.hypot(gx, gy), spoke = ((Math.atan2(gy, gx) / TAU) * 8 + 8.25) % 1 < 0.5;
+          if (r < 1.5) return lit ? U[6] : O[0];
+          if (r > 2.5 && r < 3.6 && spoke) return lit ? U[5] : O[1];
+        }
+        const nz = Math.sqrt(Math.max(0, 1 - d)), l = -dx * 0.45 - dy * 0.7 + nz * 0.55;      // lit from the top-left
+        let i = l > 0.8 ? 5 : l > 0.5 ? 4 : l > 0.18 ? 3 : l > -0.2 ? 2 : 1;
+        if (d > 0.78 && dy > 0.2) i = 1;                                // a dark seat where it rests on the stone below
+        if (i > 1 && K.hash2(x, y, 31 + k) > 0.92) i--;                 // vesicles pitting the basalt
+        if (k === 0 && dy < -0.1 && K.noise(x * 0.4 + 5, y * 0.4) > 0.7) return G[3 + ((x + y) & 1)];   // moss on the old base
+        return O[i];
+      }
+      for (const [lx, ly, a, len] of leaves) {                          // ti leaves laid as an offering
+        const u = (px - lx) * Math.cos(a) + (py - ly) * Math.sin(a), v = -(px - lx) * Math.sin(a) + (py - ly) * Math.cos(a), f = (2 * u) / len;
+        if (Math.abs(f) > 1) continue;
+        const w = 1.7 * (1 - f * f);
+        if (Math.abs(v) < w) return Math.abs(v) < 0.45 ? G[5] : v < 0 ? G[4] : G[2];
+      }
+      return 0;
+    }, true);
+    return { cold: body(false), lit: body(true), W, H, top: 6 };
+  };
+
   // ---------------------------------------------------------------- broken ruin column
   R.column = function (seed) {
     const r = K.rng(seed), h = 34 + ((r() * 16) | 0), W = 16, S = ramp("stone");

@@ -268,9 +268,9 @@
       enemies: [{e: "gecko", x: 9, y: 54}, {e: "gecko", x: 15, y: 55}, {e: "vine", x: 6, y: 52}, {e: "snake", x: 44, y: 40}, {e: "snake", x: 17, y: 24.6}, {e: "dart", x: 10, y: 20, tribe: 12}, {e: "snake", x: 11, y: 28}, {e: "snake", x: 20, y: 25}, {e: "snake", x: 26, y: 24.5}, {e: "gecko", x: 23, y: 25.6}, {e: "snake", x: 6, y: 22}, {e: "vine", x: 10, y: 21}, {e: "dart", x: 5, y: 26, tribe: 12}, {e: "spear", x: 9, y: 27, tribe: 12}, {e: "gecko", x: 4, y: 24}],
       arenas: [
         { title: "THE PASS OF WINDS", rect: [36, 45, 53, 58], seals: [[35.2, 50.6, 36.2, 54.2], [41.6, 43.4, 46.4, 44.4]],
-          waves: [[{e: "snake", x: 41, y: 50, enter: "scurry"}, {e: "snake", x: 47, y: 54, enter: "scurry"}, {e: "snake", x: 44, y: 49, enter: "scurry"}, {e: "gecko", x: 40, y: 54, enter: "scurry"}, {e: "gecko", x: 48, y: 50, enter: "scurry"}],
-                  [{e: "spear", x: 42, y: 49, tribe: 11}, {e: "spear", x: 46, y: 49, tribe: 11}, {e: "dart", x: 40, y: 52, tribe: 11}, {e: "dart", x: 49, y: 53, tribe: 11}, {e: "spear", x: 44, y: 48.6, tribe: 11}, {e: "vine", x: 44, y: 55, enter: "burst"}, {e: "vine", x: 39, y: 50, enter: "burst"}],
-                  [{e: "snake", x: 40, y: 51, enter: "scurry"}, {e: "snake", x: 48, y: 53, enter: "scurry"}, {e: "wisp", x: 44, y: 50, enter: "descend"}, {e: "wisp", x: 42, y: 54, enter: "descend"}, {e: "snake", x: 46, y: 51, enter: "scurry"}, {e: "dart", x: 50, y: 51, tribe: 13}]] },
+          waves: [[{e: "snake", x: 41, y: 50, enter: "scurry"}, {e: "snake", x: 47, y: 54, enter: "scurry"}, {e: "gecko", x: 40, y: 54, enter: "scurry"}, {e: "gecko", x: 48, y: 50, enter: "scurry"}],
+                  [{e: "spear", x: 42, y: 49, tribe: 11}, {e: "spear", x: 46, y: 49, tribe: 11}, {e: "dart", x: 49, y: 53, tribe: 11}, {e: "vine", x: 44, y: 55, enter: "burst"}],
+                  [{e: "snake", x: 40, y: 51, enter: "scurry"}, {e: "wisp", x: 44, y: 50, enter: "descend"}, {e: "gecko", x: 48, y: 53, enter: "scurry"}]] },
         { title: "THE THUNDERING RIDGE", sub: "Survive the stampede", rect: [30, 18, 58, 33], seals: [[41.6, 33.2, 46.4, 34.2], [29.6, 22.6, 30.6, 27.4]], survive: 34, herd: 1.3,
           waves: [[{e: "gecko", x: 38, y: 23, enter: "scurry"}, {e: "gecko", x: 50, y: 23, enter: "scurry"}, {e: "gecko", x: 40, y: 29, enter: "scurry"}, {e: "gecko", x: 48, y: 29, enter: "scurry"}],
                   [{e: "snake", x: 44, y: 22, enter: "scurry"}, {e: "snake", x: 38, y: 29, enter: "scurry"}, {e: "gecko", x: 36, y: 26, enter: "scurry"}, {e: "gecko", x: 52, y: 26, enter: "scurry"}],
@@ -1013,7 +1013,95 @@
     L.birds = def.bg === "valley" ? Array.from({ length: 9 }, () => ({ x: Math.random() * b.W, y: Math.random() * b.H, a: Math.random() * 6, sp: 22 + Math.random() * 12, ph: Math.random() * 6, h: def.cliff * (0.35 + Math.random() * 0.4) })) : [];
     L.air = makeAir(L);
     Level.cur = L;
+    L.ahu = []; L.checkpoint = null;
+    if (!def.dojo) L.arenas.forEach((a, i) => { if (isBossFight(def.arenas[i])) { const c = makeAhu(L, a, i); if (c) { L.ahu.push(c); L.props.push(c.prop); L.solids.push(...c.prop.solids); } } });
     return L;
+  };
+
+  // ------------------------------------------------------------------ checkpoints before boss fights
+  // An ahu (a stone cairn) stands outside every boss arena, on the way you come to it. Pass it (or spring
+  // the fight) and it is lit; fall after that and you wake beside it with the fight reset, instead of back
+  // at the start of the land. Everything else you have done in the land stays done.
+  const isBossFight = (a) => !!a.final || a.waves.some((w) => w.some((s) => (Enemies.STATS[s.e] || {}).boss));
+  const ahuSpots = {};
+  let ahuArt = null;
+  function ahuSpot(L, a, i) {
+    const key = L.name + ":" + i; if (ahuSpots[key] !== undefined) return ahuSpots[key];
+    const C = 16, GW = Math.ceil(L.W / C), GH = Math.ceil(L.H / C), [x0, y0, x1, y1] = a.rect;
+    const inRect = (px, py, m) => px > x0 * T - m && px < (x1 + 1) * T + m && py > y0 * T - m && py < (y1 + 1) * T + m;
+    const free = (px, py) => !Level.solidAt(px, py) && !Level.solidAt(px - 7, py - 5) && !Level.solidAt(px + 7, py - 5) && !Level.solidAt(px - 7, py + 2) && !Level.solidAt(px + 7, py + 2) && Level.waterAt(px, py) < DEEP;
+    const dSeal = (px, py) => Math.min(...a.seals.map((s) => Math.hypot(px - K.clamp(px, s[0] * T, s[2] * T), py - K.clamp(py, s[1] * T, s[3] * T))));
+    // walk the land from where you arrive (round the arena, not through it) to find the way in you reach first
+    const dist = new Int32Array(GW * GH).fill(-1), q = [], sx = (L.spawn.x / C) | 0, sy = (L.spawn.y / C) | 0;
+    const pass = (cx, cy) => { const px = cx * C + C / 2, py = cy * C + C / 2; return free(px, py) && !inRect(px, py, 0); };
+    if (sx >= 0 && sy >= 0 && sx < GW && sy < GH) { dist[sy * GW + sx] = 0; q.push(sy * GW + sx); }
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], cx = c % GW, cy = (c / GW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, n = ny * GW + nx; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || dist[n] >= 0 || !pass(nx, ny)) continue; dist[n] = dist[c] + 1; q.push(n); }
+    }
+    // the cairn stands a couple of tiles out from that doorway, on dry footing with room to walk round it
+    let best = null;
+    for (const c of q) {
+      const px = (c % GW) * C + C / 2, py = ((c / GW) | 0) * C + C / 2, ds = dSeal(px, py);
+      if (ds < 1.7 * T || ds > 5 * T || inRect(px, py, T * 0.6)) continue;
+      if (![[0, -14], [16, 0], [-16, 0], [0, 34]].every(([ox, oy]) => free(px + ox, py + oy))) continue;
+      // on its own ground: never on a stair or bridge (it would block the way), and out of the water if any land is near
+      let pen = 0;
+      for (const [ox, oy] of [[0, 0], [-22, 0], [22, 0], [0, -16], [0, 16]]) { const v = tAt(px + ox, py + oy); pen += v === STAIR || v === BH || v === BV || v === WOOD ? 300 : v === MED ? 60 : v === SHAL ? 25 : 0; }
+      const sc = dist[c] * 0.25 + Math.abs(ds - 2.6 * T) / C * 3 + pen;
+      if (!best || sc < best.sc) best = { x: px, y: py, sc };
+    }
+    if (!best) return (ahuSpots[key] = null);
+    // where you wake: in front of it if there's room, else beside it; never inside the arena
+    let wake = { x: best.x, y: best.y + 30 };
+    for (const ang of [Math.PI / 2, 0, Math.PI, Math.PI * 0.25, Math.PI * 0.75, -Math.PI / 2]) {
+      const wx = best.x + Math.cos(ang) * 26, wy = best.y + Math.sin(ang) * 30;
+      if (free(wx, wy) && !inRect(wx, wy, T * 0.6)) { wake = { x: wx, y: wy }; break; }
+    }
+    return (ahuSpots[key] = { x: best.x, y: best.y, wake });
+  }
+  function makeAhu(L, a, i) {
+    const s = ahuSpot(L, a, i); if (!s) return null;
+    const A = ahuArt || (ahuArt = Ruins.ahu()), B = brazArt || (brazArt = Ruins.brazier());
+    const c = { x: s.x, y: s.y, wake: s.wake, arena: a, lit: false, litT: -9 }, x = s.x, y = s.y, ph = (x * 0.37 + y) % 6;
+    c.prop = { x, y, k: "ahu", solids: [[x - 10, y - 5, x + 10, y + 1]] };
+    c.prop.draw = (ctx, ox, oy, t, g) => {
+      const X = Math.round(x - A.W / 2 - ox), Y = Math.round(y - A.H + 2 - oy), since = t - c.litT;
+      ctx.drawImage(c.lit ? A.lit : A.cold, X, Y);
+      if (!c.lit) { if (g) glowAt(g, x - ox, Y + A.top + 1, 12, "255,120,60", 0.1 + 0.05 * Math.sin(t * 1.3 + ph)); return; }
+      // the fire on the hearth stone, catching up from nothing when it is first lit
+      const grow = Math.min(1, since / 0.5), fr = B.flames[Math.floor(t * 10 + ph) % 6], fh = Math.max(1, Math.round(16 * grow));
+      ctx.drawImage(fr, 0, 16 - fh, 14, fh, X + 8, Y + A.top + 1 - fh, 14, fh);
+      // embers climbing off it
+      for (let k = 0; k < 5; k++) {
+        const u = (t * 0.55 + k / 5 + ph) % 1, ex = Math.round(x - ox + Math.sin(k * 2.7 + t * 1.6) * (2 + u * 5)), ey = Math.round(Y + A.top - 10 - u * 22);
+        ctx.fillStyle = u < 0.5 ? "#ffd27a" : "#e8703c"; ctx.globalAlpha = 1 - u; ctx.fillRect(ex, ey, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      if (g) {
+        glowAt(g, x - ox, Y + A.top - 5, 64, "255,160,70", (0.4 + 0.08 * Math.sin(t * 9 + ph)) * grow);
+        glowAt(g, x - ox, Y + 20, 14, "255,210,120", 0.35 * grow);                      // the carved sun
+        if (since < 1.4) glowAt(g, x - ox, Y + 14, 40 + since * 80, "255,200,120", 0.6 * (1 - since / 1.4));   // the flare as it catches
+      }
+    };
+    return c;
+  }
+  function lightAhu(L, c, t, api, quiet) {
+    if (c.lit) return; c.lit = true; c.litT = t; L.checkpoint = c;
+    if (api) api.sfx("ahuLight");
+    if (!quiet) L.banner = { title: "THE AHU IS LIT", sub: "Fall in the fight ahead and you will wake here", t0: t };
+  }
+  // the fights that were under way when everyone fell are put back as they were before they began:
+  // their creatures (and anything the boss called up) gone, the seals down, ready to spring again
+  Level.resetFights = function (L) {
+    for (const a of L.arenas) {
+      if (a.state !== "active") continue;
+      const [x0, y0, x1, y1] = a.rect, m = 3 * T;
+      for (const e of L.enemies) if (!e.dead && (a.live.includes(e) || (e.x > x0 * T - m && e.x < (x1 + 1) * T + m && e.y > y0 * T - m && e.y < (y1 + 1) * T + m))) { e.dead = true; e.gone = true; }
+      if (a.frenzy && window.Sea) Sea.frenzyEnd(L);
+      Object.assign(a, { state: "idle", wave: -1, live: [], next: 0, endT: 0, sealT0: 0 });
+    }
+    L.seals = []; L.timer = 0; L.shots.length = 0; L.fx.length = 0;
   };
   // the life in the air. Highlands: gnat clouds over the plants, butterflies, darting dragonflies,
   // and glowing motes drifting over the forest far below. Sanctum: embers rising out of the depths.
@@ -1056,18 +1144,18 @@
   Level.waterAt = (x, y) => floodAt(x, y) || (isWet(tAt(x, y)) ? tAt(x, y) : 0);
 
   // ------------------------------------------------------------------ co-op scaling
-  // Each extra hero adds about half as many creatures again, and each is a little tougher. The extra
-  // creatures are spread out over the ground around the ones they are copied from (not stacked on
-  // them), so a bigger crowd arrives as a wider front instead of a single clump. With three heroes,
-  // arenas get one more wave rather than ever more creatures per wave. Bosses and mini-bosses
+  // Two heroes face 1.75x the creatures of a solo hero and three face 2.5x, each a little tougher. The
+  // extra creatures are spread out over the ground around the ones they are copied from (not stacked on
+  // them), so a bigger crowd arrives as a wider front instead of a single clump. Arenas keep the same
+  // number of waves (COOP.wave3 would add a mixed last wave for three heroes). Bosses and mini-bosses
   // (spec `boss: true`) instead get one health bar per hero: see Enemies.bossScale.
-  const COOP = { extra: 0.5, hp: 1.25, hp3: 1.4 };
+  const COOP = { count: { 2: 1.75, 3: 2.5 }, hp: 1.25, hp3: 1.4 };   // count: creatures relative to solo
   Level.COOP = COOP;
   function coopRoster(list, b) {
     const np = Level.players || 1;
     if (np < 2 || !list.length) return list;
     const src0 = list.filter((q) => !(Enemies.STATS[q.e] || {}).boss); if (!src0.length) return list;
-    const out = list.slice(), n = Math.round(src0.length * COOP.extra * (np - 1)), r = K.rng(list.length * 7 + 3 + np);
+    const out = list.slice(), n = Math.round(src0.length * ((COOP.count[Math.min(3, np)] || 1) - 1)), r = K.rng(list.length * 7 + 3 + np);
     const ok = (x, y) => { x = (x * T) | 0; y = (y * T) | 0; return x > 0 && y > 0 && x < b.W && y < b.H && walk(b.terr[y * b.W + x]); };
     const clear = (x, y, gap) => out.every((o) => Math.hypot(o.x - x, (o.y - y) / 0.8) > gap);
     for (let k = 0; k < n; k++) {
@@ -1090,7 +1178,7 @@
   Level.withCover = withCover;
   // with three heroes an arena gains a final wave, mixed from the creatures of the ones before it
   function arenaWaves(waves) {
-    if ((Level.players || 1) < 3 || !waves.length) return waves;
+    if (!COOP.wave3 || (Level.players || 1) < 3 || !waves.length) return waves;   // off: the per-hero count above sets the numbers
     const mix = [];
     waves.forEach((w, wi) => w.forEach((s, i) => { if ((i + wi) % 2 === 0 && !(Enemies.STATS[s.e] || {}).boss) mix.push({ ...s, tribe: s.tribe ? s.tribe + 40 : 0 }); }));
     return mix.length ? waves.concat([mix]) : waves;
@@ -1104,6 +1192,7 @@
     if (L.def.dojo && window.DojoWing) { Level.time = t; DojoWing.update(L, dt); }
     for (const bd of L.birds) { bd.a += Math.sin(t * 0.3 + bd.ph) * 0.15 * dt; bd.x += Math.cos(bd.a) * bd.sp * dt; bd.y += Math.sin(bd.a) * bd.sp * dt * 0.6; if (bd.x < -200) bd.x += L.W + 400; if (bd.x > L.W + 200) bd.x -= L.W + 400; if (bd.y < -200) bd.y += L.H + 400; if (bd.y > L.H + 200) bd.y -= L.H + 400; }
     if (Level.netGuest) { for (const a of L.arenas) if (a.state === "active" && !a.sealT0) { a.sealT0 = 1; a.sealT = t; if (a.frenzy && window.Sea) Sea.frenzyStart(L, a); } else if (a.state !== "active") { if (a.sealT0 && a.frenzy && window.Sea) Sea.frenzyEnd(L); a.sealT0 = 0; } return; }
+    for (const c of L.ahu || []) if (!c.lit && heroes.some((q) => !q.dead && Math.hypot(q.x - c.x, q.y - c.y) < 60)) lightAhu(L, c, t, api);
     for (const a of L.arenas) {
       const [x0, y0, x1, y1] = a.rect;
       // the trap springs only once a hero is well inside: clear of every doorway it will seal
@@ -1119,6 +1208,7 @@
           // and nobody is ever sealed inside a doorway
           for (let k = 0; k < 200 && !q.isRemote && L.seals.some((s) => q.x > s[0] - 8 && q.x < s[2] + 8 && q.y > s[1] - 6 && q.y < s[3] + 6); k++) { const a2 = Math.atan2(my - q.y, mx - q.x); q.x += Math.cos(a2) * 2; q.y += Math.sin(a2) * 2; }
         }
+        for (const c of L.ahu || []) if (c.arena === a) lightAhu(L, c, t, api, true);      // came in another way: it is lit all the same
         L.banner = { title: a.title, sub: a.sub, t0: t };
         api.sfx("sealUp"); api.sfx("warcry");
         if (a.survive) { a.endT = t + a.survive * (a.frenzy ? 1 : 1 + 0.12 * (heroes.length - 1)); a.herdT = t + 2; a.waveT = t + 0.5; a.t0 = t; }
@@ -1258,11 +1348,12 @@
   Level.unlock = (n) => { if (!DEFS[n] || Level.unlocked.has(n)) return; Level.unlocked.add(n); if (Level.onUnlock) Level.onUnlock(n); };
   // the parts of a level the guest needs from the host each tick
   Level.serialize = function (L) {
-    return { pk: L.pickups.map((b) => [Math.round(b.x), Math.round(b.y), b.vy !== undefined ? 1 : 0, b.el || 0, b.shell || 0]), se: L.seals, ar: L.arenas.map((a) => a.state), po: L.portalOpen ? 1 : 0, sh: L.shrineTaken ? 1 : 0, tm: L.timer ? Math.round(L.timer * 10) / 10 : 0, vs: window.Sea ? Sea.serialize(L) : null, dw: L.def.dojo && window.DojoWing ? DojoWing.serialize(L) : null };
+    return { pk: L.pickups.map((b) => [Math.round(b.x), Math.round(b.y), b.vy !== undefined ? 1 : 0, b.el || 0, b.shell || 0]), se: L.seals, ar: L.arenas.map((a) => a.state), po: L.portalOpen ? 1 : 0, sh: L.shrineTaken ? 1 : 0, tm: L.timer ? Math.round(L.timer * 10) / 10 : 0, vs: window.Sea ? Sea.serialize(L) : null, dw: L.def.dojo && window.DojoWing ? DojoWing.serialize(L) : null, cp: (L.ahu || []).map((c) => (c.lit ? 1 : 0)) };
   };
   Level.applySnap = function (L, S, t) {
     L.pickups = S.pk.map(([x, y, , el, sh]) => ({ x, y, t0: t, el: el || undefined, shell: sh || undefined }));
     L.seals = S.se; S.ar.forEach((st, i) => { if (L.arenas[i]) L.arenas[i].state = st; });
+    if (S.cp) S.cp.forEach((v, i) => { const c = L.ahu && L.ahu[i]; if (v && c && !c.lit) lightAhu(L, c, t, null, true); });
     if (Level.onProgress) Level.onProgress(L);
     if (S.po) L.portalOpen = true; if (S.sh) L.shrineTaken = true; L.timer = S.tm || 0; if (S.vs && window.Sea) Sea.apply(L, S.vs, t); if (S.dw && window.DojoWing) DojoWing.apply(L, S.dw);
   };

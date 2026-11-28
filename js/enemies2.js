@@ -7,7 +7,7 @@
 //                strikes for two hearts. More dangerous than anything in the first highlands.
 //   runner     - Stampede gecko: charges in a straight line with its herd. Survive the stampede.
 //   hydra      - Lau-Poʻo, the Many-Headed (mini-boss): a mound of leaves with three vine heads that
-//                lash and spit independently. Wound it and it grows more heads.
+//                lash and spit independently. Wound it badly and it grows a fourth head.
 //   firedancer - Tiki Fire-Dancer: twirls a staff burning at both ends. Spins into you, sweeps,
 //                and throws out rings of fire.
 //   firegecko  - Fire Gecko: curls into a fireball and rolls at you, leaving a trail of flame.
@@ -36,7 +36,7 @@
   const ST = E.STATS;
   ST.snake = { hp: 95, r: 8, mat: "flesh", kb: 40, barY: 22, colors: [css(R().fern[4]), css(R().fern[2]), css(R().sun[4])] };
   ST.runner = { hp: 14, r: 7, mat: "flesh", kb: 50, barY: 20, colors: ["#c8a050", "#8a7a62", "#f2c14a"] };
-  ST.hydra = { hp: 640, r: 22, mat: "plant", kb: 0, boss: true, big: 24, name: "LAU-POʻO, THE MANY-HEADED", colors: [css(R().fern[4]), css(R().palm[2]), css(R().sun[4])] };
+  ST.hydra = { hp: 480, r: 22, mat: "plant", kb: 0, boss: true, big: 24, name: "LAU-POʻO, THE MANY-HEADED", colors: [css(R().fern[4]), css(R().palm[2]), css(R().sun[4])] };
   ST.firedancer = { hp: 84, r: 8, mat: "wood", kb: 50, barY: 44, colors: [css(R().koa[4]), css(R().fire[2]), css(R().fire[4])] };
   ST.firegecko = { hp: 34, r: 8, mat: "fire", barY: 24, colors: [css(R().fire[2]), css(R().fire[3]), css(R().fire[4])] };
   ST.hive = { hp: 900, r: 24, mat: "fire", kb: 0, boss: true, big: 26, name: "KAHU-AHI, THE BONFIRE HIVE", colors: [css(R().fire[2]), css(R().fire[3]), css(R().koa[2])] };
@@ -273,8 +273,8 @@
   };
   AI.hydra = function (e, dt, t, P, L, api, d) {
     if (!e.announced && e.alerted) { e.announced = true; L.banner = { title: e.name, t0: t }; sfx(api, "vineBurst"); }
-    // wounds grow heads: a fourth at two-thirds health, a fifth at one-third
-    const want = e.hp < e.max / 3 ? 5 : e.hp < (e.max * 2) / 3 ? 4 : 3;
+    // the first boss, kept fair: a fourth head grows at half health, and that is all
+    const want = e.hp < e.max / 2 ? 4 : 3;
     if (e.heads.length < want) { const h = addHead(e, e.heads.length, want); h.grow = 0; h.x = e.x; h.y = e.y - 20; layoutHeads(e); L.banner = { title: "IT GROWS ANOTHER HEAD", t0: t }; sfx(api, "vineBurst"); Combat.shake = Math.min(1, Combat.shake + 0.4); }
     // the mound shuffles slowly after whoever is nearest
     // the mound hunts you down, and every few seconds it gathers itself and surges forward
@@ -283,14 +283,14 @@
     if (e.state === "windSurge") { e.moving = false; if (e.st > 0.45) { e.state = "surge"; e.st = 0; e.surgeA = toB; e.hitSet = {}; sfx(api, "vineBurst"); } }
     else if (e.state === "surge") {
       e.moving = tryMove(e, Math.cos(e.surgeA) * 170 * dt, Math.sin(e.surgeA) * 140 * dt);
-      hitAny(e, e.x, e.y - 10, 26, 2, e.hitSet, "hydra");
+      hitAny(e, e.x, e.y - 10, 26, 1, e.hitSet, "hydra");
       if (Math.random() < 0.5) Combat.addPart({ x: e.x + rnd(-20, 20), y: e.y, vx: rnd(-30, 30), vy: rnd(-50, -20), g: 200, life: 0.5, col: css(R().soil[3]), size: 2, kind: "debris" });
-      if (e.st > 0.5 || !e.moving) { e.state = "idle"; e.st = 0; e.surgeT = rnd(3.5, 5.5) * (angry ? 0.7 : 1); Combat.shake = Math.min(1, Combat.shake + 0.35); }
+      if (e.st > 0.5 || !e.moving) { e.state = "idle"; e.st = 0; e.surgeT = rnd(5, 7) * (angry ? 0.8 : 1); Combat.shake = Math.min(1, Combat.shake + 0.35); }
     } else {
       if (e.alerted && e.surgeT <= 0 && d < 170) { e.state = "windSurge"; e.st = 0; sfx(api, "vineRustle"); }
       if (d > 56) { e.moving = tryMove(e, Math.cos(toB) * 38 * dt, Math.sin(toB) * 30 * dt); } else e.moving = false;
     }
-    const striking = e.heads.filter((h) => h.state !== "sway" && h.state !== "recoil").length, dmg = e.hp < e.max / 3 ? 2 : 1;
+    const striking = e.heads.filter((h) => h.state !== "sway" && h.state !== "recoil").length, dmg = 1;
     for (const h of e.heads) {
       h.st += dt; h.grow = Math.min(1, h.grow + dt * 1.5); h.flinchCd = (h.flinchCd || 0) - dt;
       const ax = e.x + h.ax, ay = e.y + h.ay, Q = nearest(h.x, h.y) || P, toQ = Math.atan2(Q.y - 10 - h.y, Q.x - h.x), dQ = Math.hypot(Q.x - ax, Q.y - ay);
@@ -298,7 +298,7 @@
       if (h.state === "sway") {
         tx += Math.cos(toQ) * 6; ty += Math.sin(toQ) * 4;
         if (e.alerted && h.st > h.next && striking < (angry ? 2 : 1)) {
-          h.st = 0; h.aim = toQ; h.hitSet = {}; h.bites = Math.random() < (angry ? 0.6 : 0.4) ? 2 : 1;
+          h.st = 0; h.aim = toQ; h.hitSet = {}; h.bites = Math.random() < (angry ? 0.4 : 0.2) ? 2 : 1;
           const r = Math.random();
           if (dQ < 80 && r < 0.35) { h.state = "windSweep"; h.sweepDir = Math.random() < 0.5 ? -1 : 1; }
           else if (dQ < 140 && r < 0.8) { h.state = "wind"; h.reach = Math.min(125, dQ + 24); } else { h.state = "windSpit"; }
@@ -310,10 +310,10 @@
         if (h.st > 0.5) { h.state = "sway"; h.st = 0; h.next = rnd(0.7, 1.2); }
       } else if (h.state === "wind" || h.state === "windSpit" || h.state === "windSweep") {
         h.aim += angDiff(toQ, h.aim) * Math.min(1, dt * 4); tx = ax - Math.cos(h.aim) * 10; ty = ay - 30; k = 12;
-        if (h.state === "windSweep" && h.st > 0.62) { h.state = "sweep"; h.st = 0; h.sweepA = h.aim - h.sweepDir * 1.4; h.hitSet = {}; sfx(api, "vineLash"); }
-        else if (h.state !== "windSweep" && h.st > (h.state === "wind" ? (h.second ? 0.34 : 0.62) : 0.52)) {
+        if (h.state === "windSweep" && h.st > 0.78) { h.state = "sweep"; h.st = 0; h.sweepA = h.aim - h.sweepDir * 1.4; h.hitSet = {}; sfx(api, "vineLash"); }
+        else if (h.state !== "windSweep" && h.st > (h.state === "wind" ? (h.second ? 0.42 : 0.76) : 0.66)) {
           if (h.state === "wind") { h.state = "lash"; sfx(api, "vineLash"); }
-          else { h.state = "spit"; for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) L.shots.push({ kind: "seed", x: h.x, y: h.y, vx: Math.cos(h.aim + o) * 200, vy: Math.sin(h.aim + o) * 200, t: 0, life: 1.6 }); sfx(api, "vineSpit"); }
+          else { h.state = "spit"; for (const o of [-0.4, 0, 0.4]) L.shots.push({ kind: "seed", x: h.x, y: h.y, vx: Math.cos(h.aim + o) * 165, vy: Math.sin(h.aim + o) * 165, t: 0, life: 1.6 }); sfx(api, "vineSpit"); }
           h.st = 0;
         }
       } else if (h.state === "lash" || h.state === "hold") {
@@ -330,7 +330,7 @@
         hitAny(e, h.x, h.y, 12, dmg, h.hitSet, "hydra");
         if (h.st > 0.42) { h.state = "recover"; h.st = 0; }
       } else if (h.state === "spit" && h.st > 0.3) { h.state = "recover"; h.st = 0; }
-      if (h.state === "recover" && h.st > 0.6) { h.state = "sway"; h.st = 0; h.next = rnd(1.0, 1.9) * (angry ? 0.75 : 1); }
+      if (h.state === "recover" && h.st > 0.6) { h.state = "sway"; h.st = 0; h.next = rnd(1.4, 2.3) * (angry ? 0.85 : 1); }
       const f = Math.min(1, dt * k); h.x += (tx - h.x) * f; h.y += (ty - h.y) * f;
     }
   };
