@@ -1101,7 +1101,7 @@
       if (a.frenzy && window.Sea) Sea.frenzyEnd(L);
       Object.assign(a, { state: "idle", wave: -1, live: [], next: 0, endT: 0, sealT0: 0 });
     }
-    L.seals = []; L.timer = 0; L.shots.length = 0; L.fx.length = 0;
+    L.seals = []; L.timer = 0; L.shots.length = 0; L.fx.length = 0; L.calm = 2.5;     // no fight springs again until everyone is up
   };
   // the life in the air. Highlands: gnat clouds over the plants, butterflies, darting dragonflies,
   // and glowing motes drifting over the forest far below. Sanctum: embers rising out of the depths.
@@ -1192,13 +1192,14 @@
     if (L.def.dojo && window.DojoWing) { Level.time = t; DojoWing.update(L, dt); }
     for (const bd of L.birds) { bd.a += Math.sin(t * 0.3 + bd.ph) * 0.15 * dt; bd.x += Math.cos(bd.a) * bd.sp * dt; bd.y += Math.sin(bd.a) * bd.sp * dt * 0.6; if (bd.x < -200) bd.x += L.W + 400; if (bd.x > L.W + 200) bd.x -= L.W + 400; if (bd.y < -200) bd.y += L.H + 400; if (bd.y > L.H + 200) bd.y -= L.H + 400; }
     if (Level.netGuest) { for (const a of L.arenas) if (a.state === "active" && !a.sealT0) { a.sealT0 = 1; a.sealT = t; if (a.frenzy && window.Sea) Sea.frenzyStart(L, a); } else if (a.state !== "active") { if (a.sealT0 && a.frenzy && window.Sea) Sea.frenzyEnd(L); a.sealT0 = 0; } return; }
+    if (L.calm > 0) L.calm -= dt;
     for (const c of L.ahu || []) if (!c.lit && heroes.some((q) => !q.dead && Math.hypot(q.x - c.x, q.y - c.y) < 60)) lightAhu(L, c, t, api);
     for (const a of L.arenas) {
       const [x0, y0, x1, y1] = a.rect;
       // the trap springs only once a hero is well inside: clear of every doorway it will seal
       const isIn = (q) => q.x > x0 * T && q.x < (x1 + 1) * T && q.y > y0 * T && q.y < (y1 + 1) * T;
       const P = heroes.find((q) => !q.dead && isIn(q) && a.seals.every((s) => { const cx = K.clamp(q.x, s[0] * T, s[2] * T), cy = K.clamp(q.y, s[1] * T, s[3] * T); return Math.hypot(q.x - cx, q.y - cy) > 2.2 * T; }));
-      if (a.state === "idle" && P) {
+      if (a.state === "idle" && P && !(L.calm > 0)) {
         a.state = "active"; a.wave = -1; a.next = t + 0.5; a.sealT = t;
         L.seals = a.seals.map((s) => [s[0] * T, s[1] * T, s[2] * T, s[3] * T]);
         const mx = (x0 + x1 + 1) / 2 * T, my = (y0 + y1 + 1) / 2 * T;

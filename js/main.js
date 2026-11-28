@@ -222,7 +222,7 @@
       }
       case "snap": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { Enemies.applySnap(Level.cur, m.en); Level.applySnap(Level.cur, m.lvl, time); for (const k of m.sfx || []) Ambience.sfx && Ambience.sfx(k); } break;
       case "scene": if (Net.isGuest()) { netGo = true; fade.dir = 0; Level.players = m.n || Net.count(); goTo(m.to); netGo = false; } break;
-      case "ahu": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { player.dead = false; player.downed = false; player.hp = player.maxHp; player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = { x: m.x, y: m.y }; } break;
+      case "ahu": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = { x: m.x, y: m.y }; } break;
       case "hurt": hurtPlayer(m.d, m.x, m.y, m.s); break;
       case "heal": player.hp = Math.min(player.maxHp, player.hp + m.n * Gear.stats().healMul); break;
       case "shard": gotShard(m.el); break;
@@ -1042,7 +1042,6 @@
   // stands up beside the cairn with full hearts, a guest a step to the side of the host
   function wakeAtAhu(w) {
     if (scene !== "level" || !Level.cur || !w) return;
-    if (!(window.Net && Net.isGuest())) Level.resetFights(Level.cur);
     player.x = w.x + (window.Net && Net.isGuest() ? 18 * (Net.slot === 2 ? -1 : 1) : 0); player.y = w.y; player.dir = "down";
     if (blocked(player.x, player.y)) unstick();
     player.hp = player.maxHp; player.dead = false; player.downed = false; player.inv = Math.max(player.inv, 2.2); player.rolling = false;
@@ -2025,6 +2024,9 @@
         player.dead = false; player.downed = false; player.hp = player.maxHp; player.inv = 1.5;
         const cp = scene === "level" && Level.cur.checkpoint;
         if (cp) {                                    // a lit ahu: wake beside it, the fight put back to before it began
+          // the fight is put back now, not when the screen goes dark: a partner who wakes first must not be
+          // herded back into a fight that is still running
+          Level.resetFights(Level.cur);
           player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = cp.wake;
           if (window.Net && Net.isHost()) Net.send({ t: "ahu", x: cp.wake.x, y: cp.wake.y, lv: Level.cur.name });
         } else if (scene === "level") { const n = Level.cur.name; scene = "level"; fade.dir = 1; fade.to = n; fade.from = "dead"; if (window.Net && Net.isHost()) Net.send({ t: "scene", to: n, n: Net.count() }); }
