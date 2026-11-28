@@ -841,11 +841,12 @@
     globe.pins.push({ x: px0 + pw - 10, y: py0 + 10, w: 8, h: 8, close: true });
   }
 
-  // fallen enemies sometimes leave an ʻōhelo berry behind
+  // fallen enemies sometimes leave an ʻōhelo berry behind (a heart's worth)
   Combat.onKill = (d) => {
     if (scene !== "level") return;
     const x = d.type === "vine" ? d.rx : d.x, y = d.type === "vine" ? d.ry : d.y;
-    if (d.type !== "runner" && d.type !== "rayling" && Math.random() < (d.boss ? 1 : 0.3)) Level.dropBerry(x, y, time);
+    if (d.type === "brute") { Level.dropBerry(x - 10, y, time); Level.dropBerry(x + 10, y, time); }     // a tiki brute always leaves two hearts
+    else if (d.type !== "runner" && d.type !== "rayling" && Math.random() < (d.boss ? 1 : 0.3)) Level.dropBerry(x, y, time);
     // creatures of an element sometimes leave a shard of it
     const el = Gear.ELEMENT_OF[d.type]; if (el && Math.random() < Gear.dropChance()) Level.dropShard(x + 8, y, el, time);
     Gear.noteKill(d.type);
