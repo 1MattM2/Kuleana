@@ -144,7 +144,7 @@ OUT['isles'] = dict(map=[''.join(r) for r in g], props=p, spawn=dict(x=17, y=65)
     dict(title="THE FEEDING FRENZY", sub="A great school runs the Blue Road. The sharks follow. Survive.", rect=[66, 31, 97, 55], survive=45, frenzy=1, waves=[[]]),
     dict(title="THE HEADLAND", rect=[110, 6, 134, 22], unlocks='reef', reward='leiomano',
          waves=[[E('brute', 118, 13, tribe=21), E('spear', 126, 11, tribe=21), E('spear', 128, 15, tribe=21), E('dart', 114, 10, tribe=21), E('crab', 122, 18, enter='burst')],
-                [E('brute', 126, 12, tribe=22), E('brute', 116, 16, tribe=22), E('dart', 121, 10, tribe=22), E('spitcrab', 121, 19, enter='scurry'), E('crab', 113, 14, enter='burst'), E('crab', 131, 17, enter='burst')]])],
+                [E('brute', 121, 13, tribe=22), E('dart', 121, 10, tribe=22), E('spitcrab', 121, 19, enter='scurry'), E('crab', 113, 14, enter='burst'), E('crab', 131, 17, enter='burst')]])],
   gates=[dict(x=17, y=57.4, to='sanctum'), dict(x=128, y=14.8, to='sanctum')])
 
 # ======================================================================= Level 2: The Coral Atolls
