@@ -38,7 +38,7 @@
   }
 
   // ================================================================== Moʻo-Aliʻi
-  ST.mooalii = { hp: 1250, r: 22, mat: "flesh", kb: 0, boss: true, big: 28, name: "MOʻO-ALIʻI, GUARDIAN OF THE SUMMIT", colors: [css(R().palm[3]), css(R().sun[4]), css(R().palm[1])] };
+  ST.mooalii = { hp: 1250, r: 22, mat: "flesh", kb: 0, boss: true, big: 28, name: "MOʻO-ALIʻI, GUARDIAN OF THE SUMMIT", colors: [css(R().obsidian[2]), css(R().hibiscus[4]), css(R().sun[3])] };
   ST.mootail = { hp: 210, r: 10, mat: "flesh", kb: 30, noStun: true, barY: 20, colors: [css(R().palm[3]), css(R().sun[4]), css(R().obsidian[1])] };
   const MA_N = 36, MA_SP = 4.3, MA_CUT = 19, MA_MID = 9;
   // the body's half-width along the spine (node index -> pixels)
@@ -218,7 +218,7 @@
   // down its back; jade flanks with dark bands; the head broad with a heavy brow and gold eyes; the dewlap
   // fanning below the jaw; four legs with planted feet
   function paintMoo(e, pp, ox2, oy2, t, opts) {
-    const { put } = pp, b = e.body, n = b.length, PA = P8("palm"), FE = P8("fern"), U = P8("sun"), O = P8("obsidian"), HB = P8("hibiscus"), KP = P8("kapa");
+    const { put } = pp, b = e.body, n = b.length, PA = P8("obsidian").slice(1), FE = P8("fern"), U = P8("sun"), O = P8("obsidian"), HB = P8("hibiscus"), KP = P8("kapa"), GS = [U[2], U[3], HB[4], P8("kapa")[3]];   // the Gila king: black and beaded, banded salmon and orange
     const lift = (i) => (opts.push && i < 12 ? (1 - i / 12) * opts.push : 0);
     const at = (i) => [b[i].x - ox2, b[i].y - oy2 - lift(i)];
     // legs and feet (under the body)
@@ -243,18 +243,19 @@
         // scales: a fine net of darker lines
         if (((Math.round(along + i * 2.3) + Math.round(across * 6)) & 3) === 0 && Math.abs(across) < 0.85) c = l > 0.36 ? PA[2] : PA[1];
         // dark saddles across the back and tail, broken at the flanks
-        if (i > 4 && (i % 5 === 0) && Math.abs(along) < 1.6 && Math.abs(across) < 0.55) c = l > 0.3 ? O[2] : O[1];
+        if (false) c = O[1];
         // gold flecks along the flanks
-        if (Math.abs(Math.abs(across) - 0.62) < 0.1 && H2(i, Math.round(along), 3) > 0.6) c = U[l > 0.3 ? 4 : 3];
+        if (Math.abs(across) < 0.84 && K.noise(i * 0.42 + along * 0.12 + 2, across * 2.4 + 5) > (i > MA_N * 0.6 ? 0.42 : 0.55) && !(i > MA_N * 0.6 && i % 4 === 0)) c = GS[l > 0.5 ? 2 : l > 0.1 ? 1 : 0];
+        else if (((Math.round(along) + Math.round(across * 7)) & 1) === 0 && l > 0.2 && Math.abs(across) < 0.8) c = PA[Math.min(4, (l > 0.66 ? 4 : 3))];   // beads
         if (Math.abs(across) > 0.9) c = PA[0];
         put(px + xx, py + yy, c);
       }
       // the crest: a plate standing up from the spine on every other node, edged in gold
-      if (i > 2 && i < Math.min(n - 3, 30) && i % 2 === 0) { const h = (i < 18 ? 5 : 4 - (i - 18) * 0.25) * (opts.crestUp || 1); for (let k = 0; k < h; k++) { put(px - sa * 0, py - k - 1, k > h - 2 ? U[5] : U[3]); put(px + 1, py - k - 1, k > h - 2 ? U[4] : O[2]); } }
+      if (false) { const h = (i < 18 ? 5 : 4 - (i - 18) * 0.25) * (opts.crestUp || 1); for (let k = 0; k < h; k++) { put(px - sa * 0, py - k - 1, k > h - 2 ? U[5] : U[3]); put(px + 1, py - k - 1, k > h - 2 ? U[4] : O[2]); } }
     }
     // the head
     const [hx, hy] = at(0), [nx2, ny2] = at(Math.min(2, n - 1)), ha = Math.atan2(hy - ny2, hx - nx2) + (opts.look || 0), ca = Math.cos(ha), sa = Math.sin(ha);
-    if (opts.dew > 0.05) {
+    if (false && opts.dew > 0.05) {
       // the dewlap: a fan of gold skin with red ochre veins, unfolding below the jaw
       for (let k = -9; k <= 9; k++) { const a = Math.PI / 2 + k * 0.1, len = (6 + opts.dew * 12) * (1 - (k / 10) ** 2); for (let r = 2; r < len; r++) put(hx - ca * 4 + Math.cos(a) * r * 0.9, hy - sa * 2 + 4 + Math.sin(a) * r, r > len - 1.5 ? HB[2] : (k & 1) && r > 4 ? HB[3] : U[4]); }
     }
@@ -272,8 +273,8 @@
     }
     if (opts.tongue > 0.02) {
       const len = opts.tongueLen || (8 + opts.tongue * 10), a = opts.tongueA ?? ha;
-      for (let r = 14; r < 14 + len; r++) { put(hx + Math.cos(a) * r, hy + Math.sin(a) * r, HB[2]); if (len > 30) put(hx + Math.cos(a) * r - Math.sin(a), hy + Math.sin(a) * r + Math.cos(a), HB[1]); }
-      for (const s of [-1, 1]) for (let r = 0; r < 4; r++) put(hx + Math.cos(a) * (14 + len) + Math.cos(a + s * 0.6) * r, hy + Math.sin(a) * (14 + len) + Math.sin(a + s * 0.6) * r, HB[3]);
+      for (let r = 14; r < 14 + len; r++) { put(hx + Math.cos(a) * r, hy + Math.sin(a) * r, O[4]); if (len > 30) put(hx + Math.cos(a) * r - Math.sin(a), hy + Math.sin(a) * r + Math.cos(a), O[2]); }
+      for (const s of [-1, 1]) for (let r = 0; r < 4; r++) put(hx + Math.cos(a) * (14 + len) + Math.cos(a + s * 0.6) * r, hy + Math.sin(a) * (14 + len) + Math.sin(a + s * 0.6) * r, O[5]);
     }
     void FE; void KP;
   }

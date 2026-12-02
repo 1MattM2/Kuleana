@@ -148,7 +148,7 @@
   E.drawWards = drawWards;
 
   // ================================================================== Moʻo, the cliff lizard
-  ST.moo = { hp: 80, r: 9, mat: "flesh", kb: 70, barY: 22, colors: [css(R().palm[3]), css(R().sun[4]), css(R().palm[1])] };
+  ST.moo = { hp: 80, r: 9, mat: "flesh", kb: 70, barY: 22, colors: [css(R().obsidian[2]), css(R().hibiscus[4]), css(R().sun[3])] };
   const MOO_N = 18, MOO_SP = 2.9;
   // where the foot of the rock face is below a point on it (or null if it isn't a face over walkable ground)
   function faceFoot(x, y) {
@@ -266,7 +266,7 @@
     if (!e.onWall) { ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.beginPath(); ctx.ellipse(Math.round(e.x - ox), Math.round(e.y - oy), 11, 3, 0, 0, TAU); ctx.fill(); }
     const reuse = !fl && !!S.p && K.perf.reuse(e);
     paint: { if (reuse) break paint; begin(S);
-      const pp = painterOn(S, fl), { put } = pp, PA = P8("palm"), FE = P8("fern"), U = P8("sun"), O = P8("obsidian"), HB = P8("hibiscus");
+      const pp = painterOn(S, fl), { put } = pp, PA = P8("obsidian"), FE = P8("fern"), U = P8("sun"), O = P8("obsidian"), HB = P8("hibiscus"), GS = [U[2], U[3], HB[4]];   // a Gila monster: black, beaded, banded in salmon and orange
       const b = e.body, n = b.length, L2 = (i) => [b[i].x - x0 + cx, b[i].y - y0 + cy + introY * 0];
       // legs first (under the body): front pair at segment 3, back pair at segment 9; the diagonal gait
       const legs = [[3, 1, 0], [3, -1, Math.PI], [9, 1, Math.PI], [9, -1, 0]];
@@ -285,16 +285,17 @@
           const rr = Math.hypot(xx, yy); if (rr > w) continue;
           const across = (-xx * sa + yy * ca) / w, l = lightOf(xx / w, yy / w, Math.sqrt(Math.max(0, 1 - (rr / w) ** 2)));
           let c = l > 0.55 ? PA[5] : l > 0.2 ? PA[4] : l > -0.2 ? PA[3] : PA[2];
-          if (Math.abs(across) < 0.22 && u > 0.08 && u < 0.85) c = U[l > 0.2 ? 5 : 4];                   // the gold stripe down its back
+          if (u > 0.06 && u < 0.62 && K.noise(i * 0.55 + 3, across * 2.2 + 7) > 0.52 && Math.abs(across) < 0.8) c = GS[l > 0.4 ? 2 : l > 0 ? 1 : 0];   // salmon blotches over the back
           else if (H2(i, Math.round(across * 3), 7) > 0.74 && Math.abs(across) > 0.38 && Math.abs(across) < 0.8) c = O[1];   // dark spots
-          else if (u > 0.62 && ((i & 1) === 0) && Math.abs(across) < 0.6) c = U[3];        // the tail ringed in gold
+          else if (u > 0.62 && (i % 3) !== 0 && Math.abs(across) < 0.85) c = GS[l > 0.3 ? 2 : 1];        // the fat tail ringed in salmon
+          if ((xx + yy + i) % 2 === 0 && c === PA[3]) c = PA[4];                                        // the beads of its skin
           if (Math.abs(across) > 0.86) c = PA[1];
           put(px + xx, py + yy, c);
         }
       }
       // the head: a blunt wedge with gold eyes; the dewlap fanning out beneath it; the tongue
       const [hx, hy] = L2(0), [nx2, ny2] = L2(1), ha = Math.atan2(hy - ny2, hx - nx2), ca = Math.cos(ha), sa = Math.sin(ha);
-      if (e.dew > 0.05) for (let k = -6; k <= 6; k++) { const a = ha + Math.PI / 2 + k * 0.12, len = 4 + e.dew * 6 * (1 - Math.abs(k) / 7); for (let r = 2; r < len; r++) put(hx - ca * 2 + Math.cos(a) * r * 0.6, hy - sa * 2 + Math.sin(a) * r, r > len - 1.5 ? U[4] : k & 1 ? HB[3] : HB[2]); }
+      if (false && e.dew > 0.05) for (let k = -6; k <= 6; k++) { const a = ha + Math.PI / 2 + k * 0.12, len = 4 + e.dew * 6 * (1 - Math.abs(k) / 7); for (let r = 2; r < len; r++) put(hx - ca * 2 + Math.cos(a) * r * 0.6, hy - sa * 2 + Math.sin(a) * r, r > len - 1.5 ? U[4] : k & 1 ? HB[3] : HB[2]); }
       for (let yy = -6; yy <= 6; yy++) for (let xx = -6; xx <= 9; xx++) {
         const u = xx, v = yy, along = (u + 2) / 11, hw = along < 0 ? 4.6 : 4.6 * (1 - along * 0.55); if (along > 1 || Math.abs(v) > hw) continue;
         const px = hx + ca * u - sa * v, py = hy + sa * u + ca * v, l = lightOf(-sa * v / 5 + ca * 0.2, ca * v / 5 + sa * 0.2, 0.6);
@@ -306,8 +307,8 @@
       }
       if (e.tongue > 0.02 || (e.state === "wall" && Math.sin(t * 3 + e.seed) > 0.95)) {
         const len = e.tongue > 0.02 ? 6 + e.tongue * 62 : 5, a = e.state === "tongue" || e.state === "windTongue" ? (e.aim ?? ha) : ha;
-        for (let r = 6; r < len; r++) put(hx + Math.cos(a) * r, hy + Math.sin(a) * r, HB[2]);
-        for (const s of [-1, 1]) put(hx + Math.cos(a) * len + Math.cos(a + s * 0.7) * 2, hy + Math.sin(a) * len + Math.sin(a + s * 0.7) * 2, HB[3]);
+        for (let r = 6; r < len; r++) put(hx + Math.cos(a) * r, hy + Math.sin(a) * r, O[3]);
+        for (const s of [-1, 1]) put(hx + Math.cos(a) * len + Math.cos(a + s * 0.7) * 2, hy + Math.sin(a) * len + Math.sin(a + s * 0.7) * 2, O[4]);
       }
     }
     if (reuse ? !!S.p : flush(S, true)) ctx.drawImage(S.c, Math.round(x0 - cx - ox), Math.round(y0 - cy - oy + introY));
