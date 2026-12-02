@@ -416,6 +416,8 @@
   }
 
   // shared with the sanctum and highlands, so new areas reuse the island's exact art
+  Props.kuFace = kuFace;       // the island's carving language, shared with the ruins (js/ruins3.js)
+  Props.TIKI_ART = TIKI_ART;   // (the ruins' stone and obsidian kiʻi are cut from the same pattern)
   Props.make = { tiki: () => makeTiki(), boulder: (w, h, seed, mossy) => makeBoulder(w, h, seed, mossy), tuft: (seed) => makeTuft(seed), flower: (kind) => makeFlower(kind) };
 
   // --------------------------------------------------------------- object kinds

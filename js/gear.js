@@ -29,7 +29,8 @@
   Gear.ORDER = ["tribal", "fire", "life", "water", "storm", "glow", "blood", "celestial", "earth"];
   // which creatures carry which element (more classes arrive with later lands)
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
-    crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal" };
+    crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
+    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -229,6 +230,15 @@
     pueo: ["Pueo", "earth", "A great horned owl. Bombs you with a stone, then circles close and swoops. Flocks attack together."],
     spidercrab: ["Pāpaʻi-Loa, the giant spider crab", "water", "Stilt legs that stab, a sweeping claw, a trampling scuttle; calls the crabs. Boss of the Coral Atolls."],
     giantray: ["Kai-Uila, the Storm Ray", "storm", "Many rays as one: storm rings, called lightning, a lightning field; it breaks apart to swarm you. Boss of the Thermal Cliffs."],
+    sentinel: ["Kiʻi Pōhaku, the waking statue", "tribal", "A temple statue until you come close. Hops at you, slams the ground, sends stone spikes up toward you. Its carved front turns blows: strike it from behind, or while it's stuck after a slam."],
+    kahuna: ["Tiki kahuna", "tribal", "The tribe's priest. Wards a fighter with light that turns three blows, calls spirit skulls that hunt you, and vanishes in smoke if you get close. Take him first."],
+    moo: ["Moʻo, the cliff lizard", "water", "Runs the cliff faces out of reach, flares its dewlap and spits venom that pools. Then it drops on you: a long tongue, a whipping tail. Back up the wall it goes."],
+    kanapi: ["Kanapī, the glowing centipede", "glow", "A crack of light under the floor, until it bursts up. Bites, and coils round you: its glowing body burns to touch. Roll out of the ring."],
+    lantern: ["Lamakū, the lantern jelly", "glow", "A bell of light drifting through the dark halls. Gathers its glow and lets it go in a ring; its tentacles sting anyone beneath it."],
+    nest: ["Brood sac", "glow", "The brood's eggs, clinging to the stone. Hatches mites while it lives: break it first."],
+    mite: ["Brood mite", "glow", "Small and quick. Zigzags in, crouches, and pounces."],
+    mooalii: ["Moʻo-Aliʻi, the guardian lizard", "water", "The great moʻo of the heiau's summit. Venom, a tongue like a spear, a tail that sweeps the court; wounded, it sheds its tail, which fights on, and climbs the temple to rain venom down. Boss of the Great Heiau."],
+    kanapinui: ["Kanapī-Nui, mother of the brood", "glow", "A centipede the length of a hall, glowing. Tunnels under the flooded floor and bursts up, rears and strikes, rings the hall with her body, calls her brood. Boss of the Halls of the Brood."],
   };
   Gear.renderBook = (el) => {
     if (!S.book) { el.innerHTML = '<p class="mn-dim">Makani sells a bestiary, the Moʻolelo of Beasts, for a Triton\'s trumpet and a Nicobar triton.</p>'; return; }

@@ -14,12 +14,13 @@
 
   // water (zone 2): shallow and medium water can be waded (medium slowly); deep water is the edge of the world
   // (zone 2 land: c = pink coral rock, the atolls' ground; b = basalt flagstones, the thermal cliffs' ground)
-  const VOID = 0, WALL = 1, SOIL = 2, GRASS = 3, SAND = 4, PATH = 5, SUN = 6, PAVE = 7, STAIR = 8, BH = 9, BV = 10, SHAL = 11, MED = 12, DEEP = 13, CORAL = 14, BASALT = 15, WOOD = 16;
-  const CH = { "#": WALL, " ": VOID, ".": SOIL, ",": GRASS, ":": SAND, "=": PATH, o: SUN, "%": PAVE, S: STAIR, H: BH, V: BV, _: SHAL, "-": MED, "~": DEEP, c: CORAL, b: BASALT, w: WOOD };
+  // (zone 3, the ancient ruins: f = temple flagstones, g = polished obsidian glyph tiles; js/ruins3.js paints them)
+  const VOID = 0, WALL = 1, SOIL = 2, GRASS = 3, SAND = 4, PATH = 5, SUN = 6, PAVE = 7, STAIR = 8, BH = 9, BV = 10, SHAL = 11, MED = 12, DEEP = 13, CORAL = 14, BASALT = 15, WOOD = 16, FLAG = 17, GLYF = 18;
+  const CH = { "#": WALL, " ": VOID, ".": SOIL, ",": GRASS, ":": SAND, "=": PATH, o: SUN, "%": PAVE, S: STAIR, H: BH, V: BV, _: SHAL, "-": MED, "~": DEEP, c: CORAL, b: BASALT, w: WOOD, f: FLAG, g: GLYF };
   const walk = (v) => v >= SOIL && v !== DEEP;
   const isWet = (v) => v >= SHAL && v <= DEEP;
-  const soft = (v) => v < PATH || v >= SHAL;          // terrain whose borders are drawn organic (not carved)
-  Level.T_ = { VOID, WALL, SOIL, GRASS, SAND, PATH, SUN, PAVE, STAIR, BH, BV, SHAL, MED, DEEP, CORAL, BASALT, WOOD, walk, isWet };
+  const soft = (v) => v < PATH || (v >= SHAL && v !== FLAG && v !== GLYF);          // terrain whose borders are drawn organic (not carved)
+  Level.T_ = { VOID, WALL, SOIL, GRASS, SAND, PATH, SUN, PAVE, STAIR, BH, BV, SHAL, MED, DEEP, CORAL, BASALT, WOOD, FLAG, GLYF, walk, isWet };
 
   // ------------------------------------------------------------------ level definitions
   const DEFS = {
@@ -381,6 +382,8 @@
       const S2 = (a, b) => tm.at(a, b) === STAIR || tm.at(a, b) === BV, H2 = (a, b) => tm.at(a, b) === BH;
       if (S2(x, y - 1) || S2(x, y + 1) || H2(x - 1, y) || H2(x + 1, y)) straight[y * tm.tw + x] = 1;
     }
+    // (carvings in a cliff face need the rock's foot exactly where the map puts it)
+    for (const [ax, ay, bx, by] of def.straight || []) for (let y = Math.max(0, ay); y <= Math.min(tm.th - 1, by); y++) for (let x = Math.max(0, ax); x <= Math.min(tm.tw - 1, bx); x++) straight[y * tm.tw + x] = 1;
     // organic borders: look the tile up at a coordinate nudged by noise
     const G = 4, gw = (W >> 2) + 2, gh = (H >> 2) + 2, ofx = new Float32Array(gw * gh), ofy = new Float32Array(gw * gh);
     for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const x = gx * G, y = gy * G; ofx[gy * gw + gx] = (K.fbm(x / 34, y / 34, 3) - 0.5) * 30 + (K.noise(x / 9, y / 9) - 0.5) * 6; ofy[gy * gw + gx] = (K.fbm(x / 34 + 50, y / 34 + 20, 3) - 0.5) * 30 + (K.noise(x / 9 + 9, y / 9) - 0.5) * 6; }
@@ -434,7 +437,8 @@
       d = 255; for (let y = H - 1; y >= 0; y--) { const i = y * W + x; if (terr[i] !== WALL) d = 0; else { d = Math.min(255, d + 1); down[i] = d; } }
       d = 255; for (let y = H - 1; y >= 0; y--) { const i = y * W + x, v = terr[i]; if (v !== VOID && v !== BH && v !== BV) d = 0; else { d = Math.min(255, d + 1); dn[i] = d; } }
     }
-    const { ground, lower, embers, chunks } = paint(def, tm, terr, up, down, W, H, dn);
+    const R3 = def.ruins && window.Ruins3 ? Ruins3.prepare(def, tm, terr, up, down, W, H, dn) : null;
+    const { ground, lower, embers, chunks } = paint(def, tm, terr, up, down, W, H, dn, R3);
     const vines = def.sea ? [] : vineSpots(def, terr, up, W, H);
     const water = def.sea && window.Sea ? Sea.buildWater(def, terr, W, H) : null;
     const below = { palms: [], mists: [] };
@@ -450,11 +454,11 @@
       below.palms.sort((a, b) => a.y - b.y);
       for (let k = 0; k < (W * H) / 60000; k++) below.mists.push({ x: r() * W, y: r() * H, sp: 3 + r() * 5, a: 0.18 + r() * 0.16 });
     }
-    return { tm, terr, up, W, H, CS, CW, CH: CHh, solid, ground, lower, embers, chunks, vines, below, water };
+    return { tm, terr, up, W, H, CS, CW, CH: CHh, solid, ground, lower, embers, chunks, vines, below, water, r3: R3 };
   }
 
   // ------------------------------------------------------------------ painting the ground
-  function paint(def, tm, terr, up, down, W, H, dn) {
+  function paint(def, tm, terr, up, down, W, H, dn, R3) {
     const pk = K.rgb;
     const OB = PAL.packed.obsidian, SO = PAL.packed.soil, GR = PAL.packed.grass, SA = PAL.packed.sand, GL = PAL.packed.glyph, ST = PAL.packed.stone, FE = PAL.packed.fern, HZ = PAL.packed.haze;
     const rock = A.px.tex_rock.data, grassT = A.px.tex_grass.data, sandT = A.px.tex_sand.data, glyph = A.px.tex_glyph.data;
@@ -549,6 +553,7 @@
       if (t === SAND) { if (rim === 1) c = SA[0]; else if (rim === 2) c = SA[1]; }
       return c;
     };
+    if (R3) { R3.soft = groundSoft; R3.patchIdx = patchIdx; R3.ivyAt = ivyAt; }
     // the island's sun court: one 16px tile grid with the medallion centred on a grid corner
     const sunCourt = (x, y, ctr) => {
       const SUNR = PAL.packed.sun, mx = Math.round(ctr.x * T / 16) * 16, my = Math.round(ctr.y * T / 16) * 16;
@@ -599,6 +604,7 @@
       for (let y = y0; y < y0 + ch; y++) for (let x = x0; x < x0 + cw; x++) {
         const i = y * W + x, li = (y - y0) * cw + (x - x0), t = terr[i];
         let c = 0;
+        if (R3 && (t === VOID || t === BH || t === BV)) { const v3 = R3.voidAt(x, y, i, up[i], dn[i]); if (v3 !== undefined) { lo[li] = v3; continue; } }
         if (t === VOID || t === BH || t === BV) {
           const k = up[i];
           if (k > CL) {
@@ -629,6 +635,7 @@
           else if (k > CL - 6 && valley && K.noise(x * 0.3, 21) > 0.45) c = mixc(GR[1], HZ[2], 0.35);   // undergrowth at its foot
           lo[li] = c; continue;
         }
+        if (t === WALL && R3) { const w3 = R3.wallAt(x, y, i, down[i]); if (w3 !== undefined) { out[li] = w3; continue; } }
         if (t === WALL && def.indoor) {
           // indoors (Hale Koa's halls): woven lauhala walls between koa posts, under a dark beamed ceiling
           const d = down[i];
@@ -734,7 +741,8 @@
           c = basaltAt(x, y);
           if (def.sea && window.Sea) { let near = 9; for (const [dx, dy, d] of [[2, 0, 2], [-2, 0, 2], [0, 2, 2], [0, -2, 2], [4, 0, 4], [-4, 0, 4], [0, 4, 4], [0, -4, 4]]) if (d < near && isWet(T_(x + dx, y + dy))) near = d; if (near <= 2) c = shade(c, 0.7); else if (near <= 4 && B(x, y) > 0) c = shade(c, 0.85); }
           if (T_(x, y - 1) !== BASALT && T_(x, y - 1) !== WALL && T_(x, y - 1) !== STAIR) c = BAS[5];
-        } else if (t === SOIL || t === GRASS || t === SAND) c = groundSoft(t, x, y);
+        } else if (t === FLAG || t === GLYF || (R3 && isWet(t))) c = R3 ? R3.floorAt(t, x, y, i) : PAL.packed.stone[3];
+        else if (t === SOIL || t === GRASS || t === SAND) c = groundSoft(t, x, y);
         else if (t === PATH) {
           // the island's carved road, its edges eaten by moss and soil
           const tx = x >> 5, ty = y >> 5, lx = x & 31, ly = y & 31;
@@ -781,7 +789,9 @@
             if (ly >= 1 && ly <= 4 && inner < 5 && K.hash2(x >> 1, y >> 1, 13) > 0.84) c = FE[(x + y) & 1 ? 3 : 2];   // moss in the corners
           }
           if (def.basalt) c = toBasalt(c);
+          if (R3 && R3.stairTint) c = R3.stairTint(c, x, y);
         } else c = 0;   // bridges are drawn as props over the void
+        if (c && R3 && R3.overlay) c = R3.overlay(c, t, x, y, i);
         // ---- edges of walkable ground
         if (c) {
           const below = T_(x, y + 1), below2 = T_(x, y + 2), above = T_(x, y - 1);
@@ -797,6 +807,15 @@
       }
       for (const [x, y, c, on] of deco[cj * ncx + ci]) if (terr[y * W + x] === on) out[(y - y0) * cw + (x - x0)] = c;
       gx.putImageData(img, x0, y0); lx.putImageData(low, x0, y0);
+      if (R3) {
+        // carved structures baked into the rock (facades, reliefs, rock-cut stairs), clipped to this chunk
+        gx.save(); gx.beginPath(); gx.rect(x0, y0, cw, ch); gx.clip();
+        for (const q of R3.decals) if (q.x + q.w > x0 && q.x < x0 + cw && q.y + q.h > y0 && q.y < y0 + ch) gx.drawImage(q.img, q.x, q.y);
+        gx.restore();
+        lx.save(); lx.beginPath(); lx.rect(x0, y0, cw, ch); lx.clip();
+        for (const q of R3.lowDecals) if (q.x + q.w > x0 && q.x < x0 + cw && q.y + q.h > y0 && q.y < y0 + ch) lx.drawImage(q.img, q.x, q.y);
+        lx.restore();
+      }
       if (plants.length) {
         lx.save(); lx.beginPath(); lx.rect(x0, y0, cw, ch); lx.clip();
         for (const q of plants) if (q.x + q.w > x0 && q.x < x0 + cw && q.y + q.h > y0 && q.y < y0 + ch) lx.drawImage(q.img, 0, 0, q.w, q.h, q.x, q.y, q.w, q.h);
@@ -1195,6 +1214,7 @@
     updateAir(L, dt, t);
     if (L.def.sea && window.Sea) { Sea.update(L, dt, t, heroes, api); Sea.fish(L, dt, t); Sea.crabs(L, dt, heroes); }
     if (L.def.dojo && window.DojoWing) { Level.time = t; DojoWing.update(L, dt); }
+    if (L.def.ruins && window.Ruins3) Ruins3.update(L, dt, t, heroes, api);
     for (const bd of L.birds) { bd.a += Math.sin(t * 0.3 + bd.ph) * 0.15 * dt; bd.x += Math.cos(bd.a) * bd.sp * dt; bd.y += Math.sin(bd.a) * bd.sp * dt * 0.6; if (bd.x < -200) bd.x += L.W + 400; if (bd.x > L.W + 200) bd.x -= L.W + 400; if (bd.y < -200) bd.y += L.H + 400; if (bd.y > L.H + 200) bd.y -= L.H + 400; }
     if (Level.netGuest) { for (const a of L.arenas) if (a.state === "active" && !a.sealT0) { a.sealT0 = 1; a.sealT = t; if (a.frenzy && window.Sea) Sea.frenzyStart(L, a); } else if (a.state !== "active") { if (a.sealT0 && a.frenzy && window.Sea) Sea.frenzyEnd(L); a.sealT0 = 0; } return; }
     if (L.calm > 0) L.calm -= dt;
@@ -1317,7 +1337,7 @@
     if (a.frenzy && t < a.endT) { Sea.frenzyTick(a, L, t, heroes, api); return; }
     if (t < a.endT) {
       if (t > a.waveT && a.live.length < 4 + np * 2) { const w = a.waves[(a.wave = (a.wave + 1) % a.waves.length)]; for (const s of coopRoster(w, L)) { const [sx2, sy2] = arenaSpot(a, L, s.e, s.x, s.y, heroes), e = Enemies.spawn(s.e, sx2, sy2, s.tribe || 0, L); if (!e) continue; e.enter = s.enter || "leap"; e.introT = 0.9; e.alerted = true; L.enemies.push(e); a.live.push(e); } a.waveT = t + 7; }
-      if (t > a.herdT) {
+      if (a.herd && t > a.herdT) {
         a.herdT = t + a.herd * (np >= 3 ? 0.8 : 1);
         // pick a side, aim across at the heroes, and send a staggered line of runners
         const side = (Math.random() * 4) | 0, tgt = heroes[(Math.random() * heroes.length) | 0], n = 4 + np + ((Math.random() * 3) | 0);
@@ -1406,6 +1426,7 @@
   Level.drawBack = function (ctx, ox, oy, LW, LH, t) {
     const L = Level.cur, B2 = L.below, CL = L.def.cliff;
     Level.ensure(ox - 32, oy - 32, LW + 64, LH + 64);
+    if (L.def.ruins && window.Ruins3) Ruins3.drawFar(ctx, L, ox, oy, LW, LH, t);      // (the world far below, slower: parallax)
     ctx.drawImage(L.lower, ox, oy, LW, LH, 0, 0, LW, LH);
     // bridge shadows fall on the ground far below
     eachBridge(ox, oy, LW, LH + CL, (v, X, Y) => { ctx.fillStyle = "rgba(6,10,8,0.32)"; if (v === BH) ctx.fillRect(X + 5, Y + 7 + CL, T, 20); else ctx.fillRect(X + 9, Y + 4 + CL, 20, T); });
@@ -1445,6 +1466,7 @@
     for (const pr of L.props) if (pr.ground && pr.draw) pr.draw(ctx, ox, oy, t);
     if (L.floods && window.DojoWing) DojoWing.drawFlood(ctx, L, ox, oy, LW, LH, t);
     if (L.water) { Level.camHint = { x: ox + LW / 2, y: oy + LH / 2 }; Water.render(ctx, ox, oy, LW, LH, t, L.water); Sea.drawUnder(ctx, L, ox, oy, LW, LH, t); Sea.drawFish(ctx, L, ox, oy, LW, LH, t); Sea.drawCrabs(ctx, L, ox, oy, LW, LH); }
+    if (L.def.ruins && window.Ruins3) Ruins3.drawGround(ctx, L, ox, oy, LW, LH, t);
     eachBridge(ox, oy, LW, LH, (v, X, Y, tx, ty) => { const tm = L.tm, a = v === BH ? tm.at(tx, ty - 1) !== v : tm.at(tx - 1, ty) !== v, b = v === BH ? tm.at(tx, ty + 1) !== v : tm.at(tx + 1, ty) !== v; ctx.drawImage(bridgeTile(v, (tx * 7 + ty * 3) % 3, a, b), X, Y); });
     for (const v of L.vines) if (v.x > ox - 10 && v.x < ox + LW + 10 && v.y > oy - 60 && v.y < oy + LH + 10) Ruins.drawVine(ctx, v.x - ox, v.y - oy, v.len, t, v.ph);
     for (const b of L.pickups) if (b.reward) drawReward(ctx, b, b.x - ox, b.y - oy, t);
@@ -1502,6 +1524,7 @@
   // flying insects, drawn over everything on the ground
   Level.drawAir = function (ctx, ox, oy, t, LW, LH) {
     const A2 = Level.cur.air, OB0 = PAL.css(PAL.R.obsidian[1]);
+    if (Level.cur.def.ruins && window.Ruins3) Ruins3.drawAir(ctx, Level.cur, ox, oy, t, LW, LH);
     ctx.fillStyle = OB0;
     for (const g of A2.gnats) {
       if (g.x < ox - 20 || g.x > ox + LW + 20 || g.y < oy - 30 || g.y > oy + LH + 10) continue;
@@ -1534,6 +1557,7 @@
     for (const b of L.pickups) if (!b.reward) glowAt(g, b.x - ox, b.y - oy - 4, b.el ? 22 : 14, b.el ? Gear.ELEMENTS[b.el].glow : b.shell ? "255,240,210" : "255,120,110", b.el ? 0.6 : b.shell ? 0.25 : 0.45);
     for (const m of L.air.motes) { const x = m.x - ox, y = m.y - oy; if (x < -10 || x > 490 || y < -10 || y > 280) continue; if (Math.sin(t * (m.ember ? 6 : 1.7) + m.ph) > (m.ember ? -0.4 : 0.1)) glowAt(g, x + (m.ember ? 0 : Math.sin(t * 0.4 * m.sp + m.ph) * 10), y, m.ember ? 6 : 5, m.ember ? "255,140,60" : "255,230,140", m.ember ? 0.5 : 0.35); }
     for (const [ex, ey] of L.embers) { if (ex < ox - 30 || ex > ox + 510 || ey < oy - 30 || ey > oy + 300) continue; glowAt(g, ex - ox, ey - oy, 18, "255,110,40", 0.16 + 0.1 * Math.sin(t * 1.3 + ex * 0.1)); }
+    if (L.def.ruins && window.Ruins3) Ruins3.drawLight(g, L, ox, oy, t);
   };
   Level.drawSeals = function (ctx, g, ox, oy, t) {
     const L = Level.cur;

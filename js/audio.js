@@ -121,7 +121,7 @@
     nextBird = ac.currentTime + 1.5;
     loadLeaves(); loadThunder();
   };
-  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" ? 0.7 : 0.25, 0.8); };
+  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
   // a water drop falling into the pool, echoing round the cave
   Amb.drip = function () {
     if (!ac || Amb.muted || Amb.scene !== "cave" || Math.random() < 0.5) return;
@@ -693,6 +693,32 @@
       case "wispShed":  for (let k = 0; k < 5; k++) { flame(t + k * 0.02, 0.18, 0.2, 1200, 3000); } crackle(t, 0.3, 14, 0.8); break;
       case "wispBeam":  flame(t, 2.2, 0.35, 300, 600); oscLayer("sawtooth", t + 0.5, 82, 78, 1.7, 0.08, 0.05); buzz(t + 0.55, 1.6, 0.12); break;
       case "spores":    noiseLayer(brownB, "lowpass", t, 0.25, 500, 200, 0.8, 0.005, 0.7); noiseLayer(white, "highpass", t + 0.05, 1.2, 5000, 3000, 0.6, 0.3, 0.18); break;
+      // ---- the Ancient Ruins (zone 3)
+      case "mat_stone": knock(t, 1.0); crunch(t, 0.7); noiseLayer(white, "bandpass", t, 0.06, 2600, 2000, 3, 0.001, 0.5); crackle(t, 0.15, 5, 0.35); break;   // a blade on carved stone
+      case "stoneWake": grind(t, 1.1, 0.9); for (let k = 0; k < 8; k++) knock(t + rnd(0.1, 1.0), rnd(0.15, 0.4)); noiseLayer(brownB, "lowpass", t, 1.2, 120, 60, 0.8, 0.3, 0.8); thoom(t + 0.9, 0.4); break;   // stone waking: grinding, pebbles pattering off it
+      case "stoneHop":  impact(t + 0.28, 0.7); grind(t + 0.27, 0.12, 0.5); noiseLayer(brownB, "lowpass", t + 0.28, 0.2, 300, 80, 0.8, 0.003, 0.6); break;
+      case "stoneGrind": grind(t, 0.6, 0.8); noiseLayer(brownB, "bandpass", t, 0.6, 90, 140, 3, 0.2, 0.5); break;
+      case "spikes":    for (let k = 0; k < 8; k++) { const tt = t + 0.45 + k * 0.07; crunch(tt, 0.5); knock(tt, 0.4); } thoom(t + 0.45, 0.4); break;   // stone breaking upward, one spike after another
+      case "chant":     for (let k = 0; k < 4; k++) shout(t + k * 0.2, 0.22, 140 + (k & 1) * 22, 0.12, rnd(-0.3, 0.3)); ipu(t, 0.6, 0.08); ipu(t + 0.4, 0.5, 0.08); break;
+      case "skullCast": noiseLayer(pinkB, "bandpass", t, 0.7, 300, 1400, 1.8, 0.2, 0.45, 0, true); for (let k = 0; k < 3; k++) whoosh(t + 0.4 + k * 0.12, 0.3, 500, 2200, 0.4); break;
+      case "blink":     noiseLayer(pinkB, "lowpass", t, 0.4, 1800, 200, 0.7, 0.005, 0.7); whoosh(t, 0.25, 2000, 400, 0.5); break;   // gone in a puff of smoke
+      case "wardUp":    noiseLayer(pinkB, "bandpass", t, 0.8, 900, 2600, 2, 0.05, 0.5, 0, true); thoom(t, 0.25); break;
+      case "mooHiss":   noiseLayer(white, "bandpass", t, 0.45, 3600, 2600, 1.4, 0.04, 0.6); noiseLayer(brownB, "lowpass", t, 0.4, 260, 160, 0.8, 0.05, 0.35); break;
+      case "spit":      noiseLayer(white, "bandpass", t, 0.08, 1500, 900, 2.5, 0.002, 0.8); squelch(t + 0.02, 0.5); whoosh(t + 0.05, 0.3, 600, 1400, 0.35); break;
+      case "tongue":    whoosh(t, 0.14, 900, 4400, 0.9); squelch(t + 0.12, 0.6); noiseLayer(white, "highpass", t + 0.13, 0.02, 3000, 3000, 0.7, 0.001, 0.6); break;   // a wet whip crack
+      case "tailWhip":  whoosh(t, 0.4, 200, 1800, 1.2); thoom(t + 0.15, 0.3); break;
+      case "whoosh":    whoosh(t, 0.4, 300, 1600, 0.8); break;
+      case "burrow":    noiseLayer(brownB, "lowpass", t, 0.6, 400, 90, 0.8, 0.02, 0.9); grind(t, 0.5, 0.5); crackle(t, 0.5, 14, 0.4); break;
+      case "chitter":   for (let k = 0; k < 9; k++) noiseLayer(white, "bandpass", t + k * rnd(0.025, 0.05), 0.02, rnd(2400, 4200), 2000, 5, 0.001, 0.5); break;   // mandibles clicking
+      case "burst":     impact(t, 1.1); crunch(t, 1.0); grind(t, 0.25, 0.6); crackle(t, 0.35, 16, 0.7); bubbles(t + 0.05, 0.3, 8, 300, 900, 0.3); break;   // the floor breaking, something wet coming up
+      case "jellyPulse": noiseLayer(pinkB, "bandpass", t, 0.85, 200, 900, 1.6, 0.7, 0.4, 0, true); oscLayer("sine", t, 80, 150, 0.85, 0.6, 0.2); break;   // the bell gathering its light
+      case "jellyRelease": noiseLayer(pinkB, "bandpass", t, 0.8, 2400, 300, 1.2, 0.005, 0.7, 0, true); oscLayer("sine", t, 160, 60, 0.6, 0.004, 0.45); bubbles(t, 0.4, 10, 500, 1500, 0.25); break;
+      case "sting":     for (let k = 0; k < 5; k++) noiseLayer(white, "highpass", t + k * 0.05, 0.04, 4000, 5000, 0.8, 0.001, 0.4); squelch(t, 0.3); break;
+      case "squelch":   squelch(t, 0.9); bubbles(t, 0.3, 6, 200, 600, 0.3); break;
+      case "mitePounce": whoosh(t, 0.15, 1200, 3200, 0.5); for (let k = 0; k < 4; k++) noiseLayer(white, "bandpass", t + k * 0.03, 0.02, 3800, 3000, 4, 0.001, 0.35); break;
+      case "mooRoar":   shout(t, 0.9, 58, 0.36, -0.2); shout(t + 0.06, 0.85, 66, 0.3, 0.2); noiseLayer(white, "bandpass", t, 1.0, 3200, 2000, 1.2, 0.1, 0.5); noiseLayer(brownB, "lowpass", t, 1, 180, 90, 0.8, 0.1, 0.7); thoom(t + 0.2, 0.5); break;   // a hiss as big as a house, and a growl under it
+      case "mooShriek": noiseLayer(white, "bandpass", t, 0.8, 4800, 2400, 1.5, 0.02, 0.8); shout(t, 0.6, 140, 0.25, 0); squelch(t + 0.5, 1.0); crunch(t + 0.55, 0.8); break;
+      case "broodRoar": for (let k = 0; k < 24; k++) noiseLayer(white, "bandpass", t + k * rnd(0.02, 0.05), 0.03, rnd(1800, 4200), 2000, 5, 0.001, 0.45); noiseLayer(brownB, "lowpass", t, 1.4, 140, 60, 0.9, 0.2, 0.9); oscLayer("sawtooth", t + 0.1, 48, 40, 1.2, 0.2, 0.06); thoom(t + 0.3, 0.6); break;   // a thousand legs and mandibles, and the floor shaking
       case "guard":     knock(t, 0.6); break;
       case "spearLunge": whoosh(t, 0.24, 250, 2200, 1.1); noiseLayer(pinkB, "bandpass", t, 0.16, 700, 500, 2, 0.01, 0.4); break;
       case "spearSweep": whoosh(t, 0.42, 200, 1600, 1.2); thoom(t + 0.1, 0.3); break;
@@ -778,6 +804,7 @@
       volcanoEvents();
       return;
     }
+    if (Amb.scene && Amb.scene.startsWith("ruins")) { ruinsAmbience(t, px, py); return; }
     if (Amb.scene === "cave") {
       for (const g of [windG, rustleG, surfG, washG, riverG, bugG]) set(g.gain, 0, 0.6);
       set(surfG.gain, 0.04, 0.8);
@@ -875,6 +902,42 @@
       else if (r < 0.84) whale(t0, 0.03, pan);
       else bubbles(t0, 0.6, 5, 600, 1500, 0.02);
       nextAtmo = now + 1.2 + Math.random() * 2.8;
+    }
+  }
+  // ---- the Ancient Ruins (Zone 3). The pass: wind funnelled down the gorge, moaning in the carved doorways,
+  // sand hissing, a stone dropping somewhere, the tribe's drums echoing off the walls, an ʻio's cry high
+  // above. The heiau: the wind up high, banners cracking, the drums nearer, birds far below. The halls: the
+  // dark breathing, water dripping and echoing, the brood chittering in the walls, a low drone.
+  function ruinsAmbience(t, px, py) {
+    const sc = Amb.scene, halls = sc === "ruins_halls", heiau = sc === "ruins_heiau";
+    for (const g of [surfG, washG, riverG, cicG, humG]) set(g.gain, 0, 0.8);
+    const s = K.windStrength(t, px, py);
+    if (halls) {
+      set(windG.gain, 0.015 + 0.02 * s, 1); set(windF.frequency, 160 + 80 * s, 1);
+      set(droneG.gain, 0.12 + 0.03 * Math.sin(t * 0.2), 1.2); set(rumbleG.gain, 0.04, 1.5); set(lapG.gain, 0.03, 1); set(rustleG.gain, 0, 0.6); set(bugG.gain, 0, 0.6);
+    } else {
+      set(droneG.gain, 0, 0.8); set(lapG.gain, 0, 0.8); set(rumbleG.gain, 0.02, 1.5);
+      set(windG.gain, (heiau ? 0.12 : 0.07) + (heiau ? 0.34 : 0.3) * Math.pow(s, 1.3), 0.4); set(windF.frequency, (heiau ? 200 : 260) + (heiau ? 420 : 380) * s, 0.5);
+      set(rustleG.gain, 0.004 + 0.02 * s * s, 0.3); set(bugG.gain, heiau ? 0.004 : 0.008, 1);
+    }
+    const now = ac.currentTime; if (now < nextAtmo || Amb.muted) return;
+    bus(); const r = Math.random(), t0 = now + 0.02, pan = rnd(-0.9, 0.9);
+    if (halls) {
+      if (r < 0.32) { const f = 800 + Math.random() * 1500; tone(t0, f * 1.6, f, 0.09, 0.05, pan, "sine"); if (Math.random() < 0.5) tone(t0 + rnd(0.2, 0.5), f * 1.5, f * 0.95, 0.08, 0.025, -pan, "sine"); }   // a drip, echoing
+      else if (r < 0.56) { for (let k = 0; k < 6 + ((Math.random() * 10) | 0); k++) noiseLayer(white, "bandpass", t0 + k * rnd(0.02, 0.06), 0.02, rnd(2600, 4600), 2400, 5, 0.001, 0.05, pan); }   // the brood chittering in the walls
+      else if (r < 0.7) noiseLayer(brownB, "bandpass", t0, rnd(1.6, 2.6), 110, 70, 4, 0.6, 0.25, pan, true);    // the temple's stone settling
+      else if (r < 0.84) { bubbles(t0, 0.8, 5, 300, 900, 0.03); }                                               // the glowing water stirring
+      else noiseLayer(pinkB, "bandpass", t0, rnd(2.5, 4), 240, 320, 6, 1.2, 0.12, pan, true);                 // the dark breathing through a passage
+      nextAtmo = now + 0.9 + Math.random() * 2.4;
+    } else {
+      if (r < 0.24) { const f = rnd(230, 320); noiseLayer(pinkB, "bandpass", t0, rnd(2.5, 4), f, f * 1.25, 7, 1.2, heiau ? 0.3 : 0.24, pan, true); }   // wind moaning in a doorway
+      else if (r < 0.4) { for (let k = 0; k < 4; k++) pahu(t0 + k * rnd(0.3, 0.38), (heiau ? 0.1 : 0.06) + Math.random() * 0.03); }   // the tribe's drums, echoing
+      else if (r < 0.54) { const f = rnd(2000, 2500); tone(t0, f, f * 0.7, 0.5, 0.03, pan, "sine", [6, 6]); tone(t0 + 0.55, f * 0.95, f * 0.66, 0.45, 0.022, pan, "sine", [6, 6]); }   // an ʻio's cry, high over the gorge
+      else if (r < 0.68) { for (let k = 0; k < 4 + ((Math.random() * 5) | 0); k++) noiseLayer(white, "bandpass", t0 + k * rnd(0.06, 0.16), 0.04, rnd(1400, 3000), 1200, 3, 0.002, 0.05, pan); }   // stones clattering down a cliff
+      else if (r < 0.82) noiseLayer(white, "highpass", t0, rnd(1.5, 2.6), 4200, 6200, 0.6, 0.7, heiau ? 0.04 : 0.07, pan, true);   // sand hissing across the stone
+      else if (heiau) { for (let k = 0; k < 3; k++) noiseLayer(white, "bandpass", t0 + k * 0.09, 0.06, 900, 700, 1.5, 0.003, 0.12, pan); }   // a banner cracking in a gust
+      else CALLS.whistle(t0, 0.04, pan);
+      nextAtmo = now + 1.0 + Math.random() * 2.6;
     }
   }
   // humpback song, far across the water: a slow moaning glide, sometimes answered

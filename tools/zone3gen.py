@@ -1,0 +1,359 @@
+"""
+Kuleana, Zone 3 (the Ancient Ruins): the three level maps. Writes js/zone3.js.
+
+Legend: # rock (obsidian cliff, temple masonry or hall wall, by level)   (space) a drop
+        : sand  . soil  , grass  f temple flagstones  g obsidian glyph tiles  % paving  = carved path
+        o sun court  S stairs  H/V bridges  _ glowing water (the halls' pools)
+
+Level design notes (what each level is for, and how it paces itself):
+  1. THE OBSIDIAN PASS - an old road east through a gorge. Black cliffs tower on the north side, carved
+     with the works of the people who lived here: a temple front, statue niches, petroglyph panels,
+     rock-cut stairs up to cliff dwellings. Ropes strung with kapa pennants cross overhead. The road is
+     sand, paved where the old courts were. Pockets of creatures between the fights: a statue that
+     wakes, a moʻo on the cliff face, a tiki camp under the dwellings, a brute in the Throat. Three
+     fights shut the road: the Court of Statues, the Cliff Village, and the Gate of Kū at the end
+     (the Koa Blade, and the way to the temple).
+  2. THE GREAT HEIAU - up the outside of a stepped temple the size of a mountain: terrace after
+     terrace, switchbacks of stairs, bridges between its towers, the pass and the jungle hazy far below.
+     Wind, banners, owls in the heights. The summit court belongs to Moʻo-Aliʻi, the great lizard.
+  3. THE HALLS OF THE BROOD - inside the temple, where a glowing brood has taken the halls. Dark
+     passages, chambers with pools of glowing water, nests on the walls, centipedes in the cracks. At the
+     heart, the flooded Hall of the Sun and the brood's mother.
+
+Run:  python3 tools/zone3gen.py
+"""
+import json, math, os, random
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def grid(w, h, ch='#'): return [[ch] * w for _ in range(h)]
+def fill(g, x0, y0, x1, y1, ch, over=None):
+    for y in range(max(0, y0), min(len(g), y1 + 1)):
+        for x in range(max(0, x0), min(len(g[0]), x1 + 1)):
+            if over is None or g[y][x] in over: g[y][x] = ch
+def segd(px, py, a, b):
+    (x1, y1), (x2, y2) = a, b; dx, dy = x2 - x1, y2 - y1; l = dx * dx + dy * dy or 1
+    t = max(0, min(1, ((px - x1) * dx + (py - y1) * dy) / l)); return math.hypot(x1 + dx * t - px, y1 + dy * t - py)
+def blob(g, cx, cy, rx, ry, ch, over=None, ph=0.0):
+    for y in range(len(g)):
+        for x in range(len(g[0])):
+            a = math.atan2(y + .5 - cy, x + .5 - cx); k = 1 + 0.1 * math.sin(3 * a + ph) + 0.06 * math.sin(5 * a + ph * 2)
+            if math.hypot((x + .5 - cx) / rx, (y + .5 - cy) / ry) / k <= 1 and (over is None or g[y][x] in over): g[y][x] = ch
+def stroke(g, pts, w, ch, over=None):
+    for y in range(len(g)):
+        for x in range(len(g[0])):
+            if min(segd(x + .5, y + .5, pts[i], pts[i + 1]) for i in range(len(pts) - 1)) < w and (over is None or g[y][x] in over): g[y][x] = ch
+E = lambda e, x, y, **k: dict(e=e, x=x, y=y, **k)
+P = lambda k, x, y, **kw: dict(k=k, x=round(x, 1), y=round(y, 1), **kw)
+OUT = {}
+
+def scatter(g, kinds, n, seed, cells, avoid=(), mind=1.6, box=None, ring=1):
+    r = random.Random(seed); out = []; H = len(g); W = len(g[0]); tries = 0
+    x0, y0, x1, y1 = box or (2, 2, W - 3, H - 3)
+    while len(out) < n and tries < n * 120:
+        tries += 1; x = r.uniform(x0, x1); y = r.uniform(y0, y1); tx = int(x); ty = int(y)
+        if not (0 < tx < W - 1 and 0 < ty < H - 1): continue
+        if not all(g[ty + dy][tx + dx] in cells for dy in range(-ring, ring + 1) for dx in range(-ring, ring + 1)): continue
+        if any(math.hypot(x - a[0], y - a[1]) < a[2] for a in avoid): continue
+        if any(math.hypot(x - p['x'], y - p['y']) < mind for p in out): continue
+        k = r.choices([k for k, _ in kinds], [w for _, w in kinds])[0]
+        p = {'k': k, 'x': round(x, 1), 'y': round(y, 1)}
+        if k == 'boulder': p['s'] = r.randint(1, 2)
+        if k == 'rubble': p['s'] = r.randint(0, 2)
+        out.append(p)
+    return out
+
+# ======================================================================= Level 1: The Obsidian Pass
+W, H = 140, 40
+g = grid(W, H)
+rnd = random.Random(31)
+# the road's middle and half-width as it runs east (tile units): narrows, courts and the Throat
+COURTS = [(3, 18, 4.4), (40, 58, 4.6), (80, 99, 5.6), (117, 137, 4.9)]
+def road(x):
+    c = 22 + 2.6 * math.sin(x * 0.05 + 0.6) + 1.2 * math.sin(x * 0.12 + 2.1)
+    w = 2.3
+    for (a, b, ww) in COURTS:
+        if a <= x <= b: k = min(1, (x - a) / 3.5, (b - x) / 3.5); w = max(w, ww * k + 2.3 * (1 - k))
+    if 102 <= x <= 113: w = 1.8                                                                  # the Throat
+    return c, w
+north = [0] * W; south = [0] * W
+for x in range(W):
+    c, w = road(x)
+    n = c - w + 0.5 * math.sin(x * 0.31) + 0.3 * math.sin(x * 0.67 + 1)
+    s = c + w + 0.5 * math.sin(x * 0.27 + 3) + 0.3 * math.sin(x * 0.71)
+    north[x] = int(round(n)); south[x] = int(round(s))
+# the carved faces want flat feet
+FLAT = [(8, 15), (23, 27), (30, 34), (43, 56), (62, 66), (84, 97), (105, 109), (121, 134)]
+for (a, b) in FLAT:
+    m = round(sum(north[a:b + 1]) / (b - a + 1))
+    for x in range(a, b + 1): north[x] = m
+for x in range(1, W - 1):
+    if x < 3 or x > W - 4: continue
+    for y in range(north[x], south[x] + 1): g[y][x] = ':'
+# the cliff rises in tiers: a three-tile face, a narrow shelf, another face above it (unreachable shelves
+# where statues and ruins stand looking down on the road)
+SHELVES = [(17, 41, 4), (56, 66, 4), (73, 81, 4), (99, 119, 4), (24, 37, 8), (108, 125, 8), (44, 55, 8)]
+shelfRow = {}
+for (a, b, k) in SHELVES:
+    r = min(north[a:b + 1]) - k
+    for x in range(a, b + 1):
+        if r > 1: g[r][x] = ',' if math.sin(x * 0.5 + k) > 0.3 else '.'; shelfRow[(x, k)] = r
+# the old courts are paved with flagstones, and the old road runs between them, broken in places
+for (a, b, ww) in COURTS:
+    cx = (a + b) / 2; blob(g, cx, road(int(cx))[0], (b - a) / 2 - 1.2, ww - 1.2, 'f', ':', ph=cx * 0.1)
+for x in range(4, W - 4):
+    c, _ = road(x); cy = int(round(c))
+    if (x // 7) % 5 == 4: continue
+    for y in (cy - 1, cy, cy + 1):
+        if g[y][x] == ':': g[y][x] = 'f'
+# soil and scrub where the cliffs shelter it
+for (cx, cy, rx, ry, ch) in [(28, 24, 2.6, 1.2, '.'), (75, 25, 3, 1.2, ','), (36, 20, 2, 1, ',')]:
+    blob(g, cx, cy, rx, ry, ch, ':')
+# the crevasse: the earth split across the road, crossed by a rope bridge
+for x in range(67, 72):
+    for y in range(north[x], south[x] + 1): g[y][x] = ' '
+bc = int(round(road(69)[0]))
+for x in range(66, 73):
+    for y in range(bc - 1, bc + 2): g[y][x] = 'H'
+# the cliff village: a raised ledge on the north side of the widest court, up a flight of rock-cut stairs
+for x in range(84, 98):
+    for y in range(north[x], north[x] + 3): g[y][x] = '#'
+    for y in range(north[x] - 4, north[x]): g[y][x] = 'f'
+for y in range(north[90] - 1, north[90] + 3):
+    for x in (90, 91, 92): g[y][x] = 'S'
+carv = [
+    dict(k='facade', x=11.5, y=north[11], w=7, sub='ancestors'),
+    dict(k='niche', x=25, y=north[25], w=2), dict(k='relief', x=32, y=north[32], w=3),
+    dict(k='niche', x=45, y=north[45], w=2), dict(k='facade', x=49.5, y=north[49], w=6, sub='kii'), dict(k='niche', x=54.5, y=north[54], w=2),
+    dict(k='cutstair', x=64.5, y=north[64], w=4),
+    dict(k='dwelling', x=86.5, y=north[86] - 4, w=4), dict(k='relief', x=91, y=north[91] - 4, w=2), dict(k='dwelling', x=95, y=north[95] - 4, w=3),
+    dict(k='niche', x=107, y=north[107], w=2),
+    dict(k='facade', x=127.5, y=north[127], w=12, sub='great'),
+]
+straight = [[a - 1, north[a] - 4, b + 1, north[a] + 2] for (a, b) in FLAT]
+spawn = {'x': 7.5, 'y': road(7)[0] + 1.6}
+def ledge(x, k=4):  # a spot on a cliff shelf above the road at column x
+    return shelfRow.get((int(x), k), north[int(x)] - k) + 0.7
+props = [
+    P('gate', 7.5, road(7)[0] + 0.2), P('gate', 135.6, road(135)[0] + 0.6),
+    P('kii', 5, road(5)[0] + 2.2, v=1), P('kii', 10.2, road(10)[0] + 2.8, v=1),
+    P('brazier', 15.6, road(15)[0] + 2.8), P('brazier', 4.6, road(4)[0] - 1.6),
+    # the Court of Statues: kiʻi facing each other across the court, one fallen, a colossal head in the sand
+    P('kii', 42.4, road(42)[0] - 2.4), P('kii', 46.6, road(46)[0] - 2.8, v=2), P('kii', 57.4, road(57)[0] - 2.4),
+    P('kii', 43.4, road(43)[0] + 3.4, v=1), P('fallenkii', 50.4, road(50)[0] + 3.8), P('kii', 57, road(57)[0] + 3.4, v=2),
+    P('colossus', 53.4, road(53)[0] + 0.6), P('column', 59.6, road(59)[0] - 1.6), P('column', 59.8, road(59)[0] + 2.4),
+    P('stele', 38.4, road(38)[0] + 1.4), P('stele', 61.6, road(61)[0] + 1.2, v=1),
+    # the crevasse
+    P('rubble', 65.4, road(65)[0] - 1.3, s=2), P('rubble', 73.6, road(73)[0] + 1.3, s=1), P('stele', 74.6, road(74)[0] - 1.4, v=2),
+    # the cliff village: lean-tos and racks on the ledge, a drum, fires
+    P('hut', 86.6, north[86] - 1.2), P('hut', 95.4, north[95] - 1.1, v=1), P('rack', 88.8, north[88] - 3.0), P('pahu', 93.6, north[93] - 2.6),
+    P('brazier', 83.4, road(83)[0] + 2.6), P('brazier', 97.6, road(97)[0] + 3.4), P('kii', 81.4, road(81)[0] + 3.4, v=2),
+    P('stele', 99.4, road(99)[0] + 3.2),
+    # the Throat and the Gate of Kū
+    P('rubble', 104, road(104)[0] + 1.2, s=1), P('rubble', 112.6, road(112)[0] - 1.0, s=0),
+    P('kii', 119.6, road(119)[0] - 2.4, v=1), P('kii', 135.4, road(135)[0] - 2.4, v=1), P('brazier', 121.6, road(121)[0] + 3.4), P('brazier', 133.8, road(133)[0] + 3.6),
+    P('column', 118.8, road(118)[0] + 3.0), P('column', 136.6, road(136)[0] + 2.8), P('stele', 125, road(125)[0] + 4.0, v=2),
+]
+# things standing on the shelves of the cliff, looking down at the road
+for (x, k, kind, v) in [(20, 4, 'kii', 0), (36, 4, 'column', 0), (39, 4, 'column', 0), (58, 8, 'kii', 1), (76, 4, 'rubble', 1), (100.5, 4, 'kii', 2), (114, 4, 'column', 0), (116, 8, 'kii', 0), (61, 4, 'scrub', 0), (29, 4, 'scrub', 0), (110, 4, 'scrub', 0)]:
+    if (int(x), k) in shelfRow:
+        p = P(kind, x + 0.5, ledge(x, k)); p['v'] = v
+        if kind == 'rubble': p['s'] = 1
+        props.append(p)
+props += scatter(g, [('rubble', 3), ('remains', 1), ('scrub', 4)], 30, 5, ':', avoid=[(p['x'], p['y'], 2.4) for p in props] + [(69, bc, 6)], mind=3.4, box=(3, 3, W - 4, H - 4))
+# the ropes of pennants strung across the road, cliff to cliff, slanting
+ropes = []
+for i, x in enumerate((14, 29, 47, 62, 78, 93, 110, 125)):
+    dx = (3 if i % 2 else -3) + rnd.uniform(-1, 1)
+    ropes.append([round(x, 1), north[x] - 4.6, round(x + dx, 1), south[int(x + dx)] + 1.4])
+shafts = [dict(x=x, y=north[x] - 6, ang=0.42, w=2.2 + (i % 3) * 0.5, len=11) for i, x in enumerate((12, 34, 52, 88, 106, 128))]
+enemies = [
+    E('sentinel', 25, north[25] + 0.5, dormant=1), E('moo', 33, north[33] - 1.2, wall=1),
+    E('moo', 64, north[64] - 1.3, wall=1), E('moo', 75, north[75] - 1.2, wall=1), E('dart', 75, road(75)[0] + 1, tribe=31),
+    E('spear', 88, north[88] - 2, tribe=32), E('spear', 94, north[94] - 2.2, tribe=32), E('dart', 92, north[92] - 3, tribe=32), E('kahuna', 90, north[90] - 3.0, tribe=32),
+    E('sentinel', 107, north[107] + 0.5, dormant=1), E('brute', 109, road(109)[0], tribe=33), E('moo', 113, north[113] - 1.2, wall=1),
+]
+arenas = [
+    dict(title='THE COURT OF STATUES', sub='The kiʻi wake', rect=[40, north[50] - 1, 60, south[50] + 1],
+         seals=[[39.4, road(40)[0] - 2.6, 40.4, road(40)[0] + 2.8], [60.6, road(60)[0] - 2.8, 61.6, road(60)[0] + 2.8]],
+         waves=[[E('sentinel', 46.6, road(46)[0] - 2.4, enter='wake'), E('sentinel', 57.4, road(57)[0] - 2.2, enter='wake'), E('spear', 45, road(45)[0] + 1, tribe=34), E('spear', 55, road(55)[0] + 1, tribe=34), E('dart', 50, road(50)[0] + 2, tribe=34)],
+                [E('kahuna', 50, road(50)[0] - 1.6, tribe=35), E('spear', 44, road(44)[0], tribe=35), E('spear', 56, road(56)[0], tribe=35), E('moo', 52, road(52)[0] + 2, enter='leap'), E('sentinel', 43.4, road(43)[0] + 3.2, enter='wake')]]),
+    dict(title='THE CLIFF VILLAGE', sub='The tribe holds the ledge', rect=[80, north[90] - 5, 100, south[90] + 1],
+         seals=[[79.4, road(80)[0] - 3.4, 80.4, road(80)[0] + 3.4], [100.6, road(100)[0] - 3.4, 101.6, road(100)[0] + 3.4]],
+         waves=[[E('spear', 84, road(84)[0] + 1, tribe=36), E('spear', 96, road(96)[0] + 1, tribe=36), E('firedancer', 90, road(90)[0] + 2, tribe=36), E('dart', 88, north[88] - 2, tribe=36), E('dart', 94, north[94] - 2, tribe=36)],
+                [E('brute', 90, road(90)[0] + 1, tribe=37), E('kahuna', 86, road(86)[0] + 2, tribe=37), E('moo', 95, road(95)[0], enter='leap'), E('spear', 84, road(84)[0] + 1, tribe=37)]]),
+    dict(title='THE GATE OF KŪ', sub='The road ends at the temple', rect=[117, north[127] - 1, 137, south[127] + 1], unlocks='heiau', reward='koa',
+         seals=[[116.4, road(117)[0] - 2.8, 117.4, road(117)[0] + 2.8]],
+         waves=[[E('sentinel', 122, road(122)[0] - 1.6, enter='wake'), E('sentinel', 132, road(132)[0] - 1.6, enter='wake'), E('kahuna', 127, road(127)[0] - 2.4, tribe=38), E('spear', 124, road(124)[0] + 2, tribe=38), E('spear', 130, road(130)[0] + 2, tribe=38)],
+                [E('brute', 127, road(127)[0] + 0.5, tribe=39), E('moo', 121, road(121)[0] - 1.6, enter='leap'), E('moo', 133, road(133)[0] - 1.6, enter='leap'), E('firedancer', 127, road(127)[0] + 3, tribe=39), E('kahuna', 131, road(131)[0] + 3, tribe=39)]]),
+]
+OUT['pass'] = dict(title='THE OBSIDIAN PASS', sub='The old road between black walls', zone=3, level=1, hpMul=1.5, ruins='pass', bg='chasm', cliff=150, wallFace=96, ivy=0.3, amb='ruins_pass',
+                   map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, straight=straight, ropes=ropes, shafts=shafts,
+                   gates=[dict(x=7.5, y=road(7)[0] + 1.4, to='sanctum'), dict(x=135.6, y=road(135)[0] + 1.8, to='sanctum')])
+
+# ======================================================================= Level 2: The Great Heiau
+# A stepped temple the size of a mountain, climbed up its outside. Seven tiers, each a terrace five tiles
+# deep with a two-tile masonry riser in front of the next; the stairs cut through the risers at alternate
+# ends so the climb switches back and forth across the south face: the base, a collapsed stretch of tier 1
+# crossed on a rope bridge, the Stair of Offerings, then the windward east flank (three flights in a row up
+# the very edge, the drop beside you, owls on the wind), the west bastion where the drummers keep tier 5,
+# the great stair up the middle, and the summit court where Moʻo-Aliʻi waits.
+W, H = 60, 96
+g = grid(W, H, ' ')
+def tier(k): return 82 - 7 * k, 86 - 7 * k, 6 + 2 * k, 54 - 2 * k          # terrace rows y0..y1, x0..x1
+for k in range(7):
+    y0, y1, x0, x1 = tier(k)
+    fill(g, x0, y0, x1, y1, 'f'); fill(g, x0, y1 + 1, x1, y1 + 2, '#')       # the terrace, and its riser below it
+# the summit: its own riser, the court, the temple's back wall with the great door
+fill(g, 16, 18, 44, 37, 'f'); fill(g, 16, 38, 44, 39, '#'); fill(g, 16, 12, 44, 17, '#')
+fill(g, 25, 24, 35, 31, 'o')
+# the forecourt on the mountain's shoulder, where the road arrives
+blob(g, 30, 91.5, 17, 4.2, ':', ' '); fill(g, 20, 89, 40, 90, 'f'); fill(g, 12, 94, 48, 95, '.')
+for x in range(10, 50):
+    if g[93][x] == ' ': g[93][x] = '.'
+# the climb (stairs through each riser)
+def stair(x0, x1, y0, y1): fill(g, x0, y0, x1, y1, 'S')
+stair(28, 31, 87, 88)                                     # forecourt -> tier 0 (the great stair, its upper flights fallen)
+stair(47, 49, 80, 81)                                     # 0 -> 1, east
+stair(12, 14, 73, 74)                                     # 1 -> 2, west
+stair(45, 47, 66, 67); stair(43, 45, 59, 60); stair(41, 43, 52, 53)   # 2 -> 3 -> 4 -> 5: the windward flank, up the east edge
+stair(17, 19, 45, 46)                                     # 5 -> 6, from the bastion
+stair(28, 31, 38, 39)                                     # 6 -> the summit
+# tier 1 is broken in the middle: the masonry fell away; a rope bridge crosses
+fill(g, 24, 75, 30, 79, ' '); fill(g, 23, 76, 31, 78, 'H')
+# the west bastion off tier 5: a platform over the drop with a sun court, where the war drums are
+fill(g, 2, 47, 16, 51, 'f'); fill(g, 4, 48, 10, 50, 'o'); stair(18, 20, 45, 46)
+spawn = {'x': 30, 'y': 92.6}
+props = [
+    P('gate', 30, 93.6), P('kii', 21.4, 90.4, v=1), P('kii', 38.6, 90.4, v=1), P('brazier', 24.6, 89.4), P('brazier', 35.4, 89.4), P('scrub', 17, 92), P('scrub', 43, 92.4),
+    # tier 0
+    P('rubble', 27.6, 81.6, s=2), P('rubble', 32.4, 82.4, s=1), P('rubble', 30, 84.6, s=0), P('banner', 7, 83), P('banner', 53, 83), P('kii', 14, 82.6), P('kii', 45.4, 82.6, v=2), P('stele', 38, 82.6), P('scrub', 20, 85.6), P('remains', 36, 85.4),
+    # tier 1
+    P('banner', 9.4, 75.6), P('kii', 18, 74.6, v=1), P('brazier', 34, 74.8), P('column', 40, 75.4), P('rubble', 21.6, 77.6, s=0), P('pahu', 44, 75.2), P('kii', 50, 74.6),
+    # tier 2
+    P('banner', 12.4, 68.4), P('kii', 22, 67.6, v=2), P('stele', 30, 67.6, v=1), P('brazier', 36, 67.8), P('scrub', 26, 70.6), P('kii', 40.4, 67.6),
+    # the flank
+    P('banner', 48.4, 61.6), P('banner', 46.4, 54.6), P('banner', 44.4, 47.6), P('scrub', 46, 63.8),
+    # tier 3, 4
+    P('kii', 18, 60.6), P('column', 24, 61), P('brazier', 32, 60.8), P('kii', 36, 60.6, v=1),
+    P('kii', 22, 53.6, v=1), P('stele', 30, 53.8, v=2), P('column', 34, 54),
+    # the bastion and tier 5
+    P('hut', 13.6, 47.8), P('pahu', 11.4, 50.2), P('pahu', 14.6, 51.2), P('brazier', 3, 47.4), P('brazier', 3, 51.4), P('rack', 22, 51.2), P('banner', 2.4, 49.6), P('kii', 26, 47.6), P('brazier', 34, 47.8), P('kii', 38, 47.6, v=1),
+    # tier 6, before the summit
+    P('brazier', 24, 39.6), P('brazier', 36, 39.6), P('banner', 18.6, 40.8), P('banner', 41.4, 40.8), P('kii', 21, 40.4, v=1), P('kii', 39, 40.4, v=1),
+    # the summit court
+    P('brazier', 18.6, 19.4), P('brazier', 41.4, 19.4), P('kii', 18.6, 25, v=1), P('kii', 41.4, 25, v=1), P('kii', 18.6, 31, v=1), P('kii', 41.4, 31, v=1),
+    P('altar', 30, 21), P('banner', 17, 36), P('banner', 43, 36),
+]
+carv = [dict(k='templedoor', x=30, y=18, w=9), dict(k='mask', x=11, y=82, w=2), dict(k='mask', x=49, y=82, w=2), dict(k='mask', x=30, y=67, w=2), dict(k='mask', x=26, y=53, w=2)]
+enemies = [
+    E('sentinel', 14, 83.6, dormant=1), E('spear', 40, 84, tribe=41), E('dart', 44, 84.6, tribe=41), E('moo', 22, 80.6, wall=1),
+    E('moo', 38, 73.6, wall=1), E('spear', 36, 76, tribe=42),
+    E('sentinel', 18, 61.6, dormant=1), E('dart', 26, 62, tribe=43), E('moo', 30, 58.8, wall=1), E('kahuna', 28, 55.4, tribe=43), E('spear', 24, 55.6, tribe=43),
+    E('pueo', 30, 49), E('moo', 24, 45.8, wall=1), E('brute', 36, 49.4, tribe=49), E('dart', 38.4, 50.2, tribe=49),
+]
+arenas = [
+    dict(title='THE STAIR OF OFFERINGS', sub='The kiʻi keep the way up', rect=[9, 67, 23, 78],
+         seals=[[23.6, 74.2, 24.4, 78.8], [11.6, 72.4, 15.4, 73.4]],
+         waves=[[E('sentinel', 14, 76, enter='wake'), E('sentinel', 20, 76, enter='wake'), E('spear', 17, 77, tribe=44), E('dart', 11, 77.4, tribe=44)],
+                [E('kahuna', 16, 76, tribe=45), E('spear', 12, 76.6, tribe=45), E('spear', 21, 76.6, tribe=45), E('moo', 18, 74.8, enter='leap'), E('dart', 22, 77.6, tribe=45)]]),
+    dict(title='THE WINDWARD FACE', sub='Hold the flank against the wind', rect=[37, 53, 49, 71], survive=36, herd=0,
+         seals=[[36.6, 67.2, 37.4, 71.8], [36.6, 60.2, 37.4, 64.8], [36.6, 53.2, 37.4, 57.8], [41, 51.6, 44, 52.4]],
+         waves=[[E('pueo', 44, 62), E('pueo', 42, 55), E('moo', 44, 68, enter='leap')], [E('pueo', 46, 66), E('spear', 44, 63, tribe=46), E('dart', 42, 56, tribe=46)]]),
+    dict(title='THE TERRACE OF DRUMS', sub='The war drums of the heiau', rect=[2, 47, 26, 51],
+         seals=[[26.6, 47.2, 27.4, 51.8], [17.6, 46.6, 21.4, 47.2]],
+         waves=[[E('firedancer', 8, 49, tribe=47), E('spear', 12, 49, tribe=47), E('spear', 20, 49.6, tribe=47), E('dart', 4, 50.6, tribe=47), E('kahuna', 6, 48.4, tribe=47)],
+                [E('brute', 12, 49.6, tribe=48), E('sentinel', 22, 49, enter='wake'), E('kahuna', 5, 50, tribe=48), E('firedancer', 17, 50, tribe=48)]]),
+    dict(title='MOʻO-ALIʻI', rect=[16, 18, 44, 37], unlocks='halls', reward='armor:koabark',
+         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('mooalii', 30, 26, enter='leap')]]),
+]
+OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='heights', cliff=200, wallFace=64, ivy=0.45, amb='ruins_heiau',
+                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sun={'x': 30.5, 'y': 28.2}, sun2={'x': 7.5, 'y': 49.5},
+                    shafts=[dict(x=4, y=24, ang=0.5, w=3, len=24), dict(x=48, y=50, ang=0.45, w=2.4, len=18)],
+                    gates=[dict(x=30, y=92.8, to='sanctum'), dict(x=30, y=19.2, to='sanctum')])
+
+# ======================================================================= Level 3: The Halls of the Brood
+# Inside the temple. You come down the stair from the summit into the Hall of Ancestors and wander the halls:
+# the Hall of Pillars, the Pool Hall with its glowing basins, the tribe's barracks, the nest gallery where
+# the brood is thickest, the Sunken Passage half under glowing water, the relief gallery, and at the heart
+# the Hall of the Sun, flooded, where the brood's mother lives and its captive hangs in a cocoon.
+W, H = 96, 76
+g = grid(W, H, '#')
+def room(x0, y0, x1, y1, ch='g'): fill(g, x0, y0, x1, y1, ch)
+def hall(a, b, w, ch='f'):   # a straight corridor between two points, w tiles wide
+    (x0, y0), (x1, y1) = a, b
+    if y0 == y1: fill(g, min(x0, x1), y0 - w // 2, max(x0, x1), y0 - w // 2 + w - 1, ch)
+    else: fill(g, x0 - w // 2, min(y0, y1), x0 - w // 2 + w - 1, max(y0, y1), ch)
+# A: the Hall of Ancestors (where the stair from the summit comes down)
+room(5, 6, 19, 16, 'f'); fill(g, 10, 2, 14, 5, 'S'); room(8, 9, 16, 13, 'g')
+# B: the Hall of Pillars
+hall((19, 11), (26, 11), 4); room(26, 5, 46, 17, 'g')
+# C: the Pool Hall: two sunken basins of glowing water, walkways between
+hall((46, 10), (52, 10), 4); room(52, 5, 70, 23, 'f'); room(55, 8, 60, 13, '_'); room(63, 8, 67, 13, '_'); room(55, 16, 67, 20, '_'); fill(g, 60, 16, 62, 20, 'f')
+# D: the barracks of the tribe
+hall((70, 9), (76, 9), 4); room(76, 4, 91, 16, 'f'); room(80, 7, 87, 13, 'g')
+# E: the nest gallery, where the brood is thickest
+hall((84, 16), (84, 24), 4); room(73, 24, 92, 42, 'g'); fill(g, 76, 27, 79, 30, '.'); fill(g, 86, 35, 90, 39, '.')
+# F: the Sunken Passage, half under glowing water
+hall((73, 34), (66, 34), 4); room(50, 28, 66, 40, 'f'); room(52, 31, 64, 37, '_'); fill(g, 52, 33, 64, 34, 'f')
+# G: the relief gallery
+hall((50, 34), (44, 34), 4); room(26, 26, 44, 40, 'g'); room(30, 29, 40, 37, 'f')
+# a side way from B down to G, and from C down to F (loops, so it can be wandered)
+hall((34, 17), (34, 26), 4); hall((61, 23), (61, 28), 3)
+# H: the Hall of the Sun (the brood mother). A ring of floor round a flooded sun court
+hall((35, 40), (35, 47), 4); room(18, 47, 76, 70, 'f'); room(26, 52, 68, 66, '_'); room(36, 56, 58, 62, 'o')
+for (x, y) in [(22, 50), (72, 50), (22, 67), (72, 67)]: fill(g, x - 1, y - 1, x + 1, y + 1, 'f')
+spawn = {'x': 12, 'y': 7.2}
+cols = lambda x0, x1, y, step: [P('column', x, y) for x in range(x0, x1 + 1, step)]
+props = [
+    P('gate', 12, 6.4), P('brazier', 7, 8), P('brazier', 17, 8), P('kii', 6.4, 14.6, v=1), P('kii', 17.6, 14.6, v=1), P('altar', 12, 15.6),
+    *cols(29, 44, 8, 5), *cols(29, 44, 14.6, 5), P('brazier', 27, 6.4), P('brazier', 45, 6.4),
+    P('brazier', 53, 6), P('brazier', 69, 6), P('kii', 61.5, 6.4, v=0), P('column', 53.4, 22), P('column', 68.6, 22),
+    P('hut', 79, 5.6), P('rack', 88, 5.6), P('pahu', 90, 13), P('brazier', 77, 15), P('brazier', 90, 6), P('kii', 77, 10, v=2),
+    P('growth', 75, 26), P('growth', 90, 26.4), P('growth', 74.4, 40.6), P('growth', 91, 41), P('cocoon', 82, 24.6), P('cocoon', 88, 24.8), P('growth', 82, 33),
+    P('growth', 51, 29), P('growth', 65, 39.4), P('brazier', 51.4, 39.4),
+    P('stele', 28, 27.4), P('stele', 32, 27.4, v=1), P('stele', 38, 27.4, v=2), P('stele', 42, 27.4), P('brazier', 27, 39), P('brazier', 43, 39), P('kii', 35, 32.4, v=1),
+    P('brazier', 33, 41), P('brazier', 37, 41),
+    *cols(20, 74, 48.2, 9), P('growth', 20, 60), P('growth', 74, 58), P('growth', 47, 48.4), P('cocoon', 47, 47.6, big=1), P('kii', 19.4, 68.6, v=1), P('kii', 74.6, 68.6, v=1),
+]
+carv = [dict(k='relief', x=30, y=26, w=3), dict(k='relief', x=40, y=26, w=3), dict(k='mask', x=36, y=5, w=2), dict(k='mask', x=61, y=5, w=2), dict(k='relief', x=12, y=6, w=3), dict(k='mask', x=47, y=47, w=3)]
+nests = [(75, 26), (90, 26.4), (74.4, 40.6), (91, 41), (82, 33), (51, 29), (65, 39.4), (20, 60), (74, 58), (47, 48.4), (35, 12), (58, 21)]
+enemies = [
+    E('mite', 14, 12), E('mite', 15.4, 13),
+    E('kanapi', 36, 11), E('mite', 30, 12), E('mite', 41, 12), E('nest', 35, 12.6),
+    E('lantern', 57.5, 10.6), E('lantern', 65, 18), E('mite', 61, 15), E('nest', 58, 21.4),
+    E('spear', 80, 10, tribe=51), E('spear', 86, 11, tribe=51), E('dart', 83, 8, tribe=51), E('kahuna', 84, 12, tribe=51),
+    E('lantern', 58, 35), E('lantern', 62, 32), E('kanapi', 55, 30),
+    E('sentinel', 35, 38, dormant=1), E('dart', 30, 31, tribe=52), E('spear', 38, 30, tribe=52), E('kanapi', 40, 36),
+]
+arenas = [
+    dict(title='THE HALL OF PILLARS', sub='Something stirs in the cracks', rect=[26, 5, 46, 17],
+         seals=[[25.4, 9, 26.4, 12.9], [46.6, 8, 47.6, 11.9], [32.1, 17.6, 35.9, 18.4]],
+         waves=[[E('kanapi', 32, 11, enter='burst'), E('mite', 36, 10), E('mite', 38, 12), E('mite', 30, 9), E('nest', 42, 14.4)],
+                [E('kanapi', 40, 10, enter='burst'), E('kanapi', 30, 13, enter='burst'), E('lantern', 36, 9, enter='descend'), E('mite', 34, 14)]]),
+    dict(title='THE NEST', sub='The brood is thickest here', rect=[73, 24, 92, 42],
+         seals=[[82.1, 22.6, 85.9, 23.4], [72.4, 32, 73.4, 35.9]],
+         waves=[[E('nest', 76, 32), E('nest', 89, 30), E('mite', 80, 29), E('mite', 86, 29), E('kanapi', 82, 36, enter='burst')],
+                [E('kahuna', 82, 30, tribe=53), E('lantern', 78, 36, enter='descend'), E('lantern', 88, 35, enter='descend'), E('kanapi', 84, 38, enter='burst'), E('mite', 76, 38), E('mite', 90, 38)],
+                [E('brute', 82, 33, tribe=54), E('kanapi', 76, 28, enter='burst'), E('nest', 88, 38), E('dart', 90, 32, tribe=54)]]),
+    dict(title='KANAPĪ-NUI', rect=[18, 47, 76, 70], final=1, reward='rescue:kakau', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
+         seals=[[32.1, 45.6, 37.9, 46.4]], waves=[[E('kanapinui', 47, 58, enter='burst')]]),
+]
+OUT['halls'] = dict(title='THE HALLS OF THE BROOD', sub='Where the glow has taken the temple', zone=3, level=3, hpMul=1.7, ruins='halls', bg='abyss', cliff=60, wallFace=56, ivy=0.15, amb='ruins_halls', indoor=0,
+                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, nests=nests, sun={'x': 47.5, 'y': 59.5},
+                    gates=[dict(x=12, y=7.0, to='sanctum'), dict(x=47, y=68.6, to='sanctum')])
+
+# ======================================================================= write
+def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
+lines = ['// Zone 3: the Ancient Ruins. Generated by tools/zone3gen.py (see its notes on the level design). Do not',
+         '// edit by hand: change the generator and run it again.',
+         '//   1. The Obsidian Pass: the old road east through a gorge of carved black cliffs.',
+         '//   2. The Great Heiau: up the outside of a stepped temple the size of a mountain.',
+         '//   3. The Halls of the Brood: inside the temple, where a glowing brood has taken the halls.',
+         '(function () {', '  const D = Level.DEFS;']
+for k, v in OUT.items(): lines.append(f'  D.{k} = {js_obj(v)};')
+lines.append('  Level.ZONES[2] = { name: "THE ANCIENT RUINS", lon: 4.3, lat: -0.45, levels: ' + json.dumps([k for k in ['pass', 'heiau', 'halls'] if k in OUT]) + ' };')
+lines.append('})();')
+open(os.path.join(ROOT, 'js', 'zone3.js'), 'w').write('\n'.join(lines) + '\n')
+for k, v in OUT.items():
+    print(k, len(v['map'][0]), 'x', len(v['map']))
+    for row in v['map']: print(row)

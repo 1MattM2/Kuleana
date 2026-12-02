@@ -23,6 +23,9 @@ RAMPS = {
     "sand":     [(176, 128, 70), (205, 156, 84), (248, 194, 96), (252, 221, 118), (254, 236, 160)],                    # island beach
     "glyph":    [(96, 62, 34), (142, 99, 54), (183, 138, 86), (211, 169, 111), (229, 189, 132), (251, 223, 158)],      # island carved path
     "stone":    [(22, 20, 28), (58, 56, 66), (88, 86, 94), (120, 118, 124), (156, 154, 156), (190, 188, 186)],          # temple stone
+    # the Ancient Ruins' dressed stone (zone 3): the temple stone weathered by sun and sand, shadows pulled
+    # toward the obsidian it was cut beside, lights warmed toward the sand that drifts over it
+    "ruin":     [(26, 20, 32), (52, 46, 58), (78, 72, 80), (106, 98, 100), (136, 126, 120), (168, 156, 140), (204, 192, 168)],
     "sun":      [(110, 44, 18), (160, 64, 30), (200, 102, 40), (236, 152, 62), (252, 212, 96), (255, 232, 140), (255, 246, 200)],  # island sun court
     # ---- flora
     "palm":     [(14, 29, 29), (26, 61, 44), (29, 99, 56), (59, 112, 55), (69, 162, 61), (107, 196, 70), (187, 250, 108)],
