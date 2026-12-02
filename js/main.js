@@ -707,7 +707,7 @@
     if (!m) return;
     if (L > 0 && m.kit !== id) { Gear.fitKit(id); wsUI.msg = `Manu wears the ${M.name} kit now.`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("equip"); Game.save(); }
     else if (L < 3) {
-      if (Gear.tune(id)) { wsUI.msg = L === 0 ? `Kaʻimi builds the ${M.name} kit: ${M.what}.` : `Kaʻimi tunes the ${M.name} kit (level ${L + 1}).`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("forge"); Game.save(); }
+      if (Gear.tune(id)) { wsUI.msg = L === 0 ? `Kaʻimi builds the ${M.name} kit: ${M.what}.` : `Kaʻimi tunes the ${M.name} kit (level ${L + 1}).`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("stone"); Game.save(); }
       else { wsUI.msg = `That needs ${kitCost(Gear.manuCost(id))}.`; Ambience.sfx && Ambience.sfx("guard"); }
     } else { wsUI.msg = `The ${M.name} kit is as fine as she can make it.`; }
     wsUI.msgT = time;
@@ -2247,7 +2247,7 @@
     save() { if (!slot || !window.Title || fade.dir !== 0 || testWorld) return; Title.store.set(slot, Game.snapshot()); saveT = time; },
     begin(n, d, opts) {
       slot = n; playT = d ? d.play || 0 : 0; saveT = time;
-      Level.unlocked = new Set(d ? d.unlocked : ["highlands"]); Level.cleared = new Set(d ? d.clearedList || [] : []);
+      Level.unlocked = new Set(d ? d.unlocked : ["highlands"]); Level.cleared = new Set(d ? d.clearedList || [] : []); if (Level.unlocked.has("halls")) Level.unlocked.add("heart");   // (Section 3's third land was the Halls of the Brood: now the Turning Heart)
       Level.heelTaken = d ? !!d.heel : false; Level.portalUnlocked = d ? !!d.portal : false; Level.dest = null;
       Combat.unlocked = new Set((d ? d.weapons : DEFAULT_WEAPONS).map((w) => (w === "firestaff" ? "heel" : w))); /* (the Ahi Staff is gone: saves that had it get the Ember Heel) */ Combat.loadout = [...new Set((d && d.loadout ? d.loadout.map((w) => (w === "firestaff" ? "heel" : w)) : [...Combat.unlocked]))].slice(0, Combat.LOADOUT_MAX); Combat.cur = d ? d.cur || 0 : 0; Combat.ensureOpen();
       testWorld = false; Gear.infinite = false; Gear.load(d && d.gear); applyGear(); metMakani = false;

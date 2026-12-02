@@ -124,11 +124,12 @@
   // game a creature must have been met (beaten at least once) to be called; the test world has them all.
   const BEASTS = [
     ["gecko"], ["runner"], ["snake"], ["firegecko"], ["wisp"], ["vine"],
-    ["spear", "Tiki spearman"], ["dart", "Tiki darter"], ["firedancer", "Tiki fire-dancer"], ["brute", "Tiki brute"], ["party", "A tiki war party", ["spear", "spear", "dart", "dart", "brute", "firedancer"]],
+    ["spear", "Tiki spearman"], ["dart", "Tiki darter"], ["firedancer", "Tiki fire-dancer"], ["brute", "Makini, the champion"], ["party", "A tiki war party", ["spear", "spear", "dart", "dart", "brute", "firedancer"]],
     ["crab"], ["spitcrab"], ["shark"], ["bigshark"], ["tshark"], ["ray"], ["pueo"],
-    ["sentinel"], ["kahuna", "Tiki kahuna"], ["moo"], ["kanapi"], ["lantern"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi", "lantern"]],
+    ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["iole"], ["huila"], ["lewa"], ["aka"], ["rats", "A pack of rats", ["iole", "iole", "iole", "iole", "iole"]],
+    ["kanapi"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi"]], ["lionsmane"],
   ];
-  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["mooalii"], ["kanapinui"]];
+  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["ionui"], ["anaana"]];
   const CHALLENGERS = [
     { id: "makani", name: "Makani the merchant", weapon: "pahoa", desc: "Quick as a minnow: flurries of stabs, always slipping aside.", who: "vendor" },
     { id: "kamaka", name: "Kamaka the smith", weapon: "newa", desc: "Slow and strong: a guard you can't go through, and blows that shake the floor.", who: "smith" },

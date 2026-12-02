@@ -121,7 +121,7 @@
     nextBird = ac.currentTime + 1.5;
     loadLeaves(); loadThunder();
   };
-  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
+  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
   // a water drop falling into the pool, echoing round the cave
   Amb.drip = function () {
     if (!ac || Amb.muted || Amb.scene !== "cave" || Math.random() < 0.5) return;
@@ -716,6 +716,9 @@
       case "sting":     for (let k = 0; k < 5; k++) noiseLayer(white, "highpass", t + k * 0.05, 0.04, 4000, 5000, 0.8, 0.001, 0.4); squelch(t, 0.3); break;
       case "squelch":   squelch(t, 0.9); bubbles(t, 0.3, 6, 200, 600, 0.3); break;
       case "mitePounce": whoosh(t, 0.15, 1200, 3200, 0.5); for (let k = 0; k < 4; k++) noiseLayer(white, "bandpass", t + k * 0.03, 0.02, 3800, 3000, 4, 0.001, 0.35); break;
+      case "hawkScream": { const f = 2600; tone(t, f, f * 0.62, 0.7, 0.12, 0, "sawtooth", [9, 14]); tone(t, f * 1.5, f * 0.9, 0.6, 0.05, 0.2, "sine", [9, 14]); noiseLayer(white, "bandpass", t, 0.6, 3200, 2200, 2, 0.02, 0.25); break; }
+      case "hawkCry": { const f = 2300; tone(t, f, f * 0.75, 0.32, 0.08, 0, "sawtooth", [8, 10]); tone(t + 0.36, f * 0.95, f * 0.7, 0.3, 0.06, 0, "sawtooth", [8, 10]); break; }
+      case "wingBeat": for (let k = 0; k < 3; k++) { noiseLayer(brownB, "lowpass", t + k * 0.22, 0.2, 500, 160, 0.8, 0.02, 0.9); whoosh(t + k * 0.22, 0.2, 200, 700, 0.7); } break;
       case "mooRoar":   shout(t, 0.9, 58, 0.36, -0.2); shout(t + 0.06, 0.85, 66, 0.3, 0.2); noiseLayer(white, "bandpass", t, 1.0, 3200, 2000, 1.2, 0.1, 0.5); noiseLayer(brownB, "lowpass", t, 1, 180, 90, 0.8, 0.1, 0.7); thoom(t + 0.2, 0.5); break;   // a hiss as big as a house, and a growl under it
       case "mooShriek": noiseLayer(white, "bandpass", t, 0.8, 4800, 2400, 1.5, 0.02, 0.8); shout(t, 0.6, 140, 0.25, 0); squelch(t + 0.5, 1.0); crunch(t + 0.55, 0.8); break;
       case "broodRoar": for (let k = 0; k < 24; k++) noiseLayer(white, "bandpass", t + k * rnd(0.02, 0.05), 0.03, rnd(1800, 4200), 2000, 5, 0.001, 0.45); noiseLayer(brownB, "lowpass", t, 1.4, 140, 60, 0.9, 0.2, 0.9); oscLayer("sawtooth", t + 0.1, 48, 40, 1.2, 0.2, 0.06); thoom(t + 0.3, 0.6); break;   // a thousand legs and mandibles, and the floor shaking
@@ -909,7 +912,7 @@
   // above. The heiau: the wind up high, banners cracking, the drums nearer, birds far below. The halls: the
   // dark breathing, water dripping and echoing, the brood chittering in the walls, a low drone.
   function ruinsAmbience(t, px, py) {
-    const sc = Amb.scene, halls = sc === "ruins_halls", heiau = sc === "ruins_heiau";
+    const sc = Amb.scene, heart = sc === "ruins_heart", halls = sc === "ruins_halls" || heart, heiau = sc === "ruins_heiau";
     for (const g of [surfG, washG, riverG, cicG, humG]) set(g.gain, 0, 0.8);
     const s = K.windStrength(t, px, py);
     if (halls) {
@@ -920,8 +923,19 @@
       set(windG.gain, (heiau ? 0.12 : 0.07) + (heiau ? 0.34 : 0.3) * Math.pow(s, 1.3), 0.4); set(windF.frequency, (heiau ? 200 : 260) + (heiau ? 420 : 380) * s, 0.5);
       set(rustleG.gain, 0.004 + 0.02 * s * s, 0.3); set(bugG.gain, heiau ? 0.004 : 0.008, 1);
     }
-    const now = ac.currentTime; if (now < nextAtmo || Amb.muted) return;
+    const now = ac.currentTime;
+    // the Turning Heart: the old machine's escapement ticking somewhere in the walls, never quite stopping
+    if (heart && !Amb.muted && now > (Amb.tickT || 0)) { bus(); knock(now + 0.02, 0.05 + 0.02 * Math.random()); Amb.tickT = now + 0.62 + (Math.random() < 0.1 ? 0.3 : 0); }
+    if (now < nextAtmo || Amb.muted) return;
     bus(); const r = Math.random(), t0 = now + 0.02, pan = rnd(-0.9, 0.9);
+    if (heart) {
+      if (r < 0.3) grind(t0, rnd(1.2, 2.2), 0.12);                                                                  // a great gear turning over, far down
+      else if (r < 0.5) { for (let k = 0; k < 5 + ((Math.random() * 5) | 0); k++) knock(t0 + k * rnd(0.07, 0.11), 0.05); }   // a chain running out
+      else if (r < 0.62) { for (let k = 0; k < 3; k++) shout(t0 + k * 0.9, 0.8, 92 + k * 6, 0.05, pan); }          // his chant, somewhere in the dark
+      else if (r < 0.76) { for (let k = 0; k < 6 + ((Math.random() * 8) | 0); k++) noiseLayer(white, "bandpass", t0 + k * rnd(0.02, 0.06), 0.02, rnd(2600, 4600), 2400, 5, 0.001, 0.04, pan); }   // rats in the walls
+      else noiseLayer(pinkB, "bandpass", t0, rnd(2.5, 4), 240, 320, 6, 1.2, 0.1, pan, true);                   // the dark breathing through a passage
+      nextAtmo = now + 1.0 + Math.random() * 2.4; return;
+    }
     if (halls) {
       if (r < 0.32) { const f = 800 + Math.random() * 1500; tone(t0, f * 1.6, f, 0.09, 0.05, pan, "sine"); if (Math.random() < 0.5) tone(t0 + rnd(0.2, 0.5), f * 1.5, f * 0.95, 0.08, 0.025, -pan, "sine"); }   // a drip, echoing
       else if (r < 0.56) { for (let k = 0; k < 6 + ((Math.random() * 10) | 0); k++) noiseLayer(white, "bandpass", t0 + k * rnd(0.02, 0.06), 0.02, rnd(2600, 4600), 2400, 5, 0.001, 0.05, pan); }   // the brood chittering in the walls
