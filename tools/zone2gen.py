@@ -330,9 +330,9 @@ def reach(m, sx, sy):
             if 0 <= nx < Ww and 0 <= ny < Hh and (nx, ny) not in seen and m[ny][nx] in WALK: seen.add((nx, ny)); q.append((nx, ny))
     return seen
 META = {
-  'isles': dict(title="THE OUTER ISLES", sub="Where the reef meets the sun", hpMul=1.25, level=1, ivy=0.3, wallFace=24),
-  'reef': dict(title="THE CORAL ATOLLS", sub="Rings of pink coral on a sea of glass", hpMul=1.4, level=2, ivy=0.3, wallFace=24),
-  'vents': dict(title="THE THERMAL CLIFFS", sub="Where the sea boils at the mountain's foot", hpMul=1.55, level=3, ivy=0.55, wallFace=30),
+  'isles': dict(title="THE OUTER ISLES", sub="Where the reef meets the sun", hpMul=1.15, level=1, ivy=0.3, wallFace=24),
+  'reef': dict(title="THE CORAL ATOLLS", sub="Rings of pink coral on a sea of glass", hpMul=1.25, level=2, ivy=0.3, wallFace=24),
+  'vents': dict(title="THE THERMAL CLIFFS", sub="Where the sea boils at the mountain's foot", hpMul=1.35, level=3, ivy=0.55, wallFace=30),
 }
 lines = []
 for k, v in OUT.items():

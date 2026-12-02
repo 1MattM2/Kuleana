@@ -30,7 +30,7 @@
   // which creatures carry which element (more classes arrive with later lands)
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal" };
-  Gear.DROP = 0.06;              // a shard is a lucky find, not a given
+  Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
   for (const [k, e] of Object.entries(Gear.ELEMENTS)) Gear.WEAPON_EL[e.weapon] = k;
@@ -167,7 +167,7 @@
   Gear.payout = (name) => {
     const D2 = window.Level && Level.DEFS[name], P = D2 && D2.zone && Gear.PAY[D2.zone - 1] && Gear.PAY[D2.zone - 1][D2.level - 1]; if (!P) return null;
     const first = !S.clears[name]; S.clears[name] = (S.clears[name] || 0) + 1;
-    const rr = first ? P[2] : P[2] * 0.25, nc = first ? P[0] : Math.max(1, Math.floor(P[0] / 2)), nu = first ? P[1] : Math.floor(P[1] / 2), rare = Math.floor(rr) + (Math.random() < rr % 1 ? 1 : 0);
+    const rr = first ? P[2] : P[2] * 0.25, nc = first ? P[0] : Math.max(1, Math.round(P[0] * 0.6)), nu = first ? P[1] : Math.round(P[1] * 0.6), rare = Math.floor(rr) + (Math.random() < rr % 1 ? 1 : 0);
     const got = [];
     for (let i = 0; i < nc; i++) got.push(Gear.randomShell(0));
     for (let i = 0; i < nu; i++) got.push(Gear.randomShell(1));
@@ -263,7 +263,7 @@
   Gear.worn = () => (S.worn ? Gear.ARMOR[S.worn] : null);
   Gear.wornId = () => S.worn;
   // the forge: three shards for the element's weapon or its cloth
-  Gear.ZONE_DMG = [1, 1, 1.25, 1.5, 1.75, 2, 2.25];
+  Gear.ZONE_DMG = [1, 1, 1.15, 1.3, 1.45, 1.6, 1.75];
   Gear.COST = 3;
   Gear.canCraft = (el, kind) => { const E = Gear.ELEMENTS[el]; if (!E || S.shards[el] < Gear.COST) return false; return kind === "weapon" ? !Combat.unlocked.has(E.weapon) : !S.armors.includes(E.cloth); };
   Gear.craft = (el, kind) => {

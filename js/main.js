@@ -104,6 +104,7 @@
   };
 
   // ------------------------------------------------------------------ input
+  const BASE_HP = 12;          // six hearts to start (armour and tempering add more)
   const keys = {};
   let pressedE = false;
   addEventListener("keydown", (e) => {
@@ -163,7 +164,7 @@
   addEventListener("blur", () => releaseAll());
 
   // ------------------------------------------------------------------ player
-  const player = { x: 0, y: 0, dir: "down", frame: 0, anim: 0, moving: false, stepT: 0, hp: 10, maxHp: 10, inv: 0, rolling: false, rollT: 0, rollCd: 0, moveA: 0, kx: 0, ky: 0, hurtT: -9 };
+  const player = { x: 0, y: 0, dir: "down", frame: 0, anim: 0, moving: false, stepT: 0, hp: 12, maxHp: 12, inv: 0, rolling: false, rollT: 0, rollCd: 0, moveA: 0, kx: 0, ky: 0, hurtT: -9 };
   let flowT = 0;   // slow-motion after a perfect dodge
   function startRoll() {
     if (player.rolling || player.rollCd > 0 || Combat.busy || scene === "island" && false) return;
@@ -202,7 +203,7 @@
   // Partners as this machine knows them (up to two), keyed by slot: their latest reported state,
   // smoothed between packets. The host is slot 0; guests are 1 and 2.
   const mates = new Map();
-  const newMate = (slot) => ({ slot, x: 0, y: 0, tx: 0, ty: 0, dir: "down", frame: 0, moving: false, rolling: false, rollA: 0, rollT: 0, hp: 10, maxHp: 10, dead: false, inv: 0, hitInv: 0, isRemote: true, sc: null, lv: null, w: 0, busy: false, tier: 0, tailT: 0, seen: -9, rv: -1, rp: 0 });
+  const newMate = (slot) => ({ slot, x: 0, y: 0, tx: 0, ty: 0, dir: "down", frame: 0, moving: false, rolling: false, rollA: 0, rollT: 0, hp: 12, maxHp: 12, dead: false, inv: 0, hitInv: 0, isRemote: true, sc: null, lv: null, w: 0, busy: false, tier: 0, tailT: 0, seen: -9, rv: -1, rp: 0 });
   const mateOf = (slot) => { let m = mates.get(slot); if (!m) mates.set(slot, (m = newMate(slot))); return m; };
   const isHere = (q) => window.Net && Net.active() && time - q.seen < 3 && q.sc === scene && (scene !== "level" || (Level.cur && q.lv === Level.cur.name));
   const matesHere = () => [...mates.values()].filter(isHere);
@@ -350,6 +351,8 @@
       L.paid = true; const r = Gear.payout(L.name); if (!r) return;
       const parts = [`${r.nc} common`].concat(r.nu ? [`${r.nu} uncommon`] : []).concat(r.rare ? [r.rare > 1 ? `${r.rare} rare!` : "a rare one!"] : []);
       setTimeout(() => { banner = { title: "SHELLS", sub: parts.join(", ") + (r.first ? "" : "  (a repeat clear)"), t0: time }; Ambience.sfx && Ambience.sfx("pickup"); }, 5500);
+      // the first time a land is won it always gives a shard of its own element, so the forge never waits on luck alone
+      if (r.first) { const el = landElement(L); if (el) setTimeout(() => gotShard(el), 9000); }
       Game.save();
     }
   };
@@ -374,6 +377,12 @@
     Gear.addShell(k); const sh = Gear.SHELLS[k];
     Combat.nums.push({ x: player.x, y: player.y - 44, v: "+" + sh.name, crit: sh.tier === 2, t0: Combat.clock, col: ["#f4e6c8", "#9ae0ff", "#ffd27a"][sh.tier] });
     Ambience.sfx && Ambience.sfx(sh.tier ? "pickup" : "berry");
+  }
+  function landElement(L) {
+    const n = {}, add = (k) => { const el = Gear.ELEMENT_OF[k]; if (el && Gear.ELEMENTS[el]) n[el] = (n[el] || 0) + 1; };
+    for (const s of L.def.enemies || []) add(s.e);
+    for (const a of L.def.arenas || []) for (const w of a.waves || []) for (const s of w) add(s.e);
+    let best = null; for (const k in n) if (!best || n[k] > n[best]) best = k; return best;
   }
   function gotShard(el) {
     Gear.addShard(el); const E = Gear.ELEMENTS[el], n = Gear.state().shards[el];
@@ -856,12 +865,24 @@
     globe.pins.push({ x: px0 + pw - 10, y: py0 + 10, w: 8, h: 8, close: true });
   }
 
+  // Catching your breath: out of the fight (nothing has hurt you for six seconds, no creature near you is on
+  // the hunt, no arena is sealed) you mend half a heart every 1.5s. A fight is still won or lost on its own,
+  // but the damage doesn't follow you from one fight to the next, so nobody has to grind for tonics.
+  let breathT = 0;
+  function breather(dt) {
+    if (scene !== "level" || player.dead || player.hp >= player.maxHp || time - player.hurtT < 6 || !Level.cur || Level.cur.def.dojo) { breathT = 0; return; }
+    const L = Level.cur;
+    if (L.seals && L.seals.length) { breathT = 0; return; }
+    for (const e of L.enemies) if (!e.dead && e.alerted && Math.abs(e.x - player.x) < 300 && Math.abs(e.y - player.y) < 240) { breathT = 0; return; }
+    breathT += dt; if (breathT < 1.5) return;
+    breathT = 0; player.hp = Math.min(player.maxHp, player.hp + 1); healT = time;
+  }
   // fallen enemies sometimes leave an ʻōhelo berry behind (a heart's worth)
   Combat.onKill = (d) => {
     if (scene !== "level") return;
     const x = d.type === "vine" ? d.rx : d.x, y = d.type === "vine" ? d.ry : d.y;
     if (d.type === "brute") { Level.dropBerry(x - 10, y, time); Level.dropBerry(x + 10, y, time); }     // a tiki brute always leaves two hearts
-    else if (d.type !== "runner" && d.type !== "rayling" && Math.random() < (d.boss ? 1 : 0.3)) Level.dropBerry(x, y, time);
+    else if (d.type !== "runner" && d.type !== "rayling" && Math.random() < (d.boss ? 1 : 0.4)) Level.dropBerry(x, y, time);
     // creatures of an element sometimes leave a shard of it
     const el = Gear.ELEMENT_OF[d.type]; if (el && Math.random() < Gear.dropChance()) Level.dropShard(x + 8, y, el, time);
     Gear.noteKill(d.type);
@@ -1062,7 +1083,8 @@
     if (blocked(player.x, player.y)) unstick();
     player.hp = player.maxHp; player.dead = false; player.downed = false; player.inv = Math.max(player.inv, 2.2); player.rolling = false;
     Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
-    banner = { title: "YOU WAKE AT THE AHU", sub: "Rise, and face it again", t0: time + 0.3 };
+    const atAhu = !!(Level.cur.checkpoint && Level.cur.checkpoint.wake === w) || (Level.cur.checkpoint && Math.hypot(Level.cur.checkpoint.wake.x - w.x, Level.cur.checkpoint.wake.y - w.y) < 4);
+    banner = atAhu ? { title: "YOU WAKE AT THE AHU", sub: "Rise, and face it again", t0: time + 0.3 } : { title: "YOU WAKE AGAIN", sub: "What you've won here stays won", t0: time + 0.3 };
   }
   let rackHover = -1;
   let dialog = null; // {name, text}
@@ -2021,6 +2043,7 @@
     Gear.battle = scene === "level" && !!Level.cur && Level.cur.name !== "sanctum";
     const gst = Gear.stats();
     if (gst.regen && scene === "level" && !player.dead && player.hp < player.maxHp) { regenT += dt; if (regenT > gst.regen) { regenT = 0; player.hp = Math.min(player.maxHp, player.hp + 1); healT = time; } } else regenT = 0;
+    breather(dt);
     if (time - saveT > 60) Game.save();
     if (flowT > 0) flowT -= dt;
     // the settings menu pauses solo play (a co-op world keeps going)
@@ -2042,7 +2065,9 @@
       if (player.downed && up.length) { /* knocked down: wait for a partner to revive you */ }
       else if (!(window.Net && Net.isGuest() && mateHere())) {      // everyone is down (or solo): wake at the start of the area
         player.dead = false; player.downed = false; player.hp = player.maxHp; player.inv = 1.5;
-        const cp = scene === "level" && Level.cur.checkpoint;
+        // Falling never undoes the land: you wake at the last lit ahu (or where you came in), the creatures you
+        // beat stay beaten, and only a fight that was under way is put back to before it began.
+        const cp = scene === "level" && !Level.cur.def.dojo && (Level.cur.checkpoint || { wake: { x: Level.cur.spawn.x, y: Level.cur.spawn.y } });
         if (cp) {                                    // a lit ahu: wake beside it, the fight put back to before it began
           // the fight is put back now, not when the screen goes dark: a partner who wakes first must not be
           // herded back into a fight that is still running
@@ -2155,7 +2180,7 @@
     quit() { Game.save(); testWorld = false; Gear.infinite = false; if (window.Net && Net.active()) Net.leave(); window.Title && Title.show(); },
   });
   // the armour you wear sets your hearts and the combat bonuses
-  function applyGear() { const st = Gear.stats(); player.maxHp = 10 + st.hp; player.hp = Math.min(player.hp, player.maxHp); Gear.applyCombat(); }
+  function applyGear() { const st = Gear.stats(); player.maxHp = BASE_HP + st.hp; player.hp = Math.min(player.hp, player.maxHp); Gear.applyCombat(); }
   Gear.onChange = () => { applyGear(); };
   Level.onUnlock = ((prev) => (n) => { prev && prev(n); setTimeout(() => Game.save(), 50); })(Level.onUnlock);
   // a weapon won by clearing a zone: every hero gets it

@@ -3,6 +3,23 @@
 How the journey is paced: what you earn where, how strong it is, what it costs, and how the world keeps up.
 The numbers live in code (`js/gear.js`, `js/combat.js`, level defs); this is the plan they follow.
 
+## Difficulty: medium, never a grind
+The target is a game that makes you think and rewards clean play, but doesn't demand it. The rules that hold
+that line (2026-12-01, after friends found it too hard and grindy):
+
+- **You start with six hearts.** Ordinary blows take half a heart, heavy telegraphed ones a whole heart; no
+  ordinary creature hits harder than that in Zones 1 to 2.
+- **Catching your breath:** out of a fight (unhurt for six seconds, nothing hunting you nearby, no arena sealed)
+  you mend half a heart every 1.5s. Fights are won or lost on their own; damage doesn't follow you between
+  them, so you never need to farm tonics.
+- **Falling never undoes a land.** You wake at the last lit ahu (one stands before every land's last fight and
+  every boss), or where you came in; the creatures you beat stay beaten and only the fight under way resets.
+- **Berries** drop from 40% of creatures, always from bosses, and a cleared arena scatters a few.
+- **Nothing important waits on luck:** shards drop 10% of the time and a land's first clear always gives one
+  of its element. Repeat clears pay 60%.
+- **Toughness tracks your weapons** (below): fights in later zones take about as long as in Zone 1, because
+  creature health rises with weapon damage instead of ahead of it.
+
 ## The journey
 Six zones of three levels each, then the final boss (its own level, not counted below).
 
@@ -41,7 +58,9 @@ elemental weapon usually arrives about half a zone after you first meet its elem
 ## Weapon power
 Every weapon's damage is scaled (`POW` in `js/combat.js`) so its single-target damage per second fits when
 you get it. The scale was set by measuring every weapon against a dummy (no crits, no momentum) and comes in
-step with the creatures' health (`hpMul`: Zone 1 1.0, Zone 2 1.25 to 1.55, and on up to about 4.5 by Zone 6).
+step with the creatures' health (`hpMul`), which follows weapon damage rather than outrunning it: Zone 1 1.0,
+Zone 2 1.15 / 1.25 / 1.35, Zone 3 1.5 to 1.7, Zone 4 1.85 to 2.05, Zone 5 2.2 to 2.4, Zone 6 2.5 to 2.7. (The
+best weapon of each zone is about that many times the starting 48 damage/s, and tempering covers the rest.)
 
 | When | Weapons | Damage/s (target) |
 |---|---|---|
@@ -122,10 +141,11 @@ grows as you clear levels. There are 2 shards and 1 talisman to begin with, then
 
 ## The world keeps up
 - **Creature health** rises by zone (`hpMul`), bosses get one health bar per hero.
-- **Creature damage** rises from Zone 3: ×1.25, ×1.5, ×1.75, ×2 by Zone 6 (`Gear.ZONE_DMG`), so the extra
-  hearts from later suits and tempering matter.
-- **Co-op:** two heroes face 1.75× the creatures and three face 2.5×, spread out, with +25% health (two
-  heroes) or +40% (three); bosses get a full health bar per hero. Tested with
+- **Creature damage** rises gently from Zone 3: ×1.15, ×1.3, ×1.45, ×1.6, ×1.75 for the end (`Gear.ZONE_DMG`),
+  which the extra hearts from later suits and tempering more than cover.
+- **Co-op:** two heroes face 1.75× the creatures and three face 2.5×, spread out, with +15% health (two
+  heroes) or +25% (three); bosses get +85% health per extra hero (co-op boss fights run a little shorter than
+  solo ones). Tested with
   three connected heroes on the new levels (the frenzy and the Storm Ray stay in step on every screen).
 
 ## Bosses and challengers
