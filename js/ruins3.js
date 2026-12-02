@@ -519,7 +519,7 @@
     };
     R.voidAt = (x, y, i, k) => {
       if (kind === "heiau") {
-        if (k > CL) return 0;                                                      // the world far below is drawn live, with parallax (R3.drawFar)
+        if (k > CL) return undefined;                                              // the jungle floor below, in the map itself (as in the Highlands)
         const g0 = at(x, y - k); if (g0 !== 17 && g0 !== 6 && g0 !== 8 && g0 !== 1 && g0 !== 9 && g0 !== 10) return undefined;   // the mountain's own rock under the forecourt
         // the temple's foundations, course after course down into the haze; a step back every 64px
         const f = k / CL, step = Math.floor(k / 64), kk = k - step * 64;
@@ -980,7 +980,7 @@
     return (L.r3far = { c, W, H, clouds });
   }
   R3.drawFar = function (ctx, L, ox, oy, LW, LH, t) {
-    if (L.def.ruins !== "heiau") return;
+    if (!L.def.farWorld) return;      // (no level uses the parallax far world now: the heiau drops to a real jungle floor)
     const F = farCanvas(L), fx = Math.round(ox * FAR_K), fy = Math.round(oy * FAR_K);
     ctx.drawImage(F.c, fx, fy, LW, LH, 0, 0, LW, LH);
     for (const cl of F.clouds) {

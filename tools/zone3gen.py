@@ -266,7 +266,7 @@ arenas = [
     dict(title='MOʻO-ALIʻI', rect=[16, 18, 44, 37], unlocks='halls', reward='armor:koabark',
          seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('mooalii', 30, 26, enter='leap')]]),
 ]
-OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='heights', cliff=200, wallFace=64, ivy=0.45, amb='ruins_heiau',
+OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='valley', cliff=150, wallFace=64, ivy=0.45, amb='ruins_heiau',
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sun={'x': 30.5, 'y': 28.2}, sun2={'x': 7.5, 'y': 49.5},
                     shafts=[dict(x=4, y=24, ang=0.5, w=3, len=24), dict(x=48, y=50, ang=0.45, w=2.4, len=18)],
                     gates=[dict(x=30, y=92.8, to='sanctum'), dict(x=30, y=19.2, to='sanctum')])
