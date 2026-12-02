@@ -89,7 +89,7 @@ def ecut(box, height, colors=30, pred=dark_bg, keep=80):
     size = (max(1, round(w0 * height / h0)), height)
     return selout(trim(crisp(reg, size, colors, sharpen=True)))
 print("creatures")
-put("e_brute", ecut((48, 44, 512, 512), 58, 40))
+# put("e_brute", ecut((48, 44, 512, 512), 58, 40))   # (retired 2026-12-01: the brute is painted from a skeleton in js/enemies3.js)
 # the brute's animation sheet (Brute_concept_animation.webp): a 6x3 grid of frames. Row 1 the walk, row 2 the
 # double-fist slam, row 3 a punch and a ground smash. Each frame is cut on a fixed box anchored at the
 # feet (so they line up), the navy ground and grid keyed out, and brought down to the game's scale.
@@ -294,7 +294,7 @@ def brute_anim():
     sheet = np.concatenate(frames, axis=1)
     print("  brute anim frames", len(frames))
     return sheet
-put("e_brute_anim", brute_anim())
+# put("e_brute_anim", brute_anim())   # (retired 2026-12-01: the brute is painted from a skeleton in js/enemies3.js)
 put("e_ray", ecut((604, 48, 772, 222), 22, 12))
 put("e_crab", ecut((864, 48, 1032, 222), 16, 20))
 put("e_owl", ecut((588, 328, 772, 512), 26, 28))
