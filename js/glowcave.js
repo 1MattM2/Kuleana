@@ -106,33 +106,38 @@
     }
     return (L.gpools = pools);
   }
-  let pcv = null, pcx = null, pim = null, pout = null;
+  // each pool keeps its own canvas; the light on it is repainted where it is seen (and, while the frame rate
+  // is tight, only every other or third frame: the strokes' flow is slow, a frame old doesn't show)
   R3.glowPools = (ctx, L, ox, oy, LW, LH, t) => {
     const pools = L.gpools || buildPools(L);
     const flow = (t * 34) & 255, flow2 = (t * 13 + 128) & 255, breathe = Math.sin(t * 0.5), heroes = Level.heroes || [];
+    const lazy = K.perf.level > 0 && (K.perf.frame % (K.perf.level + 1)) !== 0;
     for (const P of pools) {
       const x0 = Math.max(P.X0, ox), y0 = Math.max(P.Y0, oy), x1 = Math.min(P.X0 + P.PW, ox + LW), y1 = Math.min(P.Y0 + P.PH, oy + LH);
       if (x1 <= x0 || y1 <= y0) continue;
-      const w = x1 - x0, h = y1 - y0;
-      if (!pcv || pcv.width < w || pcv.height < h) { [pcv, pcx] = K.canvas(Math.max(w, 520), Math.max(h, 300)); pim = pcx.createImageData(pcv.width, pcv.height); pout = new Uint32Array(pim.data.buffer); }
-      const PWc = pcv.width;
-      for (let y = 0; y < h; y++) {
-        const ly = y0 - P.Y0 + y, wy = y0 + y;
-        for (let x = 0; x < w; x++) {
-          const lx = x0 - P.X0 + x, i = ly * P.PW + lx, wx = x0 + x;
-          if (!P.isW[i]) { const l = P.ld[i]; if (l <= 2 && l > 0) { const f = Math.sin(t * 1.6 + wx * 0.15 + wy * 0.11) * 0.5 + 0.5; pout[y * PWc + x] = f > 0.6 ? CPAL[5] : f > 0.3 ? CPAL[4] : 0; } else pout[y * PWc + x] = 0; continue; }
-          const c0 = P.col[i], fam = c0 & 24; let lv = c0 & 7;
-          const ph = (P.pha[i] - flow) & 255; if (ph < 22) lv += 2; else if (ph < 60) lv += 1;
-          if (((P.pha[i] - flow2) & 255) < 10) lv += 1;
-          if (breathe > 0.6 && lv >= 5) lv += 1;
-          for (let k = 0; k < heroes.length; k++) { const q = heroes[k], dx = wx - q.x, dy = wy - q.y; if (dx * dx + dy * dy < 1400) { lv += 1; break; } }
-          let c = CPAL[fam + (lv > 7 ? 7 : lv)];
-          if (H2(wx >> 1, wy >> 1, (t * 3) | 0) > 0.9978) c = CPAL[7];
-          pout[y * PWc + x] = c;
+      const w = x1 - x0, h = y1 - y0, lx0 = x0 - P.X0, ly0 = y0 - P.Y0;
+      if (!P.cv) { [P.cv, P.cx] = K.canvas(P.PW, P.PH); P.im = P.cx.createImageData(P.PW, P.PH); P.out = new Uint32Array(P.im.data.buffer); P.upd = null; }
+      const U = P.upd, covered = U && lx0 >= U[0] && ly0 >= U[1] && lx0 + w <= U[2] && ly0 + h <= U[3];
+      if (!(lazy && covered)) {
+        const out = P.out, PW = P.PW;
+        for (let y = 0; y < h; y++) {
+          const ly = ly0 + y, wy = y0 + y;
+          for (let x = 0; x < w; x++) {
+            const lx = lx0 + x, i = ly * PW + lx, wx = x0 + x;
+            if (!P.isW[i]) { const l = P.ld[i]; if (l <= 2 && l > 0) { const f = Math.sin(t * 1.6 + wx * 0.15 + wy * 0.11) * 0.5 + 0.5; out[i] = f > 0.6 ? CPAL[5] : f > 0.3 ? CPAL[4] : 0; } else out[i] = 0; continue; }
+            const c0 = P.col[i], fam = c0 & 24; let lv = c0 & 7;
+            const ph = (P.pha[i] - flow) & 255; if (ph < 22) lv += 2; else if (ph < 60) lv += 1;
+            if (((P.pha[i] - flow2) & 255) < 10) lv += 1;
+            if (breathe > 0.6 && lv >= 5) lv += 1;
+            for (let k = 0; k < heroes.length; k++) { const q = heroes[k], dx = wx - q.x, dy = wy - q.y; if (dx * dx + dy * dy < 1400) { lv += 1; break; } }
+            let c = CPAL[fam + (lv > 7 ? 7 : lv)];
+            if (H2(wx >> 1, wy >> 1, (t * 3) | 0) > 0.9978) c = CPAL[7];
+            out[i] = c;
+          }
         }
+        P.cx.putImageData(P.im, 0, 0, lx0, ly0, w, h); P.upd = [lx0, ly0, lx0 + w, ly0 + h];
       }
-      pcx.putImageData(pim, 0, 0, 0, 0, w, h);
-      ctx.drawImage(pcv, 0, 0, w, h, x0 - ox, y0 - oy, w, h);
+      ctx.drawImage(P.cv, lx0, ly0, w, h, x0 - ox, y0 - oy, w, h);
     }
   };
 })();

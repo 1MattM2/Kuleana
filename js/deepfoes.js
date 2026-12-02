@@ -95,17 +95,31 @@
     if (e.net) simStrands(e, 1 / 60, t);
     const sf = e.surf || 0, HB = PAL.R.hibiscus, U = PAL.R.sun, V = PAL.R.bio_violet, BT = PAL.R.bio_teal, X = e.x - ox, Y = e.y - oy + introY;
     const SIL = "rgb(3,6,14)", glowOn = e.state === "windLash" || e.state === "lash";
-    // the mane: fine tentacles, gold near the bell fading to pink and violet; under the water only their
-    // edges glow, a node here and there catching the light
-    for (let k = 0; k < e.strands.length; k++) {
-      const s = e.strands[k];
-      for (let j = 1; j < s.length; j++) {
-        const a = s[j - 1], b = s[j], u = j / s.length, n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y)));
-        const col = sf > 0.5 ? css(u < 0.3 ? U[4] : u < 0.6 ? HB[4] : k % 3 ? HB[3] : V[5]) : SIL;
-        for (let q = 0; q < n; q++) { const x = Math.round(a.x + ((b.x - a.x) * q) / n - ox), y = Math.round(a.y + ((b.y - a.y) * q) / n - oy + introY); ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
-        if ((j + k) % 4 === 0) { ctx.fillStyle = css(glowOn ? V[7] : sf > 0.5 ? U[5] : (Math.sin(t * 3 + k + j) > 0.3 ? BT[6] : V[5])); ctx.fillRect(Math.round(b.x - ox), Math.round(b.y - oy + introY), 1, 1); }
+    // the mane, painted into one pixel buffer (bounded to where the strands are) and drawn at once: fine
+    // tentacles gold near the bell fading to pink and violet; under the water only a silhouette, a node
+    // here and there catching the light
+    let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+    for (const s of e.strands) for (const n of s) { if (n.x < bx0) bx0 = n.x; if (n.y < by0) by0 = n.y; if (n.x > bx1) bx1 = n.x; if (n.y > by1) by1 = n.y; }
+    bx0 = Math.floor(bx0) - 1; by0 = Math.floor(by0) - 1; const MW = Math.min(520, Math.ceil(bx1 - bx0) + 3), MH = Math.min(520, Math.ceil(by1 - by0) + 3);
+    const MB = e._mb && e._mb.w >= MW && e._mb.h >= MH ? e._mb : (e._mb = (() => { const cv = document.createElement("canvas"); cv.width = Math.max(MW, 200); cv.height = Math.max(MH, 200); const cx = cv.getContext("2d"), im = cx.createImageData(cv.width, cv.height); return { cv, cx, im, d: new Uint32Array(im.data.buffer), w: cv.width, h: cv.height }; })());
+    const redo = fl || !e._mbok || !K.perf.reuse(e);
+    if (redo) {
+      const d = MB.d, MWc = MB.w; d.fill(0);
+      const cp = (c) => PAL.pk(c), SILp = PAL.pk([3, 6, 14]), C1 = cp(U[4]), C2 = cp(HB[4]), C3 = cp(HB[3]), C4 = cp(V[5]), N1 = cp(V[7]), N2 = cp(U[5]), N3 = cp(BT[6]), N4 = cp(V[5]);
+      const put = (x, y, c) => { x = Math.round(x - bx0); y = Math.round(y - by0); if (x >= 0 && y >= 0 && x < MWc && y < MB.h) d[y * MWc + x] = fl ? 0xffffffff : c; };
+      for (let k = 0; k < e.strands.length; k++) {
+        const s = e.strands[k];
+        for (let j = 1; j < s.length; j++) {
+          const a = s[j - 1], b = s[j], u = j / s.length, n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y)));
+          const col = sf > 0.5 ? (u < 0.3 ? C1 : u < 0.6 ? C2 : k % 3 ? C3 : C4) : SILp;
+          for (let q = 0; q < n; q++) put(a.x + ((b.x - a.x) * q) / n, a.y + ((b.y - a.y) * q) / n, col);
+          if ((j + k) % 4 === 0) put(b.x, b.y, glowOn ? N1 : sf > 0.5 ? N2 : Math.sin(t * 3 + k + j) > 0.3 ? N3 : N4);
+        }
       }
+      MB.cx.putImageData(MB.im, 0, 0, 0, 0, MW, MH); e._mbok = 1; e._mbo = [bx0, by0, MW, MH];
     }
+    const mo = e._mbo || [bx0, by0, MW, MH];
+    ctx.drawImage(MB.cv, 0, 0, mo[2], mo[3], Math.round(mo[0] - ox), Math.round(mo[1] - oy + introY), mo[2], mo[3]);
     // the oral arms: frilled curtains, crimson, hanging under the bell
     for (const s of e.arms) for (let j = 1; j < s.length; j++) { const b = s[j], w = 2 + ((j * 3) % 2); ctx.fillStyle = sf > 0.5 ? css(j % 2 ? HB[1] : HB[2]) : SIL; ctx.fillRect(Math.round(b.x - ox - w / 2), Math.round(b.y - oy + introY), w, 2); }
     // the bell: a scalloped dome, clenching with each pulse
