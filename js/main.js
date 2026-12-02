@@ -1322,7 +1322,9 @@
     [layerA, actx] = K.canvas(VW + 1, VH + 1);
     [layerB, bctx] = K.canvas(VW + 1, VH + 1);
     [hud, hctx] = K.canvas(VW, VH);
-    [fxL, fctx] = K.canvas(VW + 1, VH + 1);
+    // (browsers without canvas filters, e.g. Safari, threshold the effects by reading them back each frame: that
+    // layer lives in memory, not on the GPU, so the read is cheap instead of a GPU stall)
+    [fxL, fctx] = K.canvas(VW + 1, VH + 1, HARD_FILTER ? undefined : { willReadFrequently: true });
     [hardL, hardCtx] = K.canvas(VW + 1, VH + 1);
     [glowL, gctx] = K.canvas(VW + 1, VH + 1);
     [weapL, wctx] = K.canvas(VW + 1, VH + 1);
@@ -2010,6 +2012,7 @@
   // ------------------------------------------------------------------ loop
   let last = 0, time = 0, leafT = 0;
   function frame(now) {
+    const work0 = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     keyWatch();
     last = now;
@@ -2068,9 +2071,10 @@
     if (shk > 0.05) { cam.fx += (K.noise(time * 37, 1) - 0.5) * 2 * shk; cam.fy += (K.noise(time * 37, 9) - 0.5) * 2 * shk; cam.fx = Math.max(0, cam.fx); cam.fy = Math.max(0, cam.fy); }
     cam.x = Math.floor(cam.fx); cam.y = Math.floor(cam.fy);
     K.updateWind(time, dt);
-    if (scene === "level" && fade.dir === 0) Level.idle(3, player.x, player.y);   // paint the rest of the area's ground in spare time
     Ambience.update(time, player.x, player.y);
     render(time);
+    if (scene === "level" && fade.dir === 0) Level.idle(Math.max(0, 12 - (performance.now() - work0)), player.x, player.y);   // paint the rest of the area's ground in what's left of the frame
+    K.perf.tick(performance.now() - work0);
     requestAnimationFrame(frame);
   }
 

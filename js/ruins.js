@@ -355,16 +355,26 @@
 
   // ---------------------------------------------------------------- sun seals (arena barriers)
   // A lattice of sunlight strung between the exit's edges: woven diagonal strands that flow.
+  const sealBuf = new Map();
   R.drawSeal = function (ctx, g, x0, y0, x1, y1, t, life) {
     const SUN = ramp("sun"), w = Math.round(x1 - x0), h = Math.round(y1 - y0);
     if (w <= 0 || h <= 0) return;
-    const img = ctx.getImageData(Math.round(x0), Math.round(y0), w, h), d = new Uint32Array(img.data.buffer);
+    // painted on its own see-through canvas and laid over the scene: reading the scene's pixels back (as this
+    // once did, every frame of every sealed fight) stalls the GPU and was a large share of a boss fight's frame
+    const key = w + "x" + h; let B = sealBuf.get(key);
+    if (!B) { const [c, cx2] = K.canvas(w, h), img = cx2.createImageData(w, h); B = { c, cx: cx2, img, d: new Uint32Array(img.data.buffer) }; sealBuf.set(key, B); }
+    // the weave only steps 22 times a second (and its glints 4): repaint only when it has actually moved
+    const step = Math.floor(t * 22) + "|" + ((t * 4) | 0) + "|" + Math.round(life * 24);
+    if (B.step === step) { ctx.drawImage(B.c, Math.round(x0), Math.round(y0)); if (g) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(255,200,90,${0.35 * life})`); gr.addColorStop(1, `rgba(255,200,90,${0.15 * life})`); g.fillStyle = gr; g.fillRect(x0 - 6, y0 - 6, w + 12, h + 12); } return; }
+    B.step = step;
+    const d = B.d; d.fill(0);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const a = ((x + y + t * 22) & 7) === 0, b = ((x - y - t * 22 + 999) & 7) === 0;
       if ((a || b) && K.hash2(x, y, (t * 4) | 0) < life) d[y * w + x] = SUN[a && b ? 6 : a ? 5 : 4];
       else if (((x + y) & 1) && K.hash2(x >> 1, y >> 1, 3) < 0.06 * life) d[y * w + x] = SUN[3];
     }
-    ctx.putImageData(img, Math.round(x0), Math.round(y0));
+    B.cx.putImageData(B.img, 0, 0);
+    ctx.drawImage(B.c, Math.round(x0), Math.round(y0));
     if (g) { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, `rgba(255,200,90,${0.35 * life})`); gr.addColorStop(1, `rgba(255,200,90,${0.15 * life})`); g.fillStyle = gr; g.fillRect(x0 - 6, y0 - 6, w + 12, h + 12); }
   };
 

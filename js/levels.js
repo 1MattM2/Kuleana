@@ -1378,14 +1378,18 @@
     for (let cj = Math.floor(y / C.CHK); cj <= Math.floor((y + h) / C.CHK); cj++) for (let ci = Math.floor(x / C.CHK); ci <= Math.floor((x + w) / C.CHK); ci++) C.chunk(ci, cj);
   };
   // spend spare frame time painting the rest, nearest to the camera first
+  // A chunk can't be painted in pieces, so one is only started when the time left in this frame is enough for
+  // one (going by what chunks have been taking); otherwise it waits for a lighter frame. (Starting one whenever
+  // any time was left made the busiest frames longer still.)
+  let chunkMs = 4;
   Level.idle = function (budgetMs, cx, cy) {
     const C = Level.cur && Level.cur.chunks; if (!C) return;
     const t0 = performance.now();
-    while (performance.now() - t0 < budgetMs) {
+    while (performance.now() - t0 + chunkMs < budgetMs) {
       let best = -1, bd = 1e18;
       for (let k = 0; k < C.done.length; k++) if (!C.done[k]) { const dx = (k % C.ncx + 0.5) * C.CHK - cx, dy = (((k / C.ncx) | 0) + 0.5) * C.CHK - cy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } }
       if (best < 0) return;
-      C.chunk(best % C.ncx, (best / C.ncx) | 0);
+      const c0 = performance.now(); C.chunk(best % C.ncx, (best / C.ncx) | 0); chunkMs += (performance.now() - c0 - chunkMs) * 0.3;
     }
   };
   Level.dropBerry = (x, y, t) => Level.cur.pickups.push({ x, y: y - 10, t0: t, vy: -70 });

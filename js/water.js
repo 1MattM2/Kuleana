@@ -49,25 +49,6 @@
     out = new Uint32Array(img.data.buffer);
   }
 
-  // asymmetric wave cycle: quick rush up the beach, slow drain back. Returns reach 0..1.
-  let rushing = false;
-  // the large slow noise the tide and the swells both follow, sampled once a frame on an 8px grid (it is
-  // smooth at this scale; looking it up per pixel was a large share of the frame)
-  let NZ = null, nzW = 0, nzX = 0, nzY = 0;
-  function noiseGrid(camX, camY, vw, vh) {
-    const gx0 = Math.floor(camX / 8) - 1, gy0 = Math.floor(camY / 8) - 1, gw = Math.ceil(vw / 8) + 3, gh = Math.ceil(vh / 8) + 3;
-    if (!NZ || NZ.length < gw * gh) NZ = new Float32Array(gw * gh);
-    nzW = gw; nzX = gx0; nzY = gy0;
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) NZ[j * gw + i] = K.noise((gx0 + i) * 8 * 0.012, (gy0 + j) * 8 * 0.012);
-  }
-  const nzAt = (wx, wy) => { const fx = wx / 8 - nzX, fy = wy / 8 - nzY, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, o = j * nzW + i; return (NZ[o] * (1 - u) + NZ[o + 1] * u) * (1 - v) + (NZ[o + nzW] * (1 - u) + NZ[o + nzW + 1] * u) * v; };
-  function tideAt(t, wx, wy) {
-    let ph = t * 0.12 + wx * 0.0032 + wy * 0.0024 + (NZ ? nzAt(wx, wy) : K.noise(wx * 0.012, wy * 0.012)) * 0.35;
-    ph -= Math.floor(ph);
-    rushing = ph < 0.33;
-    return rushing ? Math.sin((ph / 0.33) * Math.PI * 0.5) : Math.cos(((ph - 0.33) / 0.67) * Math.PI * 0.5);
-  }
-
   // Open ocean far from any shore (the title screen): the same water texture and shimmer as the
   // island's sea, in its deep tones, with slow trenches and shoals, long swells that sometimes break
   // into whitecaps, sparkles, and the shadows of sea life passing underneath.
@@ -157,101 +138,198 @@
   }
   const shadowOf = (c, k) => { const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255; return (255 << 24) | (((b * k) | 0) << 16) | (((g * k) | 0) << 8) | ((r * k) | 0); };
   Water._swim = { tick: swimTick, raster: swimRaster, shadowOf, get mask() { return smask; } };
-  // `Wd` is the water map to draw: the island (World) by default, or a sea level's own (js/sea.js)
-  // The water is slow-moving, so it is repainted every other frame; in between, the last frame's water is
-  // drawn shifted by however far the camera moved (half the per-pixel work, no visible difference).
-  let lastW = null;
-  Water.render = function (dst, camX, camY, vw, vh, t, Wd) {
-    const W0 = Wd || World;
-    if (lastW && lastW.wd === W0 && lastW.vw === vw && lastW.vh === vh && !lastW.skipped && Math.abs(camX - lastW.x) < 6 && Math.abs(camY - lastW.y) < 6) {
-      lastW.skipped = true; dst.drawImage(canvas, lastW.x - camX, lastW.y - camY); return;
+  // ---------------------------------------------------------------- the shore and sea, painted off the main thread
+  // `Wd` is the water map to draw: the island (World) by default, or a sea level's own (js/sea.js).
+  // Every visible pixel of water is computed each time it is painted, which on the sea levels (shoreline
+  // everywhere) was most of a frame. So the painting runs in a Web Worker on another core: the game always
+  // draws the newest finished water, shifted by however far the camera has moved since it was asked for
+  // (it is painted with a margin, so a shift never shows an edge), and asks for the next one. The water's
+  // motion is slow, so a frame or two of age is invisible. Without workers it runs here, every other frame.
+  //
+  // makeKernel() is self-contained (its own copy of K.noise / K.hash2, same seed and maths) so the very
+  // same code can be shipped to the worker as text.
+  function makeKernel() {
+    const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+    const NS = 256, NM = 255, lat = new Float32Array(NS * NS); { const r = rng(1337); for (let i = 0; i < lat.length; i++) lat[i] = r(); }
+    const noise = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y); let fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      const x0 = xi & NM, y0 = yi & NM, x1 = (x0 + 1) & NM, y1 = (y0 + 1) & NM, a = lat[y0 * NS + x0], b = lat[y0 * NS + x1], c = lat[y1 * NS + x0], d = lat[y1 * NS + x1];
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    };
+    const hash2 = (x, y, s) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul((s | 0) + 1, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
+    let level = null, TS = 32, TM = 31, R = null;
+    // the large slow noise the tide and swells follow, on an 8px grid; the tide itself on a 4px grid
+    let NZ = null, nzW = 0, nzX = 0, nzY = 0, TR = null, TU = null, tgW = 0, tgX = 0, tgY = 0;
+    const nzAt = (wx, wy) => { const fx = wx / 8 - nzX, fy = wy / 8 - nzY, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, o = j * nzW + i; return (NZ[o] * (1 - u) + NZ[o + 1] * u) * (1 - v) + (NZ[o + nzW] * (1 - u) + NZ[o + nzW + 1] * u) * v; };
+    // asymmetric wave cycle: a quick rush up the beach, a slow drain back (reach 0..1)
+    function tideGrid(camX, camY, vw, vh, t) {
+      const gx0 = Math.floor(camX / 4) - 1, gy0 = Math.floor(camY / 4) - 1, gw = Math.ceil(vw / 4) + 3, gh = Math.ceil(vh / 4) + 3;
+      if (!TR || TR.length < gw * gh) { TR = new Float32Array(gw * gh); TU = new Uint8Array(gw * gh); }
+      tgW = gw; tgX = gx0; tgY = gy0;
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const wx = (gx0 + i) * 4, wy = (gy0 + j) * 4;
+        let ph = t * 0.12 + wx * 0.0032 + wy * 0.0024 + nzAt(wx, wy) * 0.35; ph -= Math.floor(ph);
+        const rush = ph < 0.33, o = j * gw + i;
+        TU[o] = rush ? 1 : 0; TR[o] = rush ? Math.sin((ph / 0.33) * Math.PI * 0.5) : Math.cos(((ph - 0.33) / 0.67) * Math.PI * 0.5);
+      }
     }
-    lastW = { wd: W0, vw, vh, x: camX, y: camY, skipped: false };
-    ensure(vw, vh); noiseGrid(camX, camY, vw, vh);
-    Wd = Wd || World;
-    const W = Wd.W, H = Wd.H, terr = Wd.terr, wd = Wd.waterDist, ld = Wd.landDist, ocean = Wd.oceanMask, nearO = Wd.nearOcean;
-    const aX = t * 1.3, aY = t * 0.55, bX = -t * 0.9 + 13, bY = t * 0.75 + 7;
-    const flow = t * 5;
-    const sparkFrame = Math.floor(t * 2);
-    const deep = RAMPS.deep;
-
-    for (let y = 0; y < vh; y++) {
-      const wy = camY + y;
-      const row = y * vw;
-      const riverWob = (Math.sin(wy * 0.05 + t * 0.6) * 0.8) | 0;
-      for (let x = 0; x < vw; x++) {
-        const wx = camX + x;
-        if (wx < 0 || wx >= W || wy < 0 || wy >= H) { out[row + x] = deep[0]; continue; }
-        const i = wy * W + wx;
-        if (terr[i] !== 0) {
-          // waves washing up the beach
-          const l = ld[i];
-          if (l < 8 && nearO[i]) {
-            const reach = tideAt(t, wx, wy) * 6.5;
-            if (l < reach) {
-              const front = reach - l;
-              out[row + x] = front < 1.4 ? FOAM : front < 2.4 && ((wx + wy) & 1) ? FOAM2 : ((wx ^ wy) & 1) ? SWASH : SWASH2;
-              continue;
-            } else if (!rushing && l < reach + 3 && K.hash2(wx, wy, (t * 3) | 0) > 0.82) {
-              out[row + x] = FOAM2; continue; // foam lace left behind as the water drains
-            }
-          }
-          out[row + x] = 0;
-          continue;
-        }
-        const d = wd[i];
-        const dith = BAYER[(wx & 3) | ((wy & 3) << 2)];
-        // two drifting copies of the water pattern -> slow, evolving shimmer
-        const la = level[(((wx + aX) | 0) & TM) + ((((wy + aY) | 0) & TM) * TS)];
-        const lb = level[(TM - (((wx + bX) | 0) & TM)) + ((((wy + bY) | 0) & TM) * TS)];
-        const lv = la > lb ? la : lb;
-        if (ocean[i]) {
-          let de = d, lace = false;
-          if (d < 16) { de = d + tideAt(t, wx, wy) * 6.5; lace = !rushing; }
-          let c;
-          if (de < 2.5) c = FOAM;
-          else if (de < 4.5 && K.hash2(wx >> 1, wy, sparkFrame) > 0.45) c = FOAM2;
-          else if (lace && de < 9 && K.hash2(wx, wy, sparkFrame) > 0.86) c = FOAM2;
-          else {
-            const band = de + dith * 7;
-            c = band > 54 ? deep[lv] : band > 32 ? RAMPS.mid[lv] : band > 16 ? RAMPS.shallow[lv] : RAMPS.vshallow[lv];
-            // swells: crest lines that roll slowly toward the shore
-            if (d > 8 && d < 84) {
-              // the island's swells follow the shore; out among the atolls the depth barely changes, so
-              // there they run as long thin lines across the water instead
-              const nz = nzAt(wx, wy), ph = Wd.sea ? (wx * 0.45 + wy) * 0.021 + d * 0.012 + t * 0.1 + nz * 0.8 : d * 0.034 + t * 0.1 + nz * 0.7;
-              const f = ph - Math.floor(ph);
-              if (f < (Wd.sea ? 0.08 : 0.15)) {
-                const brk = Wd.sea ? K.noise(wx * 0.07 + t * 0.05, wy * 0.07) : K.noise(wx * 0.02 + t * 0.03, wy * 0.02);
-                const need = Wd.sea ? 0.62 + d * 0.002 : 0.46 + d * 0.004;
-                if (brk > need) {
-                  if (Wd.sea) c = f < 0.035 && brk > need + 0.06 ? RAMPS.vshallow[3] : RAMPS.shallow[lv < 3 ? lv + 1 : 3];
-                  else if (f < 0.06) c = CREST;
-                  else if (f < 0.11) c = RAMPS.vshallow[3];
-                  else if (brk > need + 0.08) c = RAMPS.shallow[lv < 3 ? lv + 1 : 3];
-                }
+    let rushing = false;
+    const tideAt = (wx, wy) => { const fx = wx / 4 - tgX, fy = wy / 4 - tgY, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, o = j * tgW + i; rushing = TU[(j + (v > 0.5 ? 1 : 0)) * tgW + i + (u > 0.5 ? 1 : 0)] === 1; return (TR[o] * (1 - u) + TR[o + 1] * u) * (1 - v) + (TR[o + tgW] * (1 - u) + TR[o + tgW + 1] * u) * v; };
+    function init(o) { level = o.level; TS = o.TS; TM = TS - 1; R = o.R; }
+    // M: { W, H, flags (1 land, 2 open ocean, 4 beach near the ocean), dist (to shore: depth in water, distance
+    // to the water on land), sea }
+    function paint(out, M, camX, camY, vw, vh, t) {
+      {
+        const gx0 = Math.floor(camX / 8) - 1, gy0 = Math.floor(camY / 8) - 1, gw = Math.ceil(vw / 8) + 3, gh = Math.ceil(vh / 8) + 3;
+        if (!NZ || NZ.length < gw * gh) NZ = new Float32Array(gw * gh);
+        nzW = gw; nzX = gx0; nzY = gy0;
+        for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) NZ[j * gw + i] = noise((gx0 + i) * 8 * 0.012, (gy0 + j) * 8 * 0.012);
+      }
+      tideGrid(camX, camY, vw, vh, t);
+      const W = M.W, H = M.H, F = M.flags, D = M.dist, sea = M.sea;
+      const deep = R.deep, mid = R.mid, shallow = R.shallow, vshallow = R.vshallow, river = R.river, riverDeep = R.riverDeep;
+      const FOAM = R.FOAM, FOAM2 = R.FOAM2, CREST = R.CREST, SPARK = R.SPARK, SWASH = R.SWASH, SWASH2 = R.SWASH2;
+      const aX = t * 1.3, aY = t * 0.55, bX = -t * 0.9 + 13, bY = t * 0.75 + 7, flow = t * 5, sparkFrame = Math.floor(t * 2), lace3 = (t * 3) | 0;
+      for (let y = 0; y < vh; y++) {
+        const wy = camY + y, row = y * vw, riverWob = (Math.sin(wy * 0.05 + t * 0.6) * 0.8) | 0;
+        if (wy < 0 || wy >= H) { out.fill(deep[0], row, row + vw); continue; }
+        const rowW = wy * W;
+        for (let x = 0; x < vw; x++) {
+          const wx = camX + x;
+          if (wx < 0 || wx >= W) { out[row + x] = deep[0]; continue; }
+          const i = rowW + wx, f = F[i];
+          if (f & 1) {
+            // waves washing up the beach
+            if (f & 4) {
+              const l = D[i];
+              if (l < 8) {
+                const reach = tideAt(wx, wy) * 6.5;
+                if (l < reach) { const front = reach - l; out[row + x] = front < 1.4 ? FOAM : front < 2.4 && ((wx + wy) & 1) ? FOAM2 : ((wx ^ wy) & 1) ? SWASH : SWASH2; continue; }
+                if (!rushing && l < reach + 3 && hash2(wx, wy, lace3) > 0.82) { out[row + x] = FOAM2; continue; }   // foam lace left as it drains
               }
             }
-            if (band > 26 && lv >= 2 && K.hash2(wx >> 1, wy >> 1, sparkFrame) > 0.997) c = SPARK;
+            out[row + x] = 0; continue;
           }
-          out[row + x] = c;
-        } else {
-          // river / lagoon: water flows gently south
-          const lr = level[((wx + riverWob) & TM) + ((((wy - flow) | 0) & TM) * TS)];
-          const lv2 = lr > lb ? lr : lb;
-          let c;
-          if (d <= 1) c = FOAM2;
-          else if (d <= 2 && K.hash2(wx, wy >> 1, sparkFrame) > 0.5) c = SWASH2;
-          else c = d + dith * 4 > 26 ? RAMPS.riverDeep[lv2] : RAMPS.river[lv2];
-          const ph = wy * 0.045 - t * 0.4 + K.noise(wx * 0.08, wy * 0.02) * 2.2;
-          const f = ph - Math.floor(ph);
-          if (d > 3 && f < 0.04 && K.noise(wx * 0.15, wy * 0.05 - t * 0.3) > 0.56) c = RAMPS.vshallow[3];
-          if (lv2 >= 2 && K.hash2(wx >> 1, wy >> 1, sparkFrame + 3) > 0.995) c = SPARK;
-          out[row + x] = c;
+          const d = D[i], dith = BAYER[(wx & 3) | ((wy & 3) << 2)];
+          // two drifting copies of the water pattern: a slow, evolving shimmer
+          const la = level[(((wx + aX) | 0) & TM) + ((((wy + aY) | 0) & TM) * TS)], lb = level[(TM - (((wx + bX) | 0) & TM)) + ((((wy + bY) | 0) & TM) * TS)], lv = la > lb ? la : lb;
+          if (f & 2) {
+            let de = d, lace = false;
+            if (d < 16) { de = d + tideAt(wx, wy) * 6.5; lace = !rushing; }
+            let c;
+            if (de < 2.5) c = FOAM;
+            else if (de < 4.5 && hash2(wx >> 1, wy, sparkFrame) > 0.45) c = FOAM2;
+            else if (lace && de < 9 && hash2(wx, wy, sparkFrame) > 0.86) c = FOAM2;
+            else {
+              const band = de + dith * 7;
+              c = band > 54 ? deep[lv] : band > 32 ? mid[lv] : band > 16 ? shallow[lv] : vshallow[lv];
+              // swells: crest lines rolling slowly toward the shore (out among the atolls, long thin lines across)
+              if (d > 8 && d < 84) {
+                const nz = nzAt(wx, wy), ph = sea ? (wx * 0.45 + wy) * 0.021 + d * 0.012 + t * 0.1 + nz * 0.8 : d * 0.034 + t * 0.1 + nz * 0.7, fr = ph - Math.floor(ph);
+                if (fr < (sea ? 0.08 : 0.15)) {
+                  const brk = sea ? noise(wx * 0.07 + t * 0.05, wy * 0.07) : noise(wx * 0.02 + t * 0.03, wy * 0.02), need = sea ? 0.62 + d * 0.002 : 0.46 + d * 0.004;
+                  if (brk > need) {
+                    if (sea) c = fr < 0.035 && brk > need + 0.06 ? vshallow[3] : shallow[lv < 3 ? lv + 1 : 3];
+                    else if (fr < 0.06) c = CREST;
+                    else if (fr < 0.11) c = vshallow[3];
+                    else if (brk > need + 0.08) c = shallow[lv < 3 ? lv + 1 : 3];
+                  }
+                }
+              }
+              if (band > 26 && lv >= 2 && hash2(wx >> 1, wy >> 1, sparkFrame) > 0.997) c = SPARK;
+            }
+            out[row + x] = c;
+          } else {
+            // river / lagoon: the water flows gently south
+            const lr = level[((wx + riverWob) & TM) + ((((wy - flow) | 0) & TM) * TS)], lv2 = lr > lb ? lr : lb;
+            let c;
+            if (d <= 1) c = FOAM2;
+            else if (d <= 2 && hash2(wx, wy >> 1, sparkFrame) > 0.5) c = SWASH2;
+            else c = d + dith * 4 > 26 ? riverDeep[lv2] : river[lv2];
+            const ph = wy * 0.045 - t * 0.4 + noise(wx * 0.08, wy * 0.02) * 2.2, fr = ph - Math.floor(ph);
+            if (d > 3 && fr < 0.04 && noise(wx * 0.15, wy * 0.05 - t * 0.3) > 0.56) c = vshallow[3];
+            if (lv2 >= 2 && hash2(wx >> 1, wy >> 1, sparkFrame + 3) > 0.995) c = SPARK;
+            out[row + x] = c;
+          }
         }
       }
     }
+    return { init, paint };
+  }
+  // the worker's side: keep the maps, paint frames into the buffers handed over, hand them back
+  function workerMain() {
+    const K = makeKernel(), maps = {};
+    onmessage = (e) => {
+      const m = e.data;
+      if (m.k === "init") K.init(m);
+      else if (m.k === "map") maps[m.id] = m;
+      else if (m.k === "drop") delete maps[m.id];
+      else if (m.k === "paint") { const M = maps[m.id]; if (M) K.paint(new Uint32Array(m.buf), M, m.x, m.y, m.w, m.h, m.t); postMessage(m, [m.buf]); }
+    };
+  }
+  // flags + distance: the five per-pixel arrays of a water map packed into two
+  function pack(Wd) {
+    const N = Wd.W * Wd.H, flags = new Uint8Array(N), dist = new Uint8Array(N), terr = Wd.terr, wd = Wd.waterDist, ld = Wd.landDist, oc = Wd.oceanMask, no = Wd.nearOcean;
+    for (let i = 0; i < N; i++) { if (terr[i] !== 0) { flags[i] = 1 | (no[i] ? 4 : 0); dist[i] = ld[i]; } else { flags[i] = oc[i] ? 2 : 0; dist[i] = wd[i]; } }
+    return { W: Wd.W, H: Wd.H, flags, dist, sea: !!Wd.sea };
+  }
+  const MARGIN = 14;
+  let kernel = null, worker = null, sent = null, mapSeq = 0, curMap = null, wCanvas = null, wCtx = null, have = null, pending = false, spare = [], useWorker = true;
+  const localMaps = new Map(), sentMaps = [];
+  function kernelInit() {
+    return { k: "init", level, TS, R: { deep: RAMPS.deep, mid: RAMPS.mid, shallow: RAMPS.shallow, vshallow: RAMPS.vshallow, river: RAMPS.river, riverDeep: RAMPS.riverDeep, FOAM, FOAM2, CREST, SPARK, SWASH, SWASH2 } };
+  }
+  function startWorker() {
+    if (worker || !useWorker) return worker;
+    try {
+      const src = makeKernel.toString() + "\n(" + workerMain.toString() + ")();";
+      worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+      worker.onmessage = (e) => { const m = e.data; pending = false; if (m.id !== (curMap && curMap.id)) { spare.push(m.buf); return; } if (have) spare.push(have.buf); have = m; have.fresh = true; };
+      worker.onerror = () => { useWorker = false; worker = null; };
+      worker.postMessage(kernelInit());
+    } catch (e) { useWorker = false; worker = null; }
+    return worker;
+  }
+  Water.render = function (dst, camX, camY, vw, vh, t, Wd) {
+    Wd = Wd || World;
+    if (startWorker()) {
+      // a new map (a level loaded): hand it over once; the worker keeps it
+      if (!curMap || curMap.wd !== Wd) {
+        // the worker keeps the last two maps (the island and the land you're in), so going back and forth is free
+        let m = sentMaps.find((q) => q.wd === Wd);
+        if (!m) {
+          const P = pack(Wd); m = { wd: Wd, id: ++mapSeq };
+          worker.postMessage({ k: "map", id: m.id, W: P.W, H: P.H, flags: P.flags, dist: P.dist, sea: P.sea }, [P.flags.buffer, P.dist.buffer]);
+          sentMaps.unshift(m); while (sentMaps.length > 2) worker.postMessage({ k: "drop", id: sentMaps.pop().id });
+        }
+        curMap = m;
+        if (have) { spare.push(have.buf); have = null; }
+      }
+      const w = vw + MARGIN * 2, h = vh + MARGIN * 2;
+      if (!wCanvas || wCanvas.width !== w || wCanvas.height !== h) { [wCanvas, wCtx] = K.canvas(w, h); spare = []; if (have) have = null; }
+      if (have && have.fresh && have.w === w && have.h === h) { wCtx.putImageData(new ImageData(new Uint8ClampedArray(have.buf), w, h), 0, 0); have.fresh = false; }
+      // ask for the next frame as soon as the worker is free (one in flight at a time)
+      if (!pending) {
+        let buf = spare.pop(); if (!buf || buf.byteLength !== w * h * 4) buf = new ArrayBuffer(w * h * 4);
+        pending = true; worker.postMessage({ k: "paint", id: curMap.id, x: camX - MARGIN, y: camY - MARGIN, w, h, t: t + 0.016, buf }, [buf]);
+      }
+      if (have && have.w === w && have.h === h) {
+        const dx = have.x - camX, dy = have.y - camY;
+        if (dx <= 0 && dy <= 0 && dx >= -MARGIN * 2 && dy >= -MARGIN * 2) { dst.drawImage(wCanvas, dx, dy); return; }
+        dst.drawImage(wCanvas, dx, dy);        // the camera jumped: the stale water for a frame, until the new one lands
+      }
+      return;
+    }
+    // no worker: paint here, every other frame (in between, last frame's water shifted with the camera)
+    if (!kernel) { kernel = makeKernel(); kernel.init(kernelInit()); }
+    ensure(vw, vh);
+    if (sent && sent.wd === Wd && sent.vw === vw && sent.vh === vh && !sent.skipped && Math.abs(camX - sent.x) < 6 && Math.abs(camY - sent.y) < 6) { sent.skipped = true; dst.drawImage(canvas, sent.x - camX, sent.y - camY); return; }
+    sent = { wd: Wd, vw, vh, x: camX, y: camY, skipped: false };
+    let P = localMaps.get(Wd); if (!P) { P = pack(Wd); localMaps.clear(); localMaps.set(Wd, P); }
+    kernel.paint(out, P, camX, camY, vw, vh, t);
     ctx.putImageData(img, 0, 0);
     dst.drawImage(canvas, 0, 0);
   };
+  Water._workerOff = () => { useWorker = false; if (worker) worker.terminate(); worker = null; };   // (tests)
 })();

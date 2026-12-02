@@ -46,15 +46,30 @@
     return s / norm;
   };
 
+  // ---- the frame-time governor. The game's work per frame is measured; when a device can't keep up
+  // (smoothed work over ~12ms of a 16.7ms frame) it steps the quality down one notch, and back up once
+  // there is room again. Level 1: the costliest creatures repaint every other frame (each on its own beat),
+  // level 2: every third. Anything moving stays where it is; only its pixel art is a frame old.
+  K.perf = (() => {
+    const P = { level: 0, ema: 6, frame: 0, at: 0, seq: 0 };
+    P.tick = (ms) => {
+      P.frame++; P.ema += (Math.min(ms, 60) - P.ema) * 0.05; const now = performance.now();
+      if (P.ema > 12 && P.level < 2 && now - P.at > 1200) { P.level++; P.at = now; }
+      else if (P.ema < 7 && P.level > 0 && now - P.at > 4000) { P.level--; P.at = now; }
+    };
+    P.reuse = (e) => P.level > 0 && ((P.frame + (e._pf || (e._pf = ++P.seq))) % (P.level + 1)) !== 0;
+    return P;
+  })();
+
   K.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   K.lerp = (a, b, t) => a + (b - a) * t;
   K.smooth = (t) => t * t * (3 - 2 * t);
 
   // ---- canvas helpers
-  K.canvas = function (w, h) {
+  K.canvas = function (w, h, opts) {
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
-    const ctx = c.getContext("2d");
+    const ctx = opts ? c.getContext("2d", opts) : c.getContext("2d");
     ctx.imageSmoothingEnabled = false;
     return [c, ctx];
   };

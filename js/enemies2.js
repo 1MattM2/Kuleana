@@ -356,29 +356,43 @@
   // a crown of sun petals where the vine necks spring out, and huge split monstera leaves fanned around
   // its foot (the far ones behind the stalk, the near ones in front), with a few blooms among them.
   const HY_LEAVES = [[-2.75, 40, 15], [-2.05, 34, 13], [-1.15, 30, 12], [-0.35, 40, 15], [0.45, 42, 16], [1.2, 30, 12], [2.0, 40, 15], [2.7, 36, 14]];
+  const HY_LEAF = new Map();
   const HY_ROOTS = [-2.9, -2.2, -0.9, -0.2, 0.6, 1.4, 2.3, 3.0];
   E.DRAW.hydra = function (e, ctx, ox, oy, t, g, introY, fl) {
     const S = e.S, W = S.w, H = S.h, cx = W / 2, cy = 170, FERN = P8("fern"), PALM = P8("palm"), SUN = P8("sun"), HIB = P8("hibiscus"), KO = P8("koa"), CREAM = PAL.pk(R().kapa[3]);
-    begin(S);
+    const reuse = !fl && !!S.p && K.perf.reuse(e);
     const put = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < W && y < H) { S.d[y * W + x] = fl ? WHITE : c; mark(S, x, y); } };
     const lx = (wx) => wx - e.x + cx, ly = (wy) => wy - e.y + cy + introY, gy = cy + introY;
     ctx.fillStyle = "rgba(10,12,16,0.35)"; ctx.beginPath(); ctx.ellipse(Math.round(e.x - ox), Math.round(e.y - oy), 50, 11, 0, 0, TAU); ctx.fill();
+    paint: { if (reuse) break paint; begin(S);
     const quiver = e.state === "windSurge" ? Math.sin(t * 40) * 0.05 : 0, breathe = 1 + Math.sin(t * 2.1 + e.ph) * 0.035;
     // one great split leaf lying out from the stalk's foot, arching up and drooping at its tip
     const leaf = (a0, len, wid, k) => {
-      const a = a0 + Math.sin(t * 1.2 + k * 1.7) * 0.05 + (K.W ? K.W.x * 0.04 : 0) + quiver;
+      // a leaf's pixels depend only on its angle, which only sways a little: they are worked out once per
+      // hundredth of a radian (relative to the stalk's foot) and stamped from then on
+      const a = Math.round((a0 + Math.sin(t * 1.2 + k * 1.7) * 0.05 + (K.W ? K.W.x * 0.04 : 0) + quiver) * 100) / 100;
       const dx = Math.cos(a), dy = Math.sin(a) * 0.55, nx = -Math.sin(a), ny = Math.cos(a) * 0.55, bx = cx + dx * 9, by = gy - 5 + Math.sin(a) * 4;
-      for (let u = 0; u < len; u += 0.5) {
-        const f = u / len, w = wid * Math.pow(Math.sin(Math.PI * Math.min(0.999, (u + 3) / (len + 3))), 0.75) * (f < 0.12 ? 0.35 + (f / 0.12) * 0.65 : 1), lift = Math.sin(f * Math.PI) * 7 - f * f * 3;
-        for (let v = -w; v <= w; v += 0.5) {
-          const fv = Math.abs(v) / w;
-          if (f > 0.22 && fv > 0.68 && ((u * 0.21 + (v < 0 ? 0.5 : 0)) % 1) < 0.13) continue;                       // the splits along the edge
-          if (f > 0.3 && f < 0.86 && fv > 0.36 && fv < 0.56 && ((u * 0.21 + 0.25 + (v < 0 ? 0.5 : 0)) % 1) < 0.1) continue;   // the holes inside
-          const lit = (v < 0 ? 0.35 : -0.1) + (1 - fv) * 0.3 - f * 0.15;
-          let c = fv < 0.07 ? PALM[2] : fv > 0.9 ? PALM[1] : ((u - fv * w * 0.9) * 0.42 % 1 + 1) % 1 < 0.12 ? PALM[3] : lit > 0.42 ? PALM[5] : lit > 0.12 ? PALM[4] : PALM[3];
-          put(bx + dx * u + nx * v, by + dy * u + ny * v - lift, c);
+      const key = k * 100000 + Math.round(a * 100) + 5000, gx0 = Math.floor(gy);
+      let px = HY_LEAF.get(key);
+      if (!px) {
+        const seen = new Map(), lput = (x, y, c) => seen.set(((Math.floor(x) + 1024) << 12) | (Math.floor(y - gy) + 2048), c);
+        const bxl = cx + dx * 9, byl = gy - 5 + Math.sin(a) * 4;
+        for (let u = 0; u < len; u += 0.5) {
+          const f = u / len, w = wid * Math.pow(Math.sin(Math.PI * Math.min(0.999, (u + 3) / (len + 3))), 0.75) * (f < 0.12 ? 0.35 + (f / 0.12) * 0.65 : 1), lift = Math.sin(f * Math.PI) * 7 - f * f * 3;
+          for (let v = -w; v <= w; v += 0.5) {
+            const fv = Math.abs(v) / w;
+            if (f > 0.22 && fv > 0.68 && ((u * 0.21 + (v < 0 ? 0.5 : 0)) % 1) < 0.13) continue;
+            if (f > 0.3 && f < 0.86 && fv > 0.36 && fv < 0.56 && ((u * 0.21 + 0.25 + (v < 0 ? 0.5 : 0)) % 1) < 0.1) continue;
+            const lit = (v < 0 ? 0.35 : -0.1) + (1 - fv) * 0.3 - f * 0.15;
+            lput(bxl + dx * u + nx * v, byl + dy * u + ny * v - lift, fv < 0.07 ? 2 : fv > 0.9 ? 1 : ((u - fv * w * 0.9) * 0.42 % 1 + 1) % 1 < 0.12 ? 3 : lit > 0.42 ? 5 : lit > 0.12 ? 4 : 3);
+          }
         }
+        px = new Int32Array(seen.size * 3); let n = 0;
+        for (const [kk, c] of seen) { px[n++] = (kk >> 12) - 1024; px[n++] = (kk & 4095) - 2048; px[n++] = c; }
+        if (HY_LEAF.size > 600) HY_LEAF.clear();
+        HY_LEAF.set(key, px);
       }
+      for (let i = 0; i < px.length; i += 3) put(px[i], px[i + 1] + gx0, PALM[px[i + 2]]);
       if (k === 3 || k === 6) { const u = len * 0.62, px = bx + dx * u, py = by + dy * u - Math.sin(0.62 * Math.PI) * 7; for (let q = 0; q < 5; q++) { const aa = q * 1.256 + t * 0.2; for (let r = 1; r < 3.5; r += 0.5) put(px + Math.cos(aa) * r, py + Math.sin(aa) * r * 0.7, r > 2.6 ? HIB[2] : HIB[3]); } put(px, py, SUN[5]); put(px + 1, py, SUN[4]); }
     };
     const back = HY_LEAVES.filter(([a]) => Math.sin(a) < 0.2), front = HY_LEAVES.filter(([a]) => Math.sin(a) >= 0.2);
@@ -416,7 +430,8 @@
       for (let r = 5; r < 5 + len; r += 0.5) { const px = cx + Math.cos(a) * r * 1.2, py = top + 1 + Math.sin(a) * r * 0.45 - (r - 5) * 0.35; if (Math.sin(a) < -0.2 && r < 7) continue; put(px, py, r > 3 + len ? SUN[2] : Math.sin(a) < 0 ? SUN[4] : SUN[5]); }
     }
     front.forEach(([a, l, w]) => leaf(a, l, w, HY_LEAVES.findIndex((q) => q[0] === a)));
-    if (flush(S, true)) ctx.drawImage(S.c, Math.round(e.x - cx - ox), Math.round(e.y - cy - oy));
+    }
+    if (reuse ? !!S.p : flush(S, true)) ctx.drawImage(S.c, Math.round(e.x - cx - ox), Math.round(e.y - cy - oy));
     for (const h of e.heads) if (h.state === "wind" || h.state === "windSpit" || h.state === "windSweep") telegraph(ctx, h.x - ox, h.y - oy - 16, t);
     if (e.state === "windSurge") { telegraph(ctx, e.x - ox, e.y - oy - 44, t); }
     glow(g, e.x - ox, e.y - oy - 24, 56, "200,255,150", 0.12);

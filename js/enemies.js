@@ -717,18 +717,27 @@
 
   // ---- the sun-wisp: a white-hot core with a sun-mask face, a corona of flame tongues that
   // streams away from its motion, and a curling comet tail along its path
+  const WISP_DISC = new Map();
   function drawWisp(e, ctx, ox, oy, t, fl, g, introY) {
     const S = e.S, W = S.w, cx = W / 2, cy = W / 2, FI = P8("fire"), SUN = P8("sun"), OB = P8("obsidian"), sc = e.sc || 1, RR = Math.round(24 * sc);
-    begin(S);
+    const reuse = !fl && !!S.p && K.perf.reuse(e);    // a struggling device: last frame's picture, moved to where it is now
     const put = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < W && !S.d[y * W + x]) { S.d[y * W + x] = fl ? WHITE : c; mark(S, x, y); } };
     const ex = e.x, ey = e.y + introY, back = e.va + Math.PI;
     const charge = e.state === "charge" ? Math.min(1, e.st / 0.8) : e.state === "shed" ? Math.min(1, e.st / 0.5) : 0;
     const coreR = (5.6 - charge * 1.4 + Math.sin(t * 9 + e.ph) * 0.4) * sc;
+    paint: { if (reuse) break paint; begin(S);
     // core, face and corona
-    for (let y = cy - RR; y < cy + RR; y++) for (let x = cx - RR; x < cx + RR; x++) {
-      const dx = (x + 0.5 - cx), dy = (y + 0.5 - cy), r = Math.hypot(dx, dy);
-      if (r > RR) continue;
-      const a = Math.atan2(dy, dx), tailward = Math.max(0, Math.cos(a - back));
+    // (each pixel's radius and angle from the centre never change: they come from a table made once per size)
+    let D = WISP_DISC.get(RR);
+    if (!D) {
+      const xs = [], ys = [], rs = [], as = [], cs = [], ss = [];
+      for (let y = cy - RR; y < cy + RR; y++) for (let x = cx - RR; x < cx + RR; x++) { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = Math.hypot(dx, dy); if (r > RR) continue; const a = Math.atan2(dy, dx); xs.push(x - cx); ys.push(y - cy); rs.push(r); as.push(a); cs.push(Math.cos(a)); ss.push(Math.sin(a)); }
+      D = { n: xs.length, xs: Int16Array.from(xs), ys: Int16Array.from(ys), rs: Float32Array.from(rs), as: Float32Array.from(as), cs: Float32Array.from(cs), ss: Float32Array.from(ss) };
+      WISP_DISC.set(RR, D);
+    }
+    const cb = Math.cos(back), sb = Math.sin(back);
+    for (let j = 0; j < D.n; j++) {
+      const x = cx + D.xs[j], y = cy + D.ys[j], dx = x + 0.5 - cx, dy = y + 0.5 - cy, r = D.rs[j], a = D.as[j], tw = D.cs[j] * cb + D.ss[j] * sb, tailward = tw > 0 ? tw : 0;
       const F = (3 + 4.6 * K.noise(a * 2.2 + e.seed, t * 3.6 + r * 0.1 / sc) + tailward * 8 + charge * 3) * sc;
       if (r < coreR) {
         let c = r < coreR * 0.5 ? FI[4] : FI[3];
@@ -749,7 +758,8 @@
       const [x0, y0] = tr[i - 1], [x1, y1] = tr[i], s = i / tr.length, w = (5 * (1 - s) + 0.5) * sc;
       for (let k = 0; k <= 4; k++) { const px = x0 + (x1 - x0) * k / 4 - ex + cx, py = y0 + (y1 - y0) * k / 4 - ey + cy; for (let oy2 = -w; oy2 <= w; oy2 += 1) for (let ox2 = -w; ox2 <= w; ox2 += 1) { if (ox2 * ox2 + oy2 * oy2 > w * w) continue; const qx = (px + ox2) | 0, qy = (py + oy2) | 0; put(qx, qy, s < 0.25 ? FI[3] : s < 0.55 ? FI[2] : s < 0.8 ? FI[1] : PAL.bayer(qx, qy) > 0 ? OB[2] : 0); } }
     }
-    if (flush(S, false)) ctx.drawImage(S.c, Math.round(ex - cx - ox), Math.round(ey - cy - oy));
+    }
+    if (reuse ? !!S.p : flush(S, false)) ctx.drawImage(S.c, Math.round(ex - cx - ox), Math.round(ey - cy - oy));
     glow(g, ex - ox, ey - oy, (40 + charge * 40) * sc, "255,180,80", 0.55 + charge * 0.4);
     // the ground far below catches its light; its shadow is a soft point
     ctx.fillStyle = "rgba(10,12,16,0.22)"; ctx.beginPath(); ctx.ellipse(Math.round(ex - ox), Math.round(e.y - oy + 16), 4, 1.5, 0, 0, TAU); ctx.fill();

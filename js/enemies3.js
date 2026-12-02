@@ -738,20 +738,32 @@
   E.SETUP.ray = (e) => { e.swim = true; e.aquatic = true; e.va = Math.random() * TAU; e.cd = rnd(1, 3); e.cur = rnd(2, 4); };
   // a stingray from above: a rounded diamond disc whose wing edges ripple, two eye bumps, and a long
   // whip of a tail with its barb
+  const RAY_SPR = new Map();
   function drawRay(ctx, x, y, va, t, ph, scale, alpha, charge, fl) {
     const ca = Math.cos(va), sa = Math.sin(va), span = 11 * scale, len = 9 * scale;
     const col = fl ? "255,255,255" : charge > 0 ? `${20 + 120 * charge | 0},${50 + 160 * charge | 0},${80 + 170 * charge | 0}` : "6,30,46";
-    ctx.fillStyle = `rgba(${col},${alpha})`;
-    // filled screen pixel by screen pixel (mapped back into the ray's own frame), so it has no holes at any angle
+    // filled pixel by pixel (mapped back into the ray's own frame, so it has no holes at any angle), once per
+    // heading (64 of them), wing phase (16) and colour; after that it is one stamp. (It was a canvas call per
+    // pixel, every ray, every frame: the whole storm school cost more than everything else on screen.)
     const X0 = Math.round(x), Y0 = Math.round(y), RR = Math.ceil(Math.max(span, len) + 3);
-    for (let dy = -RR; dy <= RR; dy++) for (let dx = -RR; dx <= RR; dx++) {
-      const u0 = ca * (dx + X0 - x) + sa * (dy + Y0 - y), v = -sa * (dx + X0 - x) + ca * (dy + Y0 - y), av = Math.abs(v) / span;
-      if (av > 1.05) continue;
-      const u = u0 - Math.sin(t * 3.4 + ph - av * 2.4) * av * av * 1.1 * scale;
-      const front = u > 0 ? Math.pow(u / (len * 0.75), 1.6) : Math.pow(-u / len, 1.15);
-      if (av + front > 1.02 || u > len * 0.75 || u < -len) continue;
-      ctx.fillRect(X0 + dx, Y0 + dy, 1, 1);
+    const ai = ((Math.round((va / TAU) * 64) % 64) + 64) % 64, wp = (((t * 3.4 + ph) / TAU) % 1 + 1) % 1, pi = Math.round(wp * 16) % 16, key = ai + "|" + pi + "|" + scale.toFixed(2) + "|" + col;
+    let spr = RAY_SPR.get(key);
+    if (!spr) {
+      const qa = (ai / 64) * TAU, qc = Math.cos(qa), qs = Math.sin(qa), qp = (pi / 16) * TAU, N = RR * 2 + 1, [cv, cx2] = K.canvas(N, N), im = cx2.createImageData(N, N), d = new Uint32Array(im.data.buffer);
+      const rgbv = col.split(",").map(Number), pix = (255 << 24) | (rgbv[2] << 16) | (rgbv[1] << 8) | rgbv[0];
+      for (let dy = -RR; dy <= RR; dy++) for (let dx = -RR; dx <= RR; dx++) {
+        const u0 = qc * dx + qs * dy, v = -qs * dx + qc * dy, av = Math.abs(v) / span;
+        if (av > 1.05) continue;
+        const u = u0 - Math.sin(qp - av * 2.4) * av * av * 1.1 * scale;
+        const front = u > 0 ? Math.pow(u / (len * 0.75), 1.6) : Math.pow(-u / len, 1.15);
+        if (av + front > 1.02 || u > len * 0.75 || u < -len) continue;
+        d[(dy + RR) * N + dx + RR] = pix;
+      }
+      cx2.putImageData(im, 0, 0); spr = cv;
+      if (RAY_SPR.size > 2400) RAY_SPR.clear();
+      RAY_SPR.set(key, spr);
     }
+    const ga = ctx.globalAlpha; ctx.globalAlpha = ga * alpha; ctx.drawImage(spr, X0 - RR, Y0 - RR); ctx.globalAlpha = ga;
     ctx.fillStyle = `rgba(${col},${Math.min(1, alpha * 1.25)})`;
     for (const sg of [-1, 1]) ctx.fillRect(Math.round(x + ca * len * 0.35 - sa * sg * 2.2 * scale), Math.round(y + sa * len * 0.35 + ca * sg * 2.2 * scale), 1, 1);
     for (let k = 0; k < 15 * scale; k++) { const w = Math.sin(t * 4.5 + ph - k * 0.35) * Math.min(1, k / 6) * 1.6; ctx.fillRect(Math.round(x - ca * (len + k) - sa * w), Math.round(y - sa * (len + k) + ca * w), 1, 1); }
@@ -975,6 +987,7 @@
     if (e.state === "windDart") telegraph(ctx, e.x - ox, e.y - oy - 14, t);
     if (g && (e.state === "dart" || Math.sin(t * 7 + e.ph) > 0.7)) glow(g, e.x - ox, e.y - oy, e.state === "dart" ? 22 : 16, "140,200,255", 0.4);
   };
+  const RAY_WV = new Float32Array(244), RAY_CV = new Float32Array(244), RAY_TL = new Float32Array(290);
   E.DRAW.giantray = (e, ctx, ox, oy, t, g, introY, fl) => {
     if (e.state === "swarm") return;
     const hidden = e.state === "dive" || e.state === "under" || (e.state === "erupt" && e.st < 0.45);
@@ -986,15 +999,26 @@
       // the one great silhouette: deep navy, the small rays inside it a shade darker, its edge alive with
       // electric blue. It swims: a wave rolls out along each wing from the body to the tip (lifting and
       // foreshortening the wing as it goes), the long tail whips behind, and it banks into its turns.
-      begin(S);
+      const reuse = !fl && !!S.p && K.perf.reuse(e);
+      paint: { if (reuse) break paint; begin(S);
       const M = MASK, BODY = PAL.pk([8, 20, 44]), RAYS = PAL.pk([3, 10, 26]), RAYE = PAL.pk([34, 74, 132]), RIMA = PAL.pk([90, 180, 255]), RIMB = PAL.pk([200, 236, 255]), RIMC = PAL.pk([40, 90, 190]), SH = PAL.pk([4, 12, 24]);
-      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-        const dx = x - cx, dy = y - cx, v0 = -sa * dx + ca * dy, u0 = ca * dx + sa * dy;
-        const side = v0 >= 0 ? 1 : -1, av = Math.min(1.2, Math.abs(v0) / 74), wave = Math.sin(fp - av * 2.6);
+      // (the wave and the tail whip are looked up from tables built once a frame, and each row is only walked
+      // across the band the ray can actually cover: the same picture for a fraction of the trig)
+      const NB = 240, WV = RAY_WV, CV = RAY_CV, TL = RAY_TL;
+      for (let b = 0; b <= NB + 1; b++) { const av = Math.min(1.2, (b / NB) * 1.2); WV[b] = Math.sin(fp - av * 2.6); CV[b] = Math.cos(fp - av * 2.2); }
+      for (let k = 0; k < TL.length; k++) { const u0 = -36 - k * 0.5, k2 = Math.min(1, (-36 - u0) / 114); TL[k] = Math.sin(t * 3.4 * fast - u0 * 0.07) * Math.pow(k2, 1.4) * 12; }
+      const VM = 122, UA = M.U0 - 26, UB = M.U0 + M.w + 26;
+      for (let y = 0; y < W; y++) {
+        const dy = y - cx; let xa = 0, xb = W - 1;
+        if (Math.abs(sa) > 1e-3) { const p = (ca * dy - VM) / sa, q = (ca * dy + VM) / sa; xa = Math.max(xa, Math.floor(Math.min(p, q) + cx)); xb = Math.min(xb, Math.ceil(Math.max(p, q) + cx)); } else if (Math.abs(ca * dy) > VM) continue;
+        if (Math.abs(ca) > 1e-3) { const p = (UA - sa * dy) / ca, q = (UB - sa * dy) / ca; xa = Math.max(xa, Math.floor(Math.min(p, q) + cx)); xb = Math.min(xb, Math.ceil(Math.max(p, q) + cx)); } else if (sa * dy < UA || sa * dy > UB) continue;
+      for (let x = xa; x <= xb; x++) {
+        const dx = x - cx, v0 = -sa * dx + ca * dy, u0 = ca * dx + sa * dy;
+        const side = v0 >= 0 ? 1 : -1, av = Math.min(1.2, Math.abs(v0) / 74), bf = av * (NB / 1.2), bi = bf | 0, fr = bf - bi, wave = WV[bi] + (WV[bi + 1] - WV[bi]) * fr;
         // wing: the travelling wave lifts the tip forward/back and squeezes the span on the upstroke
-        let u = u0 + wave * av * av * 11 * fast, v = v0 / (1 - 0.13 * Math.cos(fp - av * 2.2) * av) / (1 + bank * side * 0.22);
+        let u = u0 + wave * av * av * 11 * fast, v = v0 / (1 - 0.13 * (CV[bi] + (CV[bi + 1] - CV[bi]) * fr) * av) / (1 + bank * side * 0.22);
         // tail: a whip that runs down its length
-        if (u0 < -36) { const k2 = Math.min(1, (-36 - u0) / 114); v -= Math.sin(t * 3.4 * fast - u0 * 0.07) * Math.pow(k2, 1.4) * 12; }
+        if (u0 < -36) { const tf = Math.min(TL.length - 2, (-36 - u0) * 2), ti = tf | 0; v -= TL[ti] + (TL[ti + 1] - TL[ti]) * (tf - ti); }
         u = Math.round(u); v = Math.round(v);
         const mu = u - M.U0, mv = v + M.V; if (mu < 0 || mv < 0 || mu >= M.w || mv >= M.h) continue;
         const k = M.m[mv * M.w + mu]; if (!k) continue;
@@ -1010,7 +1034,9 @@
         }
         S.d[y * W + x] = fl && !hidden ? L0.WHITE : c; mark(S, x, y);
       }
+      }
       flush(S, false);
+      }
       ctx.globalAlpha = hidden ? 0.42 : Math.min(1, f) * 0.88; ctx.drawImage(S.c, Math.round(e.x - cx - ox), Math.round(e.y - cx - oy)); ctx.globalAlpha = 1;
       if (hidden) { if (Math.random() < 0.5) Combat.addPart({ x: e.x + rnd(-30, 30), y: e.y + rnd(-20, 20), vx: 0, vy: -20, life: 0.4, col: "#cfefff", size: 1, kind: "spark" }); }
       // sparks shed from the trailing edges, as in the concept: the storm dissolving off its wings
@@ -1269,6 +1295,7 @@
     crabFeet(e, dt);
   };
   E.NET.spidercrab = { ser: (q, o, r1) => { o.cw = Math.round((q.claw || 0) * 100) / 100; if (q.clawA !== undefined) o.ca = Math.round(q.clawA * 100) / 100; if (q.aim !== undefined) o.am2 = Math.round(q.aim * 100) / 100; }, app: (e, o) => { e.claw = o.cw; e.clawA = o.ca; e.aim = o.am2; }, tick: (e, dt) => crabFeet(e, dt) };
+  const CRAB_SHELL = [null, null];
   E.DRAW.spidercrab = (e, ctx, ox, oy, t, g, introY, fl) => {
     const x = e.x - ox, y = e.y - oy + introY, body = 32, bodyY = y - 24 + Math.sin(t * 2) * 1.5;
     if (!e.feet) crabFeet(e, 0);
@@ -1295,13 +1322,20 @@
     };
     e.feet.forEach((f, i) => leg(f, i, false));
     // the carapace: a rough pear, spined and spotted, with two small eyes on the front horn
-    for (let yy = -body * 0.62; yy <= body * 0.62; yy++) for (let xx = -body * 0.75; xx <= body * 0.75; xx++) {
-      const w = body * 0.75 * (1 - Math.max(0, -yy) / (body * 1.3)), d2 = (xx / w) ** 2 + (yy / (body * 0.62)) ** 2; if (d2 > 1) continue;
-      const lit = -xx / w * 0.3 - yy / (body * 0.62) * 0.6, spot = K.hash2((xx + 40) >> 1, (yy + 40) >> 1, 13) > 0.9;
-      let col = d2 > 0.85 ? OR[0] : spot ? OR[4] : lit > 0.4 ? OR[3] : lit > 0 ? OR[2] : OR[1];
-      if (d2 < 0.85 && K.hash2(xx + 40, yy + 40, 14) > 0.96) col = OR[0];
-      ctx.fillStyle = c(col); ctx.fillRect(Math.round(x + xx), Math.round(bodyY + yy), 1, 1);
+    // (it never changes shape: painted once, plus a white copy for the hit flash, then stamped)
+    const shellKey = fl ? 1 : 0;
+    if (!CRAB_SHELL[shellKey]) {
+      const X = Math.ceil(body * 0.75) + 1, Y = Math.ceil(body * 0.62) + 1, [cv, cx2] = K.canvas(X * 2 + 1, Y * 2 + 1);
+      for (let yy = -body * 0.62; yy <= body * 0.62; yy++) for (let xx = -body * 0.75; xx <= body * 0.75; xx++) {
+        const w = body * 0.75 * (1 - Math.max(0, -yy) / (body * 1.3)), d2 = (xx / w) ** 2 + (yy / (body * 0.62)) ** 2; if (d2 > 1) continue;
+        const lit = -xx / w * 0.3 - yy / (body * 0.62) * 0.6, spot = K.hash2((xx + 40) >> 1, (yy + 40) >> 1, 13) > 0.9;
+        let col = d2 > 0.85 ? OR[0] : spot ? OR[4] : lit > 0.4 ? OR[3] : lit > 0 ? OR[2] : OR[1];
+        if (d2 < 0.85 && K.hash2(xx + 40, yy + 40, 14) > 0.96) col = OR[0];
+        cx2.fillStyle = c(col); cx2.fillRect(Math.round(X + xx), Math.round(Y + yy), 1, 1);
+      }
+      CRAB_SHELL[shellKey] = { cv, X, Y };
     }
+    { const C2 = CRAB_SHELL[shellKey], by = Math.round(bodyY), fy = bodyY - by; ctx.drawImage(C2.cv, Math.round(x) - C2.X, by - C2.Y + (fy >= 0.5 ? 1 : 0)); }
     for (let k = 0; k < 9; k++) { const a = -Math.PI / 2 + (k - 4) * 0.32, rr = body * 0.6; ctx.fillStyle = c(OR[4]); ctx.fillRect(Math.round(x + Math.cos(a) * rr * 1.1), Math.round(bodyY + Math.sin(a) * rr - 1), 1, 2); }
     for (const sg of [-1, 1]) { ctx.fillStyle = c(OR[1]); ctx.fillRect(Math.round(x + sg * 3), Math.round(bodyY - body * 0.62 - 3), 1, 3); ctx.fillStyle = "#140c10"; ctx.fillRect(Math.round(x + sg * 3), Math.round(bodyY - body * 0.62 - 4), 1, 1); }
     // the claw arms: long, jointed, reaching forward (down the screen), one swinging on the sweep

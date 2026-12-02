@@ -294,7 +294,7 @@
   // play it: a strike is the crack and the first of the roll (from just before the peak, ~1.7s); the big
   // calls play the whole thing, rolling away. A little pitch play keeps repeated strikes from sounding alike.
   function thunderRec(t, peak, short) {
-    loadThunder(); if (!THUNDER) return false;
+    loadThunder(); if (!THUNDER) { preMiss = true; return false; }
     const s = ac.createBufferSource(); s.buffer = THUNDER; s.playbackRate.value = short ? 1.02 + Math.random() * 0.1 : 0.9 + Math.random() * 0.08;
     const off = short ? 0.85 : 0, len = short ? 1.7 : THUNDER.duration, g = ac.createGain();
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak * 1.6, t + 0.012); g.gain.setValueAtTime(peak * 1.6, t + len * 0.55); g.gain.linearRampToValueAtTime(0, t + len);
@@ -311,7 +311,7 @@
   function leaves(t, peak, long) {
     loadLeaves();
     const pool = long && LEAF.long.length ? LEAF.long : LEAF.short.length ? LEAF.short : LEAF.long;
-    if (!pool.length) return false;
+    if (!pool.length) { preMiss = true; return false; }
     // one recording of leaves moving: a blow plays a random stretch of it (faded in and out), the finale all of it
     const buf = pool[(Math.random() * pool.length) | 0], s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = 0.9 + Math.random() * 0.2;
     const len = long ? buf.duration : Math.min(buf.duration, 0.45 + Math.random() * 0.2), off = long ? 0 : Math.random() * Math.max(0, buf.duration - len);
@@ -480,25 +480,101 @@
   const lastKind = {}, live = [];
   let made = 0, liveNodes = 0;
   const BUDGET = 760, KEEP = { hurt: 1, hit: 1, crit: 1, boom: 1, heal: 1, pickup: 1 };
-  const allow = (kind) => {
+  const allow = (kind, cheap) => {
     const now = ac.currentTime;
     if (lastKind[kind] !== undefined && now - lastKind[kind] < 0.03) return false;
     while (live.length && live[0][0] < now) liveNodes -= live.shift()[1];
-    if (liveNodes > (KEEP[kind] ? BUDGET * 1.5 : BUDGET)) return false;
+    if (liveNodes > (KEEP[kind] || cheap ? BUDGET * 1.5 : BUDGET)) return false;     // a pre-rendered sound costs next to nothing
     lastKind[kind] = now; return true;
   };
   Amb.load = () => liveNodes;
   Amb._made = () => { made++; };
+  // ---- sounds rendered ahead of time
+  // A sound built live is 25-160 nodes the audio thread must run for every copy of it, which in a busy fight
+  // overloaded it (the sound broke up) or hit the budget above (sounds went missing). So the first time a
+  // sound is asked for it is played live as before and also rendered once, off the audio thread, into a
+  // plain recording (an OfflineAudioContext); from then on it plays as that recording: one or two nodes.
+  // Three takes of each are kept (each built with its own randomness) and played at a slightly different
+  // speed each time, so repeats still vary. Anything sent to the sky reverb is rendered as its own pair of
+  // channels and sent there, so the shared reverbs work as before. Sounds that use a recording (thunder,
+  // leaves) are only kept once the recording has loaded.
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const PRE = new Map(), preQ = [], VARIANTS = 3, PRE_MAX = 36e6;
+  let preBusy = false, preMiss = false, preBytes = 0;
+  const EL_KINDS = new Set(["swing", "slash", "heavy", "boom", "chime"]);     // the only sounds that change with the weapon's element
+  function wantPre(kind, el) {
+    if (!EL_KINDS.has(kind)) el = "-";
+    const key = kind + "|" + el; let P = PRE.get(key);
+    if (!P) { P = { key, vars: [], busy: 0, fails: 0, long: false, used: 0 }; PRE.set(key, P); }
+    const want = P.vars.length && P.vars[0].dry.duration > 1.5 ? 2 : VARIANTS;     // long sounds (thunder rolls): two takes
+    if (OAC && P.vars.length + P.busy < want && P.fails < 3 && !preQ.some((q) => q.key === key)) { preQ.push({ key, kind, el }); pump(); }
+    return P;
+  }
+  function pump() {
+    if (preBusy || !preQ.length) return;
+    const job = preQ.shift(), P = PRE.get(job.key); preBusy = true; P.busy++;
+    const done = () => { P.busy--; preBusy = false; setTimeout(pump, 30); };
+    let pr; try { pr = renderSfx(job.kind, job.el === "-" ? "steel" : job.el, P.long ? 9 : 3); } catch (e) { P.fails++; done(); return; }
+    pr.then((res) => {
+      if (res === "long" && !P.long) { P.long = true; preQ.unshift(job); }
+      else if (res && res !== "long") { P.vars.push(res); preBytes += res.bytes; evict(); }
+      else if (!res) P.fails++;
+      done();
+    }, () => { P.fails++; done(); });
+  }
+  function evict() {
+    if (preBytes <= PRE_MAX) return;
+    const now = ac.currentTime, list = [...PRE.values()].filter((P) => P.vars.length && now - P.used > 20).sort((a, b) => a.used - b.used);
+    for (const P of list) { for (const v of P.vars) preBytes -= v.bytes; P.vars = []; if (preBytes <= PRE_MAX * 0.8) break; }
+  }
+  function renderSfx(kind, el, secs) {
+    const sr = ac.sampleRate, oc = new OAC(4, Math.ceil(sr * secs), sr), dst = oc.destination;
+    try { dst.channelCount = 4; dst.channelInterpretation = "discrete"; } catch (e) {}
+    const merger = oc.createChannelMerger(4), dIn = oc.createGain(), sIn = oc.createGain(), ds = oc.createChannelSplitter(2), ss = oc.createChannelSplitter(2);
+    for (const n of [dIn, sIn]) { n.channelCount = 2; n.channelCountMode = "explicit"; n.channelInterpretation = "speakers"; }
+    dIn.connect(ds); ds.connect(merger, 0, 0); ds.connect(merger, 1, 1); sIn.connect(ss); ss.connect(merger, 0, 2); ss.connect(merger, 1, 3); merger.connect(dst);
+    // build the sound exactly as it would be built live, but into the offline graph
+    const save = [ac, sfxBus, skySend, master, wet]; preMiss = false;
+    ac = oc; sfxBus = dIn; skySend = sIn; master = dIn; wet = dIn;
+    try { play(kind, 0.004, rnd(0.92, 1.08), el); } finally { [ac, sfxBus, skySend, master, wet] = save; }
+    const missed = preMiss;
+    return oc.startRendering().then((buf) => {
+      if (missed) return null;
+      const ch = [0, 1, 2, 3].map((c) => buf.getChannelData(c)), N = buf.length;
+      let last = -1, skyPeak = 0;
+      for (let c = 0; c < 4; c++) { const d = ch[c]; for (let i = N - 1; i > last; i--) if (Math.abs(d[i]) > 2e-4) { last = i; break; } }
+      for (let c = 2; c < 4; c++) { const d = ch[c]; for (let i = 0; i < N; i += 7) { const a = Math.abs(d[i]); if (a > skyPeak) skyPeak = a; } }
+      if (last < 0) return null;
+      if (last > N - sr * 0.08 && secs < 9) return "long";                   // still sounding at the end: render it longer
+      const n = Math.min(N, last + Math.round(sr * 0.03)), mk = (a, b) => { const o = ac.createBuffer(2, n, sr); o.getChannelData(0).set(ch[a].subarray(0, n)); o.getChannelData(1).set(ch[b].subarray(0, n)); return o; };
+      const dry = mk(0, 1), sky = skyPeak > 1e-5 ? mk(2, 3) : null;
+      return { dry, sky, bytes: n * 8 * (sky ? 2 : 1) };
+    });
+  }
+  function playPre(P, t) {
+    const v = P.vars[(Math.random() * P.vars.length) | 0], rate = rnd(0.975, 1.025);
+    const s1 = ac.createBufferSource(); s1.buffer = v.dry; s1.playbackRate.value = rate; s1.connect(sfxBus); s1.start(t);
+    if (v.sky) { const s2 = ac.createBufferSource(); s2.buffer = v.sky; s2.playbackRate.value = rate; s2.connect(skySend); s2.start(t); }
+    P.used = ac.currentTime;
+  }
+  // the sounds of every fight, rendered in the background soon after the sound starts, so even the first
+  // swing of a fight is already a recording
+  const WARM = ["hit", "crit", "boom", "hurt", "swing", "slash", "heavy", "roll", "perfect", "guard", "guardHit", "mat_flesh", "mat_wood", "mat_plant", "mat_fire", "land", "clack", "pickup", "berry", "spearLunge", "spearSweep", "inhale", "dart", "throw", "hop", "swingClub", "geckoHiss", "vineHiss", "vineLash", "vineBurst", "wispSwoop", "wispPulse", "bruteHook", "bruteHeave", "bruteRoar", "splash", "pop", "water", "warcry", "sealUp", "sealDown", "ultReady"];
+  let warmEl = null;
+  function warm() { const el = elem(); if (el === warmEl || !OAC) return; warmEl = el; for (const k of WARM) wantPre(k, el); }
   Amb.sfx = function (kind) {
     if (!ac || Amb.muted) return;
     if (ac.state === "suspended") ac.resume();
-    if (!allow(kind)) return;
     bus();
+    const el = elem(), P = wantPre(kind, el), ready = P.vars.length > 0;
+    if (!allow(kind, ready)) return;
+    warm();
     // scheduled a little ahead, so a sound built during a busy frame still starts whole (its attack not
     // already in the past by the time the audio thread sees it)
-    const t = ac.currentTime + 0.025, r = rnd(0.92, 1.08), el = elem(), m0 = made;
-    try { play(kind, t, r, el); } finally { const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); } }
+    const t = ac.currentTime + 0.025, m0 = made;
+    try { if (ready) playPre(P, t); else play(kind, t, rnd(0.92, 1.08), el); } finally { const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); } }
   };
+  Amb._pre = () => ({ kinds: [...PRE.values()].filter((P) => P.vars.length).length, bytes: preBytes, queue: preQ.length });
   function play(kind, t, r, el) {
     switch (kind) {
       // ---- physical swings: air with weight. Elemental weapons carry their element through every swing.
