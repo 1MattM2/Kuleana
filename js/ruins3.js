@@ -700,7 +700,7 @@
   }
   // pili grass: golden blades that lean together in the wind (drawn live, it's only a few lines)
   function drawScrub(ctx, x, y, o, t, seed) {
-    const s = K.sway(o, t, x, y, 10, 7, 4), lean = (s.level - 3) * 0.9 + (K.W ? K.W.x * 1.5 : 0.5), GL = PAL.R.glyph, SA = PAL.R.sand;
+    const s = K.sway(o, t, x, y, 10, 7, 4), Wd = R3.wind(t), lean = (s.level - 3) * 0.9 + Wd.w * 1.6 + Math.sin(Wd.gph * 2 + x * 0.05) * Wd.w * 0.6, GL = PAL.R.glyph, SA = PAL.R.sand;
     for (let k = 0; k < 9; k++) {
       const bx = Math.round(x - 7 + k * 1.7 + H2(seed, k, 3) * 2), hgt = 7 + ((H2(seed, k, 4) * 7) | 0), bend = lean * (0.6 + H2(seed, k, 5) * 0.6);
       for (let j = 0; j < hgt; j++) { const u = j / hgt; ctx.fillStyle = css(j < 2 ? GL[1] : u > 0.75 ? SA[4] : k & 1 ? GL[3] : GL[4]); ctx.fillRect(Math.round(bx + bend * u * u * 3), Math.round(y - j), 1, 1); }
@@ -740,15 +740,28 @@
     for (let y = 5; y < 11; y++) for (let x = 25; x < 32; x++) if (Math.hypot(x - 28.5, (y - 9) * 1.4) < 4) P.set(x, y, y < 8 ? (x < 28 ? U[4] : HB[3]) : LH[2]);
     return P.done(true);
   }
+  // the wind over the ruins: long lulls when the cloth hangs nearly still, then a gust builds, holds and dies away.
+  // Two slow, unrelated waves set the strength; the cloth's phase is integrated from it, so a change in the
+  // wind never makes a pennant jump.
+  const WIND = { t: -1, w: 0.3, ph: 0, gph: 0 };
+  R3.wind = function (t) {
+    if (t === WIND.t) return WIND;
+    const dt = WIND.t < 0 ? 0 : Math.min(0.1, Math.max(0, t - WIND.t)); WIND.t = t;
+    const base = 0.5 + 0.5 * Math.sin(t * 0.11) * Math.cos(t * 0.043 + 1.1), gust = Math.max(0, Math.sin(t * 0.23 + 0.4) * Math.sin(t * 0.071 + 2.2));
+    const w = Math.min(1.1, 0.04 + 0.42 * base * base + 0.9 * gust * gust * gust + 0.05 * Math.sin(t * 1.7));
+    WIND.w += (w - WIND.w) * Math.min(1, dt * 1.5);
+    WIND.ph += dt * (0.7 + 2.6 * WIND.w); WIND.gph += dt * (0.5 + 1.6 * WIND.w);
+    return WIND;
+  };
   const PR = Level.PROPS;
   PR.banner = (p, L, o, x, y) => {
     const cloth = cached("cloth" + (((x * 7 + y * 3) | 0) % 4), () => bannerCloth(((x * 7 + y * 3) | 0) % 4)), ph = (x * 0.13 + y * 0.07) % 6, KO = PAL.R.koa;
     o.draw = (ctx, ox, oy, t) => {
-      const X = Math.round(x - ox), Y = Math.round(y - oy), top = Y - 62, wind = K.W ? K.W.x : 0.4;
+      const X = Math.round(x - ox), Y = Math.round(y - oy), top = Y - 62, Wd = R3.wind(t), wind = Wd.w;
       ctx.fillStyle = css(KO[0]); ctx.fillRect(X - 1, top - 2, 3, 64); ctx.fillStyle = css(KO[3]); ctx.fillRect(X, top - 2, 1, 63);
       ctx.fillStyle = css(KO[0]); ctx.fillRect(X - 1, top, 14, 2); ctx.fillStyle = css(KO[4]); ctx.fillRect(X, top, 12, 1);
       ctx.fillStyle = css(PAL.R.sun[4]); ctx.fillRect(X - 1, top - 4, 3, 2);
-      for (let r = 0; r < cloth.height; r++) { const u = r / cloth.height, dx = Math.round(Math.sin(t * (2.2 + wind * 3) - u * 4 + ph) * (0.6 + u * 2.4) * (0.4 + wind) + wind * u * u * 5); ctx.drawImage(cloth, 0, r, cloth.width, 1, X + 1 + dx, top + 2 + r, cloth.width, 1); }
+      for (let r = 0; r < cloth.height; r++) { const u = r / cloth.height, dx = Math.round(Math.sin(Wd.gph * 1.6 - u * 4 + ph) * (0.4 + u * 2.2) * (0.25 + wind) + wind * u * u * 6); ctx.drawImage(cloth, 0, r, cloth.width, 1, X + 1 + dx, top + 2 + r, cloth.width, 1); }
     };
     o.solids = [[x - 3, y - 3, x + 3, y + 1]];
   };
@@ -885,7 +898,7 @@
   R3.drawAir = function (ctx, L, ox, oy, t, LW, LH) {
     if (Enemies.drawWards) Enemies.drawWards(ctx, L, ox, oy, t, null);
     const Lf = L.r3life; if (!Lf) return;
-    const KP = PAL.R.kapa, KO = PAL.R.koa, wind = K.W ? K.W.x : 0.4, cols = [KP[2], KP[3], PAL.R.obsidian[1], PAL.R.sun[3], KP[1]];
+    const KP = PAL.R.kapa, KO = PAL.R.koa, Wd = R3.wind(t), wind = Wd.w, cols = [KP[2], KP[3], PAL.R.obsidian[1], PAL.R.sun[3], KP[1]];
     for (const rp of L.def.ropes || []) {
       const minX = Math.min(rp[0], rp[2]) * T - 20, maxX = Math.max(rp[0], rp[2]) * T + 20, minY = Math.min(rp[1], rp[3]) * T - 10, maxY = Math.max(rp[1], rp[3]) * T + 50;
       if (maxX < ox || minX > ox + LW || maxY < oy || minY > oy + LH) continue;
@@ -896,9 +909,9 @@
         if (pen) {
           // a pennant of kapa hanging from the cord: a long triangle that streams downwind and snaps back,
           // its stamped pattern showing on the lit side
-          const c = cols[(k >> 2) % cols.length], dark = shadeCss(c), len = 9 + Math.round(wind * 2), ph = t * (6 + wind * 6) + k * 1.3;
+          const c = cols[(k >> 2) % cols.length], dark = shadeCss(c), len = 9 + Math.round(wind * 2), ph = Wd.ph * 2.2 + k * 1.3 + Math.sin(k * 0.7) * 0.8;
           for (let j = 0; j < len; j++) {
-            const u = j / len, hw = 3.2 * (1 - u), sway = Math.sin(ph - u * 3) * (1 + u * 2.5) * (0.5 + wind), px = X + 1 + sway * u + wind * u * 4, py = Y + 2 + j;
+            const u = j / len, hw = 3.2 * (1 - u), sway = Math.sin(ph - u * 2.6) * (0.6 + u * 2.2) * (0.2 + wind * 0.9), px = X + 1 + sway * u + wind * u * 5, py = Y + 2 + j;
             for (let i = -hw; i <= hw; i += 1) { ctx.fillStyle = (Math.round(i + j) & 3) === 0 && i < 0 ? css(PAL.R.kapa[3]) : i < 0 ? css(c) : dark; ctx.fillRect(Math.round(px + i), Math.round(py), 1, 1); }
           }
         }
