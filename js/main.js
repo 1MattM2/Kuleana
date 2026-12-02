@@ -113,10 +113,10 @@
     if (window.Menu && Menu.open) { if (!e.repeat) Menu.key(e); for (const k in keys) keys[k] = false; return; }
     if (pick.open) { if (!e.repeat) pickKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (invUI.open) { if (!e.repeat && (e.code === "Escape" || e.code === "KeyI")) invUI.open = false; for (const k in keys) keys[k] = false; e.preventDefault(); return; }
-    if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open && !kakauUI.open) { invUI.open = true; return; }
+    if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open && !wsUI.open) { invUI.open = true; return; }
     if (shopUI.open) { if (!e.repeat) shopKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (forgeUI.open) { if (!e.repeat) forgeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
-    if (kakauUI.open) { if (!e.repeat) kakauKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
+    if (wsUI.open) { if (!e.repeat) wsKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (loadoutUI.open) { if (!e.repeat) loadoutKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (globe.open) { if (!e.repeat) globeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (e.code === "Escape" && !e.repeat) { window.Menu && Menu.toggle(true); for (const k in keys) keys[k] = false; return; }
@@ -159,7 +159,7 @@
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) releaseAll(); }, true);
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
-  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (kakauUI.open) { kakauTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
+  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (wsUI.open) { wsTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => Combat.cycle(e.deltaY > 0 ? 1 : -1), { passive: true });
   addEventListener("blur", () => releaseAll());
@@ -393,7 +393,7 @@
   // rewards for clearing a level: a weapon, a suit of armour ("armor:id"), or someone rescued ("rescue:who")
   function grant(id) {
     if (id.startsWith("armor:")) { const k = id.slice(6), A2 = Gear.ARMOR[k]; if (Gear.gainArmor(k)) banner = { title: A2.name.toUpperCase(), sub: "New armour, worn. Change it in Settings > Gear", t0: time + 2.5 }; }
-    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "kakau" ? { title: "NOELANI IS FREE", sub: "The kākau artist is raising her house on your island", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
+    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "tinker" ? { title: "KAʻIMI IS FREE", sub: "The keeper of the machine is setting up her workshop on your island", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
     else { const w = Combat.weapons.find((q) => q.id === id); if (Combat.gain(id) && w) banner = { title: w.name.toUpperCase(), sub: "A new weapon is yours", t0: time + 2.5 }; }
   }
   Level.onUnlock = () => { if (window.Net && Net.isHost()) Net.send({ t: "sync", un: [...Level.unlocked] }); };
@@ -441,7 +441,7 @@
     for (const k of Gear.ORDER) S.shards[k] = 99;
     for (const k of Object.keys(Gear.SHELLS)) S.shells[k] = 99;
     S.book = true; for (const k of Object.keys(Gear.BEASTS)) S.kills[k] = Math.max(1, S.kills[k] || 0);
-    for (const w of ["vendor", "smith", "kakau"]) Gear.rescue(w); for (const pl of Gear.PLOTS) Gear.build(pl.id);
+    for (const w of ["vendor", "smith", "tinker"]) Gear.rescue(w); for (const pl of Gear.PLOTS) Gear.build(pl.id);
     S.dojo = 4;
     for (const z of Level.ZONES) for (const n of z.levels) { Level.unlocked.add(n); Level.cleared.add(n); }
     Level.portalUnlocked = true; Level.heelTaken = true;
@@ -689,68 +689,71 @@
     R("#8a4a2a", px0 + pw - 14, py0 + 4, 10, 10); sctx.fillStyle = "#1e1416"; sctx.fillText("x", (px0 + pw - 9) * u, (py0 + 4) * u);
     sctx.textAlign = "left";
   }
-  // ------------------------------------------------------------------ Noelani's mat: the motifs
-  // Each motif: its story (which beast taught it), what it gives, and either its cost to ink, or awake/asleep.
-  // Up to three awake at a time; waking a fourth lets the longest-awake one sleep.
-  let metNoe = false;
-  const NOE_HELLO = ["You came all that way into the dark for me. Mahalo, mahalo nui.",
-    "I am Noelani. My hands carve stories into skin with the uhi: the comb, and the mallet that taps it.",
-    "Every great beast you've beaten is a story. Bring me shells and glowing-water shards and I'll ink it on you.",
-    "The ink I make now is ground kukui and the glow of those pools. It wakes what it draws. Three can be awake on you at once; come back to change them whenever you like."];
-  const kakauUI = { open: false, row: 0, hit: [], msg: "", msgT: -9 };
-  function openKakauUI() { kakauUI.open = true; kakauUI.msg = ""; Ambience.sfx && Ambience.sfx("equip"); }
-  function kakauDo(i) {
-    const id = Gear.MOTIF_ORDER[i], M = Gear.MOTIFS[id]; if (!M) return;
-    if (!Gear.motifKnown(id)) { kakauUI.msg = `She doesn't know that story yet. Beat ${Gear.BEASTS[M.from] ? Gear.BEASTS[M.from][0] : "its beast"} first.`; kakauUI.msgT = time; Ambience.sfx && Ambience.sfx("guard"); return; }
-    if (!Gear.motifInked(id)) {
-      if (Gear.ink(id)) { kakauUI.msg = `Noelani taps ${M.name} into your skin. It glows, and wakes.`; Kakau.inkWork(); Ambience.sfx && Ambience.sfx("chant"); Game.save(); applyGear(); }
-      else { kakauUI.msg = "That needs more shells or glowing-water shards."; Ambience.sfx && Ambience.sfx("guard"); }
-    } else { Gear.toggleAwake(id); kakauUI.msg = Gear.motifAwake(id) ? `${M.name} wakes.` : `${M.name} sleeps.`; Kakau.inkWork(); Ambience.sfx && Ambience.sfx("wardUp"); Game.save(); applyGear(); }
-    kakauUI.msgT = time;
+  // ------------------------------------------------------------------ Kaʻimi's slate: Manu's kits
+  // Each kit: what it does at each level, its cost to build or tune (shells, and shards of its element), and
+  // whether it is the one fitted. The striker comes with the bird.
+  let metKaimi = false;
+  const KAIMI_HELLO = ["Ha! A face that isn't carved. Mahalo, child, mahalo.",
+    "I am Kaʻimi. I kept the old machine under the heiau: the sun-clock. Forty years I oiled its gears.",
+    "Then he came with his prayers and made me build him kiʻi that walk. I'm sorry for every one of them.",
+    "Let me make you something better. A bird: Manu. Koa and brass, and a little of the old machine's heart.",
+    "Choose its kit at my slate. Bring me shells and shards and I'll tune it finer."];
+  const KAIMI_IDLE = ["Oil, child. Everything good runs on oil and patience.", "The windmill turns the wheel, the wheel turns the lathe, the lathe turns out Manu's bones.", "Manu likes you. It never sat on the sorcerer's shoulder. Not once.", "If you find gears in the old places, bring them. I can always use gears."];
+  const wsUI = { open: false, row: 0, hit: [], msg: "", msgT: -9 };
+  function openWsUI() { wsUI.open = true; wsUI.msg = ""; Ambience.sfx && Ambience.sfx("equip"); }
+  function kitCost(c) { if (!c) return "fully tuned"; const parts = Object.entries(c.shells).map(([k, n]) => `${n} ${Gear.SHELLS[k] ? Gear.SHELLS[k].name.toLowerCase() : k}`); if (c.shard[1]) parts.push(`${c.shard[1]} ${Gear.ELEMENTS[c.shard[0]] ? Gear.ELEMENTS[c.shard[0]].name.toLowerCase() : c.shard[0]} shard${c.shard[1] > 1 ? "s" : ""}`); return parts.join(", "); }
+  function wsDo(i) {
+    const id = Gear.MANU_ORDER[i], M = Gear.MANU[id], L = Gear.manuLevel(id), m = Gear.manu();
+    if (!m) return;
+    if (L > 0 && m.kit !== id) { Gear.fitKit(id); wsUI.msg = `Manu wears the ${M.name} kit now.`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("equip"); Game.save(); }
+    else if (L < 3) {
+      if (Gear.tune(id)) { wsUI.msg = L === 0 ? `Kaʻimi builds the ${M.name} kit: ${M.what}.` : `Kaʻimi tunes the ${M.name} kit (level ${L + 1}).`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("forge"); Game.save(); }
+      else { wsUI.msg = `That needs ${kitCost(Gear.manuCost(id))}.`; Ambience.sfx && Ambience.sfx("guard"); }
+    } else { wsUI.msg = `The ${M.name} kit is as fine as she can make it.`; }
+    wsUI.msgT = time;
   }
-  function kakauKey(code) {
-    const n = Gear.MOTIF_ORDER.length;
-    if (code === "Escape" || code === "KeyQ") kakauUI.open = false;
-    else if (code === "ArrowDown" || code === "KeyS") kakauUI.row = (kakauUI.row + 1) % n;
-    else if (code === "ArrowUp" || code === "KeyW") kakauUI.row = (kakauUI.row + n - 1) % n;
-    else if (code === "KeyE" || code === "Enter" || code === "KeyJ" || code === "Space") kakauDo(kakauUI.row);
+  function wsKey(code) {
+    const n = Gear.MANU_ORDER.length;
+    if (code === "Escape" || code === "KeyQ") wsUI.open = false;
+    else if (code === "ArrowDown" || code === "KeyS") wsUI.row = (wsUI.row + 1) % n;
+    else if (code === "ArrowUp" || code === "KeyW") wsUI.row = (wsUI.row + n - 1) % n;
+    else if (code === "KeyE" || code === "Enter" || code === "KeyJ" || code === "Space") wsDo(wsUI.row);
   }
-  function kakauTap(e) {
-    const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE;
-    for (const h of kakauUI.hit) if (gx > h.x && gx < h.x + h.w && gy > h.y && gy < h.y + h.h) { if (h.close) kakauUI.open = false; else if (kakauUI.row === h.row) kakauDo(h.row); else kakauUI.row = h.row; return; }
+  function wsTap(e) {
+    const r = sctx.canvas.getBoundingClientRect(), gx = ((e.clientX - r.left) / r.width) * VW, gy = ((e.clientY - r.top) / r.height) * VH;
+    for (const h of wsUI.hit) if (gx > h.x && gx < h.x + h.w && gy > h.y && gy < h.y + h.h) { if (h.close) wsUI.open = false; else if (wsUI.row === h.row) wsDo(h.row); else wsUI.row = h.row; return; }
   }
-  function drawKakauUI(t) {
-    const u = SCALE, L = Gear.MOTIF_ORDER, RH = Math.min(24, Math.floor((VH - 64) / L.length)), pw = Math.min(VW - 16, 380), ph = 50 + L.length * RH, px0 = Math.round((VW - pw) / 2), py0 = Math.max(4, Math.round((VH - ph) / 2));
-    const R = (c, x, y, w, h) => { sctx.fillStyle = c; sctx.fillRect(x * u, y * u, w * u, h * u); };
-    sctx.fillStyle = "rgba(4,6,8,0.55)"; sctx.fillRect(0, 0, screen.width, screen.height);
-    R("#0c1214", px0, py0, pw, ph); R("#2a7a74", px0 + 1, py0 + 1, pw - 2, ph - 2); R("#121a1c", px0 + 2, py0 + 2, pw - 4, ph - 4);
-    kakauUI.hit = [{ x: px0 + pw - 14, y: py0 + 4, w: 10, h: 10, close: 1 }];
-    sctx.textBaseline = "top"; sctx.textAlign = "center"; sctx.font = `${8 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#9ef2e4"; sctx.fillText("KĀKAU", (VW / 2) * u, (py0 + 6) * u);
-    sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#a8c8c0"; sctx.fillText(`Ink a motif once (shells and glowing-water shards); ${Gear.AWAKE_MAX} may be awake at a time   ·   awake ${Gear.state().awake.length}/${Gear.AWAKE_MAX}`, (VW / 2) * u, (py0 + 18) * u);
-    L.forEach((id, r) => {
-      const M = Gear.MOTIFS[id], y = py0 + 30 + r * RH, sel = r === kakauUI.row, known = Gear.motifKnown(id), inked = Gear.motifInked(id), awake = Gear.motifAwake(id);
-      if (sel) R("rgba(120,240,220,0.12)", px0 + 4, y - 1, pw - 8, RH - 1);
-      sctx.imageSmoothingEnabled = false; sctx.drawImage(Kakau.sheet(id, awake ? 3 : inked ? 2 : known ? 1 : 0), (px0 + 6) * u, (y - 1) * u, 17 * u, 20 * u);
-      sctx.textAlign = "left"; sctx.font = `${7 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = known ? (awake ? "#9ef2e4" : "#fff6dc") : "#6a7a78";
-      sctx.fillText(known ? `${M.name}  ` : "?", (px0 + 28) * u, (y + 1) * u);
-      sctx.font = `${5 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = known ? "#a8c0b8" : "#5a6a68";
-      sctx.fillText(known ? `${M.what}: ${M.desc}` : M.from ? `A story still out in the world (${Gear.BEASTS[M.from] ? Gear.BEASTS[M.from][0] : M.from}).` : "", (px0 + 28) * u, (y + 10) * u);
-      const bx = px0 + pw - 86;
-      if (!known) { /* nothing to show */ }
-      else if (inked) { R(awake ? "#2a7a74" : "#24302e", bx, y + 1, 78, 12); sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = awake ? "#e8fffa" : "#8aa8a0"; sctx.textAlign = "center"; sctx.fillText(awake ? "AWAKE" : "asleep: wake it", (bx + 39) * u, (y + 3) * u); sctx.textAlign = "left"; }
-      else {
-        let cx2 = bx; sctx.font = `${5 * u}px 'Pixelify Sans', monospace`;
-        for (const [k, n] of Object.entries(M.cost.shells)) { sctx.drawImage(Gear.shellIcon(k), cx2 * u, (y - 1) * u, 11 * u, 11 * u); tip(cx2, y - 1, 11, 11, Gear.SHELLS[k].name); sctx.fillStyle = Gear.infinite || Gear.state().shells[k] >= n ? "#9ae69a" : "#e88a7a"; sctx.fillText("x" + n, (cx2 + 11) * u, (y + 3) * u); cx2 += 24; }
-        sctx.drawImage(ItemArt.shard("glow", 16), cx2 * u, (y - 1) * u, 11 * u, 11 * u); tip(cx2, y - 1, 11, 11, "Glowing-water shard"); sctx.fillStyle = Gear.infinite || (Gear.state().shards.glow || 0) >= M.cost.glow ? "#9ae69a" : "#e88a7a"; sctx.fillText("x" + M.cost.glow, (cx2 + 11) * u, (y + 3) * u);
-      }
-      kakauUI.hit.push({ x: px0 + 4, y: y - 1, w: pw - 8, h: RH - 1, row: r });
+  function drawWsUI(t) {
+    const u = SCALE, pw = 236, ph = 132, px0 = Math.round(VW / 2 - pw / 2), py0 = Math.round(VH / 2 - ph / 2), m = Gear.manu();
+    sctx.fillStyle = "rgba(8,6,8,0.6)"; sctx.fillRect(0, 0, VW * u, VH * u);
+    // a slate in a koa frame
+    sctx.fillStyle = "#3c1e12"; sctx.fillRect((px0 - 3) * u, (py0 - 3) * u, (pw + 6) * u, (ph + 6) * u);
+    sctx.fillStyle = "#26282c"; sctx.fillRect(px0 * u, py0 * u, pw * u, ph * u);
+    sctx.fillStyle = "#e8e4da"; sctx.font = `${9 * u}px 'Pixelify Sans', monospace`; sctx.textAlign = "center"; sctx.fillText("MANU, THE CLOCKWORK BIRD", (VW / 2) * u, (py0 + 13) * u);
+    sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#a8aca8"; sctx.fillText("Manu wears one kit at a time · build and tune with shells and shards", (VW / 2) * u, (py0 + 22) * u);
+    wsUI.hit = [{ x: px0 + pw - 14, y: py0 + 4, w: 10, h: 10, close: 1 }];
+    sctx.fillStyle = "#c8c8c0"; sctx.fillText("×", (px0 + pw - 9) * u, (py0 + 12) * u);
+    const RH = 30;
+    Gear.MANU_ORDER.forEach((id, r) => {
+      const M = Gear.MANU[id], L = Gear.manuLevel(id), y = py0 + 30 + r * RH, sel = r === wsUI.row, fitted = m && m.kit === id && L > 0;
+      sctx.fillStyle = sel ? "rgba(240,236,220,0.12)" : "rgba(0,0,0,0)"; sctx.fillRect((px0 + 4) * u, (y - 1) * u, (pw - 8) * u, (RH - 2) * u);
+      // the kit's picture in chalk: Manu with its kit
+      if (window.Manu && Manu.icon) sctx.drawImage(Manu.icon(id, L > 0), (px0 + 8) * u, (y + 1) * u, 24 * u, 24 * u);
+      sctx.textAlign = "left"; sctx.font = `${8 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = L ? "#f4e2a8" : "#8a8a86";
+      sctx.fillText(`${M.name}${fitted ? "  (worn)" : ""}`, (px0 + 38) * u, (y + 8) * u);
+      for (let k = 0; k < 3; k++) { sctx.fillStyle = k < L ? "#dcb454" : "#4e4850"; sctx.fillRect((px0 + pw - 40 + k * 10) * u, (y + 3) * u, 7 * u, 5 * u); }
+      sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#c8c8c0";
+      sctx.fillText(L ? M.descs[L - 1] : M.descs[0].replace(/^/, "Build: "), (px0 + 38) * u, (y + 16) * u);
+      sctx.fillStyle = Gear.canTune(id) ? "#9ef2a4" : "#a07c70";
+      sctx.fillText(L >= 3 ? "Fully tuned" : (L ? "Tune: " : "Cost: ") + kitCost(Gear.manuCost(id)), (px0 + 38) * u, (y + 24) * u);
+      wsUI.hit.push({ x: px0 + 4, y: y - 1, w: pw - 8, h: RH - 2, row: r });
     });
     sctx.textAlign = "center"; sctx.font = `${6 * u}px 'Pixelify Sans', monospace`;
-    const msg = time - kakauUI.msgT < 2.8 && kakauUI.msg ? kakauUI.msg : TOUCH ? "Tap twice to ink, or to wake / let sleep" : "W/S choose   E ink, or wake / sleep   Esc close";
-    sctx.fillStyle = time - kakauUI.msgT < 2.8 ? "#9ef2e4" : "#88a098"; sctx.fillText(msg, (VW / 2) * u, (py0 + ph - 11) * u);
-    R("#2a7a74", px0 + pw - 14, py0 + 4, 10, 10); sctx.fillStyle = "#121a1c"; sctx.fillText("x", (px0 + pw - 9) * u, (py0 + 4) * u);
+    const msg = time - wsUI.msgT < 2.8 && wsUI.msg ? wsUI.msg : TOUCH ? "Tap twice to build, tune or wear" : "W/S choose   E build, tune or wear   Esc close";
+    sctx.fillStyle = time - wsUI.msgT < 2.8 ? "#f4e2a8" : "#88908c"; sctx.fillText(msg, (VW / 2) * u, (py0 + ph - 7) * u);
     sctx.textAlign = "left";
   }
+
   // ------------------------------------------------------------------ choosing your five
   // Before Kahu Lā sends you, if you own more than five weapons: pick which five to carry.
   // Before Kahu Lā sends you: choose your five weapons, the armour to wear, and the two items to pack.
@@ -933,7 +936,7 @@
   // but the damage doesn't follow you from one fight to the next, so nobody has to grind for tonics.
   let breathT = 0;
   function breather(dt) {
-    const br = Gear.stats().breath;   // (Noelani's leaf motif: sooner, and twice as fast)
+    const br = Gear.stats().breath;   // (no gift sets this now: Noelani's leaf motif is set aside)
     if (scene !== "level" || player.dead || player.hp >= player.maxHp || time - player.hurtT < (br ? 3.5 : 6) || !Level.cur || Level.cur.def.dojo) { breathT = 0; return; }
     const L = Level.cur;
     if (L.seals && L.seals.length) { breathT = 0; return; }
@@ -961,8 +964,8 @@
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (Level.solidAt(px, py)) return true;
       return false;
     }
-    if (scene === "cave" || scene === "dojo" || scene === "forge" || scene === "kakau") {
-      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : scene === "kakau" ? Kakau : Dojo;
+    if (scene === "cave" || scene === "dojo" || scene === "forge" || scene === "workshop") {
+      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : scene === "workshop" ? Workshop : Dojo;
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (S.solidAt(px, py)) return true;
       return false;
     }
@@ -990,7 +993,7 @@
       player.moving = true;
       return;
     }
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || kakauUI.open || shopUI.open || invUI.open || pick.open || fade.dir === 1 || Combat.busy) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || wsUI.open || shopUI.open || invUI.open || pick.open || fade.dir === 1 || Combat.busy) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
     let ix = 0, iy = 0;
     if (keys.KeyA || keys.ArrowLeft) ix -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -1118,9 +1121,9 @@
         Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
         Level.prev = fade.to;
         banner = { title: L.def.title, sub: L.def.sub, t0: time + 0.3 };
-      } else if (fade.to === "kakau") {
-        scene = "kakau"; player.x = Kakau.ENTRY.x; player.y = Kakau.ENTRY.y; player.dir = "up";
-        banner = { title: "NOELANI'S HOUSE", sub: "The hale kākau: motifs inked in glowing ink", t0: time + 0.3 };
+      } else if (fade.to === "workshop") {
+        scene = "workshop"; player.x = Workshop.ENTRY.x; player.y = Workshop.ENTRY.y; player.dir = "up";
+        banner = { title: "KAʻIMI'S WORKSHOP", sub: "Where Manu is built, and tuned", t0: time + 0.3 };
       } else if (fade.to === "forge") {
         scene = "forge"; player.x = Forge.ENTRY.x; player.y = Forge.ENTRY.y; player.dir = "up";
         banner = { title: "KAMAKA'S FORGE", sub: "Shards become weapons and cloth here", t0: time + 0.3 };
@@ -1132,7 +1135,7 @@
         else { player.x = Dojo.ENTRY.x; player.y = Dojo.ENTRY.y; player.dir = "up"; banner = { title: "HALE KOA", sub: "The Warriors' Training Hut", t0: time + 0.3 }; }
       } else {
         scene = "island"; washShells(); if (fade.from === "level") Gear.rerollStock();   // Makani has new stock each time you come home
-        const back = fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "kakau" ? Kakau.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
+        const back = fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "workshop" ? Workshop.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
         player.x = back.x; player.y = back.y + 14; player.dir = "down";
       }
       Combat.setTargets(scene === "dojo" ? Dojo.dummies : scene === "level" ? Level.cur.enemies : []);
@@ -1186,12 +1189,12 @@
       pressedE = false;
       return;
     }
-    if (scene === "kakau") {
+    if (scene === "workshop") {
       if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
-      if (player.y > Kakau.H - 8) goTo("island");
-      const nk = Kakau.near(player.x, player.y);
-      if (nk === "noe") { prompt = { x: Kakau.NPC.x, y: Kakau.NPC.y - 40 }; if (pressedE) { if (!metNoe) { metNoe = true; dialog = { name: "Noelani", lines: NOE_HELLO, i: 0, start: performance.now(), onEnd: openKakauUI }; } else openKakauUI(); } }
-      else if (nk === "wall") { prompt = { x: player.x, y: Kakau.FLOOR_TOP - 6 }; if (pressedE) openKakauUI(); }
+      if (player.y > Workshop.H - 8) goTo("island");
+      const nk = Workshop.near(player.x, player.y);
+      if (nk === "npc") { prompt = { x: Workshop.NPC.x, y: Workshop.NPC.y - 40 }; if (pressedE) { if (!metKaimi) { metKaimi = true; dialog = { name: "Kaʻimi", lines: KAIMI_HELLO, i: 0, start: performance.now(), onEnd: openWsUI }; } else dialog = { name: "Kaʻimi", lines: [KAIMI_IDLE[(Math.random() * KAIMI_IDLE.length) | 0]], i: 0, start: performance.now(), onEnd: openWsUI }; } }
+      else if (nk === "slate") { prompt = { x: player.x, y: Workshop.FLOOR_TOP - 6 }; if (pressedE) openWsUI(); }
       pressedE = false; return;
     }
     if (scene === "forge") {
@@ -1206,10 +1209,10 @@
     if (Math.abs(player.x - HD.x) < 9 && player.y - HD.y < -2 && player.y - HD.y > -16) { goTo("dojo"); pressedE = false; return; }
     const FD = Forge.door();
     if (FD && ((Math.abs(player.x - FD.x) < 10 && player.y - FD.y < -2 && player.y - FD.y > -16) || (pressedE && Math.hypot(player.x - FD.x, player.y - FD.y) < 36))) { goTo("forge"); pressedE = false; return; }
-    const KD = window.Kakau && Kakau.door();
-    if (KD && ((Math.abs(player.x - KD.x) < 10 && player.y - KD.y < -2 && player.y - KD.y > -16) || (pressedE && Math.hypot(player.x - KD.x, player.y - KD.y) < 36))) { goTo("kakau"); pressedE = false; return; }
+    const KD = window.Workshop && Workshop.door();
+    if (KD && ((Math.abs(player.x - KD.x) < 10 && player.y - KD.y < -2 && player.y - KD.y > -16) || (pressedE && Math.hypot(player.x - KD.x, player.y - KD.y) < 36))) { goTo("workshop"); pressedE = false; return; }
     const plot = Forge.plotAt(player.x, player.y);
-    if (plot && !dialog) { prompt = { x: plot.x, y: plot.y - 44 }; if (pressedE) { dialog = { name: plot.name, lines: plot.who === "smith" ? ["Stakes and rope mark out a building site.", "\"Forge, when the smith comes home,\" says the sign."] : plot.who === "kakau" ? ["Stakes and rope mark out a building site.", "A sign is carved with rows of shark's teeth. Someone who works in ink will live here."] : ["Stakes and rope mark out a building site.", "One day, someone will build here."], i: 0, start: performance.now() }; pressedE = false; return; } }
+    if (plot && !dialog) { prompt = { x: plot.x, y: plot.y - 44 }; if (pressedE) { dialog = { name: plot.name, lines: plot.who === "smith" ? ["Stakes and rope mark out a building site.", "\"Forge, when the smith comes home,\" says the sign."] : plot.who === "tinker" ? ["Stakes and rope mark out a building site.", "A little brass gear hangs from one stake, turning in the wind. Someone who makes things will live here."] : ["Stakes and rope mark out a building site.", "One day, someone will build here."], i: 0, start: performance.now() }; pressedE = false; return; } }
     const nearHut = Math.hypot(player.x - HD.x, player.y - HD.y) < 30;
     const M = World.caveMouth;
     const mdx = player.x - M.x, mdy = player.y - M.y;
@@ -1332,7 +1335,7 @@
   }
   DojoWing.drawDuelist = (ctx, e, x, y, t, fl) => {
     const C = DojoWing.DUEL[e.who] || DojoWing.DUEL.makani;
-    const art = e.who === "kamaka" ? Forge.smith : e.who === "noelani" ? Kakau.duelArt() : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
+    const art = e.who === "kamaka" ? Forge.smith : e.who === "kaimi" ? Workshop.duelArt() : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
     const f = e.face || 1, bob = e.moving ? Math.abs(Math.sin(t * 12)) : 0, X = Math.round(x), Y = Math.round(y - bob);
     ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.beginPath(); ctx.ellipse(X, Math.round(y), 8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
     const wi = Combat.indexOf(C.weapon), spr = Combat.weapons[wi] && Combat.weapons[wi].spr;
@@ -1744,6 +1747,7 @@
     const LW = VW + 1, LH = VH + 1;
     fctx.clearRect(0, 0, LW, LH);
     const any = Combat.drawAir(fctx, gctx, ox, oy);
+    if (window.Manu && scene !== "workshop" && scene !== "title") Manu.draw(fctx, ox, oy, time, gctx);   // Kaʻimi's clockwork bird, at your shoulder
     const [dk, tint] = Combat.darkness();
     if (dk > 0.01) { sctx.fillStyle = `rgba(${tint},${dk * 0.62})`; sctx.fillRect(0, 0, screen.width, screen.height); }
     let src = fxL;
@@ -1773,7 +1777,7 @@
   function barSlots() { return Combat.allUnlocked && !Combat.loadout.includes(Combat.weapons[Combat.cur].id) ? Combat.loadout.concat([Combat.weapons[Combat.cur].id]) : Combat.loadout; }
   function barRect() { const n = barSlots().length, w = n * SLOT + 4; return { n, w, x: Math.round(VW / 2 - w / 2), y: VH - 36 }; }
   function drawCombatHUD(ctx) {
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || kakauUI.open || shopUI.open || invUI.open) return;
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || wsUI.open || shopUI.open || invUI.open) return;
     const w = Combat.weapons[Combat.cur], B = barRect(), ids = barSlots();
     ctx.fillStyle = "#1a1220"; ctx.fillRect(B.x - 2, B.y - 2, B.w + 4, SLOT + 6);
     ctx.fillStyle = "#c08a3e"; ctx.fillRect(B.x - 1, B.y - 1, B.w + 2, SLOT + 4);
@@ -1854,7 +1858,7 @@
     const sx = Math.round((cam.fx - ox) * SCALE), sy = Math.round((cam.fy - oy) * SCALE);
     const LW = VW + 1, LH = VH + 1;
     bctx.clearRect(0, 0, LW, LH);
-    (house ? Kakau : forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
+    (house ? Workshop : forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
     drawPrompt(bctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     drawHearts(hctx);
@@ -1957,13 +1961,13 @@
     if (scene === "cave") renderCave(t);
     else if (scene === "dojo") renderDojo(t);
     else if (scene === "forge") renderDojo(t, true);
-    else if (scene === "kakau") renderDojo(t, false, true);
+    else if (scene === "workshop") renderDojo(t, false, true);
     else if (scene === "level") renderLevel(t);
     else renderIsland(t);
     if (globe.open) drawGlobe(t);
     if (loadoutUI.open) drawLoadout(t);
     if (forgeUI.open) drawForgeUI(t);
-    if (kakauUI.open) drawKakauUI(t);
+    if (wsUI.open) drawWsUI(t);
     if (shopUI.open) drawShop(t);
     drawTips();
     if (invUI.open) drawInventory(t);
@@ -2131,6 +2135,7 @@
     if (Combat.hitstop > 0) Combat.hitstop -= dt;     // impact frame: the world holds still for a beat
     else {
       updatePlayer(gdt); Combat.update(gdt, player, tryMove);
+      if (window.Manu) { if (scene === "workshop") Manu.reset(); else Manu.update(gdt, time, player, scene); }
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
@@ -2168,7 +2173,7 @@
     updateParticles(dt, time);
     hintTimer -= dt * (hintTimer > 4 ? 0.5 : 1);
     // camera follows the hero exactly (sub-pixel); see render() for how it stays crisp
-    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : scene === "kakau" ? Kakau.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : scene === "kakau" ? Kakau.H : World.H;
+    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : scene === "workshop" ? Workshop.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : scene === "workshop" ? Workshop.H : World.H;
     cam.fx = K.clamp(player.x - VW / 2, 0, Math.max(0, SW - VW - 1));
     cam.fy = K.clamp(player.y - 12 - VH / 2, 0, Math.max(0, SH - VH - 1));
     const shk = Combat.shake * Combat.shake * 5;
@@ -2202,7 +2207,7 @@
     Cave.build(A);
     await step(0.82, "Hanging the weapons");
     Combat.init();
-    Dojo.build(); Forge.build(); Kakau.build();
+    Dojo.build(); Forge.build(); Workshop.build();
     await step(0.9, "Lighting the sun gate");
     Level.init(A); Enemies.init(A);
     Combat.ensureOpen();
@@ -2264,6 +2269,6 @@
   Level.onUnlock = ((prev) => (n) => { prev && prev(n); setTimeout(() => Game.save(), 50); })(Level.onUnlock);
   // a weapon won by clearing a zone: every hero gets it
   Level.onReward = (r) => { for (const id of [].concat(r)) { grant(id); if (window.Net && Net.isHost()) Net.send({ t: "sync", gift: id }); } setTimeout(() => Game.save(), 50); };
-  window.__kuleana = { player, cam, keys, mates, rev, ui: () => ({ globe: globe.open, prep: loadoutUI.open, shop: shopUI.open, inv: invUI.open, dialog: !!dialog }), goTo: (s) => goTo(s), dojoCall: (h, k) => dojoCall(h, k), get scene() { return scene; } };
+  window.__kuleana = { player, cam, keys, mates, rev, ui: () => ({ globe: globe.open, prep: loadoutUI.open, shop: shopUI.open, inv: invUI.open, dialog: !!dialog, kit: wsUI.open }), goTo: (s) => goTo(s), dojoCall: (h, k) => dojoCall(h, k), get scene() { return scene; } };
   boot().catch((e) => { console.error(e); document.body.insertAdjacentHTML("beforeend", `<pre style="color:#f88;position:fixed;top:0;left:0">${e.stack || e}</pre>`); });
 })();

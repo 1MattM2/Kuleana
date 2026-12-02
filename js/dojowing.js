@@ -133,7 +133,7 @@
     { id: "makani", name: "Makani the merchant", weapon: "pahoa", desc: "Quick as a minnow: flurries of stabs, always slipping aside.", who: "vendor" },
     { id: "kamaka", name: "Kamaka the smith", weapon: "newa", desc: "Slow and strong: a guard you can't go through, and blows that shake the floor.", who: "smith" },
     { id: "kahu", name: "Kahu Lā, keeper of the gate", weapon: "spear", desc: "Long reach: thrusts and sweeping spins, and he keeps his distance.", who: null },
-    { id: "noelani", name: "Noelani the kākau artist", weapon: "leiomano", desc: "Quick and patient: taps in three fast blows with her shark-tooth club, then lunges when you overreach.", who: "kakau" },
+    { id: "kaimi", name: "Kaʻimi the gearwright", weapon: "leiomano", desc: "Small and sly: she feints with her shark-tooth club, steps aside, and taps you three times while you swing at air." },
   ];
   DW.CHALLENGERS = CHALLENGERS;
   const nameOf = (k) => (Gear.BEASTS[k] ? Gear.BEASTS[k][0] : k);
@@ -214,7 +214,7 @@
     makani: { hp: 560, sp: 132, reach: 24, wind: 0.17, dmg: 1, hits: 4, gap: 0.12, dodge: 0.7, keep: 30, lunge: 1, weapon: "pahoa" },
     kamaka: { hp: 900, sp: 78, reach: 36, wind: 0.46, dmg: 3, hits: 2, gap: 0.22, dodge: 0.12, keep: 34, guard: 1, slam: 1, weapon: "newa" },
     kahu: { hp: 720, sp: 104, reach: 52, wind: 0.32, dmg: 2, hits: 3, gap: 0.2, dodge: 0.4, keep: 54, spin: 1, lunge: 1, weapon: "spear" },
-    noelani: { hp: 700, sp: 118, reach: 30, wind: 0.22, dmg: 1, hits: 3, gap: 0.13, dodge: 0.55, keep: 38, lunge: 1, weapon: "leiomano" },
+    kaimi: { hp: 700, sp: 118, reach: 30, wind: 0.22, dmg: 1, hits: 3, gap: 0.13, dodge: 0.55, keep: 38, lunge: 1, weapon: "leiomano" },
   };
   ST.duelist = { hp: 200, r: 8, mat: "flesh", kb: 30, noStun: true, barY: 40, colors: ["#e8b878", "#a86a3a", "#f4e0c0"] };
   E.SETUP.duelist = (e) => {

@@ -488,8 +488,8 @@
           if (Math.sin(t * 5) > 0.6) { ctx.fillStyle = "#ffb63c"; ctx.fillRect(Math.round(x - E.w / 2 + E.chimney.x + 7 - ox + Math.sin(t * 9) * 3), Math.round(y - E.h - 4 - ((t * 30) % 14) - oy), 1, 1); }
         } });
         out.push({ x: x - 34, y: y - 2, box: [x - 58, y - 44, x - 12, y], draw() {} }, { x: x + 34, y: y - 2, box: [x + 12, y - 44, x + 58, y], draw() {} }, { x, y: y - 32, box: [x - 12, y - 48, x + 12, y - 30], draw() {} });
-      } else if (Gear.built(p.id) && p.id === "kakau" && window.Kakau) {
-        out.push(...Kakau.islandObject(p));
+      } else if (Gear.built(p.id) && p.id === "workshop" && window.Workshop) {
+        out.push(...Workshop.islandObject(p));
       } else if (!Gear.built(p.id) && !p.hidden) {
         // a staked, roped plot with a little sign
         const x = p.x, y = p.y;

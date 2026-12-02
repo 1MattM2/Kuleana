@@ -30,7 +30,8 @@
   // which creatures carry which element (more classes arrive with later lands)
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
-    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow" };
+    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow",
+    kahuli: "life", ionui: "storm", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", anaana: "blood", anaanashade: "blood" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -247,42 +248,36 @@
 
 
   // ---------------------------------------------------------------- state
-  // ---------------------------------------------------------------- Noelani's kākau (the tattoo house)
-  // Each great beast you beat is a story Noelani can carve into your skin: she learns its motif when it falls.
-  // Inking a motif costs shells and glowing-water shards (her ink is ground kukui soot steeped in the glow of the
-  // brood's pools, which is how the motifs wake), once. Then any three inked motifs may be awake at a time,
-  // swapped freely at her mat: a loadout of small, permanent gifts. Her own two (shark's teeth and the turtle)
-  // she knows from the start.
-  Gear.MOTIFS = {
-    niho:   { name: "Niho Manō", what: "shark's teeth", from: null, desc: "Your blows bite deeper: +6% damage.", cost: { shells: { clam: 3, limpet: 2 }, glow: 1 }, fx: { dmgAll: 0.06 } },
-    honu:   { name: "Honu", what: "the turtle", from: null, desc: "A shell on your back: knocked back half as far.", cost: { shells: { auger: 3, cone: 1 }, glow: 1 }, fx: { kbMul: 0.5 } },
-    lau:    { name: "Lau", what: "the leaf (Lau-Poʻo)", from: "hydra", desc: "You catch your breath sooner, and it mends you twice as fast.", cost: { shells: { clam: 2, cone: 1 }, glow: 2 }, fx: { breath: 1 } },
-    ahi:    { name: "Ahi", what: "the flame (Kahu-Ahi)", from: "hive", desc: "Momentum builds a quarter faster.", cost: { shells: { limpet: 2, cone: 1 }, glow: 2 }, fx: { momMul: 1.25 } },
-    papai:  { name: "Pāpaʻi", what: "the claw (Pāpaʻi-Loa)", from: "spidercrab", desc: "+8% chance to turn a blow aside.", cost: { shells: { auger: 2, miter: 1 }, glow: 2 }, fx: { block: 0.08 } },
-    uila:   { name: "Uila", what: "the lightning (Kai-Uila)", from: "giantray", desc: "Your dodge roll comes back a quarter sooner.", cost: { shells: { limpet: 3, miter: 1 }, glow: 2 }, fx: { rollCdMul: 0.75 } },
-    moo:    { name: "Moʻo", what: "the lizard (Moʻo-Aliʻi)", from: "mooalii", desc: "One more heart.", cost: { shells: { clam: 3, triton: 1 }, glow: 3 }, fx: { hp: 2 } },
-    kanapi: { name: "Kanapī", what: "the centipede (Kanapī-Nui)", from: "kanapinui", desc: "Every fourteen blows you land mend half a heart.", cost: { shells: { auger: 3, triton: 1 }, glow: 3 }, fx: { lifesteal: 14 } },
+  // ---------------------------------------------------------------- Kaʻimi's workshop: Manu, the clockwork bird
+  // Kaʻimi kept the heiau's machine before the sorcerer took it. Rescued, she builds you Manu: a bird of koa
+  // and brass that flies at your shoulder. Three kits for it, built and tuned at her bench (shells, and shards
+  // of the kit's element); one fitted at a time:
+  //   striker  - it darts at the nearest creature and strikes (faster and harder as it's tuned);
+  //   gatherer - it fetches what falls: shells, berries and shards come to you from further off;
+  //   mender   - every so often, when you're hurt, it brings you a berry (half a heart; a whole one at its best).
+  Gear.MANU = {
+    striker:  { name: "Striker", el: "tribal", what: "a beak of obsidian and a spring of whale bone", lv: [{ every: 1.8, dmg: 5 }, { every: 1.45, dmg: 7 }, { every: 1.15, dmg: 10 }], descs: ["Strikes every 1.8s", "Strikes every 1.45s, harder", "Strikes every 1.15s, hardest"] },
+    gatherer: { name: "Gatherer", el: "earth", what: "a net of olonā cord and a lodestone heart", lv: [{ r: 100 }, { r: 150 }, { r: 210 }], descs: ["Fetches from 3 strides", "Fetches from 5 strides", "Fetches from 7 strides"] },
+    mender:   { name: "Mender", el: "life", what: "a crop of woven lauhala, and a nose for berries", lv: [{ every: 32, heal: 1 }, { every: 24, heal: 1 }, { every: 18, heal: 2 }], descs: ["Half a heart every 32s", "Half a heart every 24s", "A heart every 18s"] },
   };
-  Gear.MOTIF_ORDER = ["niho", "honu", "lau", "ahi", "papai", "uila", "moo", "kanapi"];
-  Gear.AWAKE_MAX = 3;
-  Gear.motifKnown = (id) => { const M = Gear.MOTIFS[id]; return Gear.infinite || !M.from || (S.kills[M.from] || 0) > 0; };
-  Gear.motifInked = (id) => S.ink.includes(id);
-  Gear.motifAwake = (id) => S.awake.includes(id);
-  Gear.canInk = (id) => { const M = Gear.MOTIFS[id]; if (!M || !Gear.motifKnown(id) || S.ink.includes(id)) return false; if (Gear.infinite) return true; return (S.shards.glow || 0) >= M.cost.glow && Object.entries(M.cost.shells).every(([k, n]) => S.shells[k] >= n); };
-  Gear.ink = (id) => {
-    if (!Gear.canInk(id)) return false; const M = Gear.MOTIFS[id];
-    if (!Gear.infinite) { S.shards.glow -= M.cost.glow; for (const [k, n] of Object.entries(M.cost.shells)) S.shells[k] -= n; }
-    S.ink.push(id); if (S.awake.length < Gear.AWAKE_MAX) S.awake.push(id);
+  Gear.MANU_ORDER = ["striker", "gatherer", "mender"];
+  const MANU_COST = [null, { shells: { cone: 2, triton: 1 }, n: 2 }, { shells: { helmet: 1, miter: 2 }, n: 3 }];
+  const MANU_FIRST = { gatherer: { shells: { clam: 4, auger: 2 }, n: 1 }, mender: { shells: { limpet: 4, cone: 1 }, n: 1 } };
+  Gear.manu = () => (Gear.rescued("tinker") ? S.manu : null);
+  Gear.manuLevel = (k) => (S.manu && S.manu.lv[k]) || 0;
+  Gear.manuCost = (k) => { const L = Gear.manuLevel(k); if (L >= 3) return null; const c = L === 0 ? MANU_FIRST[k] : MANU_COST[L]; if (!c) return { shells: {}, shard: [Gear.MANU[k].el, 0] }; return { shells: c.shells, shard: [Gear.MANU[k].el, c.n] }; };
+  Gear.canTune = (k) => { const c = Gear.manuCost(k); if (!c || !S.manu) return false; if (Gear.infinite) return true; return (S.shards[c.shard[0]] || 0) >= c.shard[1] && Object.entries(c.shells).every(([q, n]) => S.shells[q] >= n); };
+  Gear.tune = (k) => {
+    if (!Gear.canTune(k)) return false; const c = Gear.manuCost(k);
+    if (!Gear.infinite) { S.shards[c.shard[0]] -= c.shard[1]; for (const [q, n] of Object.entries(c.shells)) S.shells[q] -= n; }
+    S.manu.lv[k] = Gear.manuLevel(k) + 1; if (!S.manu.kit || !Gear.manuLevel(S.manu.kit)) S.manu.kit = k;
     Gear.changed(); return true;
   };
-  // wake an inked motif (or let it sleep); a fourth wakes in place of the one woken longest ago
-  Gear.toggleAwake = (id) => {
-    if (!S.ink.includes(id)) return false;
-    const i = S.awake.indexOf(id); if (i >= 0) S.awake.splice(i, 1); else { if (S.awake.length >= Gear.AWAKE_MAX) S.awake.shift(); S.awake.push(id); }
-    Gear.changed(); return true;
-  };
-  Gear.motifFx = () => { const o = { dmgAll: 0, kbMul: 1, breath: 0, momMul: 1, block: 0, rollCdMul: 1, hp: 0, lifesteal: 0 }; for (const id of S.awake) { const f = Gear.MOTIFS[id] && Gear.MOTIFS[id].fx; if (!f) continue; for (const k in f) { if (k === "kbMul" || k === "momMul" || k === "rollCdMul") o[k] *= f[k]; else if (k === "lifesteal") o.lifesteal = o.lifesteal ? Math.min(o.lifesteal, f[k]) : f[k]; else o[k] += f[k]; } } return o; };
-  const fresh = () => ({ ink: [], awake: [], shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {} });
+  Gear.fitKit = (k) => { if (!S.manu || !Gear.manuLevel(k)) return false; S.manu.kit = k; Gear.changed(); return true; };
+  Gear.manuNow = () => { const m = Gear.manu(); if (!m || !m.kit) return null; const L = Gear.manuLevel(m.kit); return L ? { kit: m.kit, lv: L, ...Gear.MANU[m.kit].lv[L - 1] } : null; };
+  // (Noelani's motifs are set aside in js/stash/motifs.js: they give nothing now)
+  Gear.motifFx = () => ({ dmgAll: 0, kbMul: 1, breath: 0, momMul: 1, block: 0, rollCdMul: 1, hp: 0, lifesteal: 0 });
+  const fresh = () => ({ manu: { kit: "striker", lv: { striker: 1, gatherer: 0, mender: 0 } }, ink: [], awake: [], shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {} });
   let S = fresh();
   Gear.state = () => S;
   Gear.reset = () => { S = fresh(); Gear.changed(); };
@@ -296,7 +291,7 @@
     if (d.stock) d.stock = d.stock.map((k) => k.replace("magma", "life"));
     return d;
   };
-  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).filter((k) => Gear.MOTIFS[k]); S.awake = (d.awake || []).filter((k) => S.ink.includes(k)).slice(0, Gear.AWAKE_MAX); } Gear.changed(); };
+  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).slice(); S.awake = (d.awake || []).slice(); if (d.manu && d.manu.lv) { for (const k of Gear.MANU_ORDER) S.manu.lv[k] = Math.max(k === "striker" ? 1 : 0, Math.min(3, d.manu.lv[k] || 0)); S.manu.kit = Gear.MANU[d.manu.kit] && S.manu.lv[d.manu.kit] ? d.manu.kit : "striker"; } } Gear.changed(); };
   Gear.snapshot = () => JSON.parse(JSON.stringify(S));
   Gear.onChange = null;
   Gear.changed = () => { Gear.onChange && Gear.onChange(); window.Menu && Menu.refresh && Menu.refresh(); };
@@ -379,7 +374,7 @@
   Gear.PLOTS = [
     { id: "forge", name: "The Forge", x: 44.5 * T, y: 23.2 * T, who: "smith" },
     { id: "stall", name: "Makani's stall", x: 0, y: 0, who: "vendor", hidden: true },
-    { id: "kakau", name: "Noelani's house", x: 53 * T, y: 21.4 * T, who: "kakau" },
+    { id: "workshop", name: "Kaʻimi's workshop", x: 53 * T, y: 21.4 * T, who: "tinker" },
   ];
   Gear.built = (id) => S.village.built.includes(id);
   Gear.rescued = (who) => S.village.rescued.includes(who);
