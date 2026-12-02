@@ -4,7 +4,10 @@
 // Use (hold it to revive a partner) and Weapon. Top right: Settings and Co-op. The buttons speak the
 // keyboard's language (they send the same key codes), so everything the keyboard can do, they can.
 (function () {
-  const isTouch = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window && navigator.maxTouchPoints > 0);
+  // a phone or tablet: its main pointer is a finger. A touchscreen laptop (a mouse or trackpad as well as the
+  // screen) plays on the keyboard, without the on-screen stick that would otherwise override the keys.
+  const mq = (q) => !!(window.matchMedia && matchMedia(q).matches);
+  const isTouch = mq("(pointer: coarse)") || ("ontouchstart" in window && navigator.maxTouchPoints > 0 && !mq("(any-pointer: fine)"));
   const Pad = (window.TouchPad = { enabled: isTouch, x: 0, y: 0, mag: 0, active: false });
   if (!isTouch) return;
 
@@ -62,6 +65,7 @@
   });
   addEventListener("pointermove", (e) => {
     if (e.pointerId !== sid) return;
+    if (e.pointerType !== "touch" && e.buttons === 0) { release(); return; }   // a pen lifted without telling us
     let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy);
     if (l > R) { dx *= R / l; dy *= R / l; }
     knob.style.transform = `translate(${dx}px,${dy}px)`;

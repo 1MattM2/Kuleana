@@ -119,7 +119,8 @@
     if (globe.open) { if (!e.repeat) globeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (e.code === "Escape" && !e.repeat) { window.Menu && Menu.toggle(true); for (const k in keys) keys[k] = false; return; }
     if (e.code === "KeyC" && !e.repeat) { window.Menu && Menu.toggle(true, "coop"); for (const k in keys) keys[k] = false; return; }
-    keys[e.code] = true;
+    keys[e.code] = true; heard(e);
+    if (window.TouchPad && TouchPad.release && TouchPad.active && !e.repeat) TouchPad.release();   // the keyboard always wins over the stick
     window.Ambience && Ambience.start();
     if (e.code === "KeyM") Ambience.toggleMute();
     if (e.code === "KeyE" || e.code === "Enter") pressedE = true;
@@ -138,7 +139,21 @@
   // of everything when Cmd/Ctrl/Alt go up, when the page is hidden or loses focus, and when any key comes
   // up together with a modifier.
   const releaseAll = () => { for (const k in keys) keys[k] = false; if (window.TouchPad && TouchPad.release) TouchPad.release(); };
-  addEventListener("keyup", (e) => { keys[e.code] = false; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
+  // A keyup the browser never delivers (an OS shortcut or popup took it) leaves a key "held" for good. The
+  // key held most recently is the one the OS keeps auto-repeating while it is really down; once we've seen
+  // how this keyboard repeats, that key is let go if its repeats stop arriving. (With key repeat switched
+  // off nothing is learnt and nothing is ever let go early.)
+  const kw = { last: null, at: {}, gap: 0 };
+  function heard(e) {
+    const now = performance.now();
+    if (e.repeat && kw.at[e.code]) kw.gap = Math.min(2500, Math.max(kw.gap * 0.98, now - kw.at[e.code]));
+    kw.at[e.code] = now; if (!e.repeat) kw.last = e.code;
+  }
+  function keyWatch() {
+    const k = kw.last; if (!k || !keys[k] || !kw.gap) return;
+    if (performance.now() - kw.at[k] > Math.max(900, kw.gap * 2.2)) { keys[k] = false; kw.last = null; }
+  }
+  addEventListener("keyup", (e) => { keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) releaseAll(); }, true);
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
@@ -1996,6 +2011,7 @@
   let last = 0, time = 0, leafT = 0;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    keyWatch();
     last = now;
     if (window.Title && Title.open) { renderTitleSea(now / 1000); requestAnimationFrame(frame); return; }   // the title screen is up: the world waits
     time += dt; playT += dt;
