@@ -155,4 +155,254 @@
     }
     if (e.state === "windCharge" || e.state === "windSlam" || e.state === "windToss" || e.state === "windHook") E.lib.telegraph(ctx, x, y - 84, t);
   };
+
+  // ================================================================== the KAHUNA, redrawn and rearmed
+  // The tribe's priest: an old man in white kapa (the priests' colour), a kīhei knotted over one shoulder and
+  // a hem stamped with red triangles, a lei niho palaoa (the hooked whale-tooth pendant on braided cords) on
+  // his chest, white clay on his face and a white topknot. He carries a kāhili, the feathered standard of
+  // rank: a banded staff crowned with a drum of yellow and red feathers. His magic is the sun's:
+  //   - the ward: a ring of light round a fighter of his tribe that turns three blows;
+  //   - SUNFALL: he raises the kāhili and calls down pillars of light where you stand, one after another;
+  //   - FEATHER STORM: the kāhili spins over his head and lets go two spiral arms of burning feathers;
+  //   - SUN-LANCE: he levels the kāhili and a beam sweeps across the ground in an arc;
+  //   - get close and he is gone in a whirl of feathers, throwing a fan of them as he comes back.
+  const ST = E.STATS, AI = E.AI, L0 = E.lib, { rnd, dist, angDiff, tryMove, telegraph } = L0;
+  const sfx = (api, k) => api && api.sfx && api.sfx(k);
+  ST.kahuna = { hp: 96, r: 8, mat: "flesh", kb: 90, barY: 60, colors: [PAL.css(PAL.R.kapa[3]), PAL.css(PAL.R.sun[4]), PAL.css(PAL.R.hibiscus[2])] };
+  E.SETUP.kahuna = (e) => { e.cd = rnd(1.2, 2); e.wardCd = rnd(1, 3); e.blinkCd = 0; e.spin = 0; };
+  const tribeOf = (e, live) => live.filter((q) => q !== e && !q.dead && q.tribe && q.tribe === e.tribe && q.type !== "kahuna");
+  const feathers = (e, n, col) => { for (let k = 0; k < n; k++) Combat.addPart({ x: e.x + rnd(-9, 9), y: e.y - rnd(4, 40), vx: rnd(-50, 50), vy: rnd(-60, -10), g: 40, life: rnd(0.5, 0.9), col: col || (k % 3 ? "#fcd460" : "#f74545"), size: k % 4 ? 1 : 2, kind: "debris" }); };
+  const okSpot = (x, y) => !Level.solidAt(x, y) && Level.walkable(x, y) && !Level.solidAt(x - 7, y) && !Level.solidAt(x + 7, y);
+  AI.kahuna = function (e, dt, t, P, L, api, d, live) {
+    const toP = Math.atan2(P.y - e.y, P.x - e.x), allies = tribeOf(e, live || []);
+    e.cd -= dt; e.wardCd -= dt; e.blinkCd -= dt; e.moving = false;
+    if (e.state !== "lance") e.face = Math.cos(toP) >= 0 ? 1 : -1;
+    for (const q of allies) if (q.ward && (q.ward.hits <= 0 || t > q.ward.until)) q.ward = null;
+    if (e.state === "gone") {
+      if (e.st > 0.5) {
+        e.x = e.blinkTo[0]; e.y = e.blinkTo[1]; e.state = "appear"; e.st = 0; e.untouchable = false; feathers(e, 18);
+        // he comes back throwing: a fan of three feathers
+        const a0 = Math.atan2(P.y - 10 - (e.y - 26), P.x - e.x);
+        for (let k = -1; k <= 1; k++) L.shots.push({ kind: "kfeather", x: e.x, y: e.y - 26, vx: Math.cos(a0 + k * 0.22) * 150, vy: Math.sin(a0 + k * 0.22) * 150, t: 0, life: 2, r: 6, dmg: 1 });
+        sfx(api, "skullCast");
+      }
+      return;
+    }
+    if (e.state === "appear") { if (e.st > 0.35) { e.state = "keep"; e.st = 0; } return; }
+    if (e.state === "idle" || e.state === "keep") {
+      e.state = "keep";
+      const want = allies.length ? 150 : 120, rad = d > want + 20 ? 1 : d < want - 20 ? -1 : 0, a = toP + (rad === 0 ? (Math.PI / 2) * (Math.sin(t * 0.6 + e.seed) > 0 ? 1 : -1) : rad < 0 ? Math.PI : 0);
+      e.moving = tryMove(e, Math.cos(a) * 50 * dt, Math.sin(a) * 50 * dt);
+      if (d < 54 && e.blinkCd <= 0) {
+        let best = null; for (let k = 0; k < 20; k++) { const aa = toP + Math.PI + rnd(-1.3, 1.3), rr = rnd(120, 175), nx = P.x + Math.cos(aa) * rr, ny = P.y + Math.sin(aa) * rr * 0.8; if (okSpot(nx, ny)) { best = [nx, ny]; break; } }
+        if (best) { e.state = "gone"; e.st = 0; e.blinkTo = best; e.blinkCd = 3.2; e.untouchable = true; sfx(api, "blink"); feathers(e, 22); return; }
+      }
+      const hurt = allies.filter((q) => dist(q, e) < 240 && !(q.ward && q.ward.hits > 0 && t < q.ward.until)).sort((a2, b2) => dist(a2, P) - dist(b2, P))[0];
+      if (hurt && e.wardCd <= 0) { e.state = "chant"; e.st = 0; e.wardOn = hurt; sfx(api, "chant"); return; }
+      if (e.cd <= 0 && d < 260 && Level.sight(e.x, e.y - 20, P.x, P.y - 10)) {
+        const r = Math.random();
+        if (r < 0.4 || d > 190) { e.state = "windSun"; e.st = 0; sfx(api, "chant"); }
+        else if (r < 0.72) { e.state = "windStorm"; e.st = 0; sfx(api, "skullCast"); }
+        else { e.state = "windLance"; e.st = 0; e.aim = toP; e.sweep = Math.random() < 0.5 ? 1 : -1; sfx(api, "inhale"); }
+      }
+    } else if (e.state === "chant") {
+      if (!e.wardOn || e.wardOn.dead) { e.state = "keep"; e.st = 0; e.wardCd = 1; return; }
+      if (e.st > 0.75) {
+        const q = e.wardOn; q.ward = { hits: 3, until: t + 7, t0: t };
+        if (!q._warded) { const orig = q.blocks; q._warded = 1; q.blocks = function (ang) { if (this.ward && this.ward.hits > 0) { if (Combat.clock - (this.ward.lastT || -9) < 0.05) return true; this.ward.hits--; this.ward.lastT = Combat.clock; return true; } return orig ? orig.call(this, ang) : false; }; }
+        e.state = "keep"; e.st = 0; e.wardCd = rnd(6, 8); sfx(api, "wardUp");
+      }
+    } else if (e.state === "windSun") {
+      if (e.st > 0.7) { e.state = "sunfall"; e.st = 0; e.calls = 0; e.callN = allies.length ? 3 : 5; }
+    } else if (e.state === "sunfall") {
+      // a pillar where you are now (and a little ahead of where you're going), every 0.36s
+      if (e.st > e.calls * 0.36) {
+        const lead = 0.3 + e.calls * 0.05;
+        L.fx.push({ kind: "sunpillar", x: P.x + (P.vx || 0) * lead, y: P.y + (P.vy || 0) * lead, t: 0, dur: 1.05, R: 17, dmg: 2 });
+        e.calls++; sfx(api, "wardUp");
+      }
+      if (e.calls >= e.callN && e.st > e.callN * 0.36 + 0.3) { e.state = "keep"; e.st = 0; e.cd = rnd(3, 4); }
+    } else if (e.state === "windStorm") {
+      e.spin += dt * (4 + e.st * 14);
+      if (e.st > 0.75) { e.state = "storm"; e.st = 0; e.emit = 0; }
+    } else if (e.state === "storm") {
+      e.spin += dt * 16;
+      e.emit -= dt;
+      if (e.emit <= 0) {
+        e.emit = 0.075;
+        for (let arm = 0; arm < 2; arm++) { const a = e.spin * 0.35 + arm * Math.PI; L.shots.push({ kind: "kfeather", x: e.x + Math.cos(a) * 10, y: e.y - 30 + Math.sin(a) * 6, vx: Math.cos(a) * 82, vy: Math.sin(a) * 82 * 0.85, t: 0, life: 2.8, r: 6, dmg: 1 }); }
+      }
+      if (e.st > 1.35) { e.state = "keep"; e.st = 0; e.cd = rnd(3.2, 4.2); }
+    } else if (e.state === "windLance") {
+      if (e.st < 0.45) e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 5);
+      e.face = Math.cos(e.aim) >= 0 ? 1 : -1;
+      if (e.st > 0.65) {
+        const a0 = e.aim - e.sweep * 0.75;
+        L.fx.push({ kind: "sunlance", x: e.x + e.face * 14, y: e.y - 2, x2: e.x + e.face * 14 + Math.cos(a0) * 10, y2: e.y - 2 + Math.sin(a0) * 10, t: 0, dur: 1.0, R: 190 * e.sweep, dmg: 2 });
+        e.state = "lance"; e.st = 0; sfx(api, "spikes");
+      }
+    } else if (e.state === "lance") { if (e.st > 1.1) { e.state = "keep"; e.st = 0; e.cd = rnd(2.6, 3.6); } }
+  };
+  // ---- his magic on the ground
+  E.FX.sunpillar = {
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.68 || r.t > 0.86) return; if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < r.R && q._api.hurt(r.dmg || 2, r.x, r.y, "sunfall")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      const X = Math.round(r.x - ox), Y = Math.round(r.y - oy), U = PAL.R.sun, c = PAL.css;
+      if (r.t < 0.7) {
+        // the mark: a ring of light closing on the spot, a kapu sign turning inside it
+        const u = r.t / 0.7, rad = r.R * (1.9 - 0.9 * u);
+        for (let k = 0; k < 36; k++) { const a = (k / 36) * Math.PI * 2 + t * 2; ctx.fillStyle = c(k % 3 ? U[4] : U[6]); ctx.globalAlpha = 0.4 + 0.6 * u; ctx.fillRect(Math.round(X + Math.cos(a) * rad), Math.round(Y + Math.sin(a) * rad * 0.62), 1, 1); }
+        for (let k = 0; k < 4; k++) { const a = k * 1.5708 - t * 3; for (let s = 2; s < rad * 0.8; s += 1.5) { ctx.fillStyle = c(U[3]); ctx.fillRect(Math.round(X + Math.cos(a) * s), Math.round(Y + Math.sin(a) * s * 0.62), 1, 1); } }
+        ctx.globalAlpha = 0.18 + u * 0.25; ctx.fillStyle = c(U[5]); ctx.beginPath(); ctx.ellipse(X, Y, rad * 0.8, rad * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+        // a thread of light already falling
+        if (u > 0.6) { ctx.fillStyle = c(U[6]); ctx.fillRect(X, Y - 220, 1, 220); }
+        return;
+      }
+      // the pillar: a column of sunlight from the sky, white at its heart, thinning as it fades
+      const v = (r.t - 0.7) / (r.dur - 0.7), w = Math.max(1, Math.round(r.R * 0.9 * (1 - v * 0.8)));
+      ctx.globalAlpha = 1 - v * 0.7;
+      ctx.fillStyle = c(U[3]); ctx.fillRect(X - w - 2, Y - 260, w * 2 + 5, 260);
+      ctx.fillStyle = c(U[5]); ctx.fillRect(X - w, Y - 260, w * 2 + 1, 260);
+      ctx.fillStyle = c(U[6]); ctx.fillRect(X - Math.round(w / 2), Y - 260, w + 1, 260);
+      ctx.globalAlpha = 1;
+      // where it strikes: a burst and a ring of scorched light
+      for (let k = 0; k < 20; k++) { const a = (k / 20) * Math.PI * 2, rr = r.R * (0.8 + v * 1.4); ctx.fillStyle = c(k % 2 ? U[6] : U[4]); ctx.fillRect(Math.round(X + Math.cos(a) * rr), Math.round(Y + Math.sin(a) * rr * 0.6), 2, 1); }
+      if (r.t < 0.78 && !r.shook) { r.shook = 1; Combat.shake = Math.min(1, Combat.shake + 0.12); }
+    },
+  };
+  E.FX.sunlance = {
+    // a beam from the kāhili sweeping across the ground: from angle a0 (toward x2,y2) through R/|R| * 1.5 rad
+    geo(r) { const a0 = Math.atan2(r.y2 - r.y, r.x2 - r.x), sw = Math.sign(r.R) || 1, len = Math.abs(r.R), u = Math.max(0, Math.min(1, (r.t - 0.12) / (r.dur - 0.3))); return { a: a0 + sw * 1.5 * (u * u * (3 - 2 * u)), len, u }; },
+    hit(r, q, t, key) {
+      r.hitT = r.hitT || {}; if (r.t < 0.12 || r.t > r.dur - 0.15 || t - (r.hitT[key] ?? -9) < 0.5) return;
+      const G = E.FX.sunlance.geo(r), dx = Math.cos(G.a), dy = Math.sin(G.a) * 0.8, px = q.x - r.x, py = q.y - 6 - r.y, along = px * dx + py * dy;
+      if (along < 0 || along > G.len) return;
+      if (Math.abs(px * -dy + py * dx) < 9 && q._api.hurt(r.dmg || 2, r.x, r.y, "sun-lance")) r.hitT[key] = t;
+    },
+    draw(ctx, r, ox, oy, t) {
+      const G = E.FX.sunlance.geo(r), U = PAL.R.sun, c = PAL.css, X = r.x - ox, Y = r.y - oy - 4, dx = Math.cos(G.a), dy = Math.sin(G.a) * 0.8;
+      const fade = Math.min(1, r.t / 0.12, (r.dur - r.t) / 0.2), len = G.len * Math.min(1, r.t / 0.15);
+      ctx.globalAlpha = Math.max(0, fade);
+      for (let s = 0; s < len; s += 1) {
+        const x = Math.round(X + dx * s), y = Math.round(Y + dy * s), wob = Math.sin(s * 0.3 - t * 30) > 0.6 ? 1 : 0;
+        ctx.fillStyle = c(U[3]); ctx.fillRect(x - 1, y - 2 - wob, 3, 5 + wob * 2);
+        ctx.fillStyle = c(U[5]); ctx.fillRect(x, y - 1, 1, 3);
+        ctx.fillStyle = c(U[6]); ctx.fillRect(x, y, 1, 1);
+      }
+      // the end of the beam scorches the ground and throws sparks
+      const ex = Math.round(X + dx * len), ey = Math.round(Y + dy * len);
+      for (let k = 0; k < 6; k++) { ctx.fillStyle = c(k % 2 ? U[6] : U[4]); ctx.fillRect(ex + Math.round(Math.sin(t * 40 + k * 2) * 4), ey + Math.round(Math.cos(t * 33 + k) * 3), 2, 2); }
+      ctx.globalAlpha = 1;
+    },
+  };
+  // a burning feather: a quill of light with a gold vane, pointing the way it flies
+  E.SHOT_DRAW.kfeather = (ctx, s, x, y) => {
+    const a = Math.atan2(s.vy || 0, s.vx || 1), ca = Math.cos(a), sa = Math.sin(a), U = PAL.R.sun, HB = PAL.R.hibiscus, c = PAL.css;
+    for (let k = 1; k < 5; k++) { ctx.globalAlpha = 0.5 - k * 0.1; ctx.fillStyle = c(U[4]); ctx.fillRect(Math.round(x - ca * k * 3), Math.round(y - sa * k * 3), 1, 1); }
+    ctx.globalAlpha = 1;
+    for (let k = -4; k <= 4; k++) {
+      const px = Math.round(x + ca * k), py = Math.round(y + sa * k), w = k > 2 ? 0 : k < -2 ? 1 : 2;
+      ctx.fillStyle = c(PAL.INK); ctx.fillRect(px - Math.round(sa * (w + 1)), py + Math.round(ca * (w + 1)), 1, 1); ctx.fillRect(px + Math.round(sa * (w + 1)), py - Math.round(ca * (w + 1)), 1, 1);
+      for (let j = -w; j <= w; j++) { ctx.fillStyle = c(j === 0 ? U[6] : k < -1 ? HB[3] : U[4]); ctx.fillRect(px - Math.round(sa * j), py + Math.round(ca * j), 1, 1); }
+    }
+  };
+  // ---- how he is drawn
+  const KW = 124, KH = 112, KFX = 62, KFY = 104;
+  const KKEYS = ["stH", "stA", "rH", "lean", "crouch", "glow", "lift"];
+  function kPose(e, t, dt, G) {
+    const st = e.state, u = e.st || 0, sw = Math.sin(G.ph) * G.mv;
+    const T = { stH: [12 + sw * 2, -27], stA: -1.42, rH: [-9 - sw * 3, -24], lean: 0, crouch: 0, glow: 0, lift: 0, k: 10 };
+    if (!G.mv) { const br = Math.sin(t * 1.5 + (e.seed || 0)); T.stH = [12, -27 + br * 0.5]; T.rH = [-9, -24 + br * 0.5]; }
+    if (st === "chant") { T.rH = [8, -50 + Math.sin(t * 12) * 1.5]; T.stA = -1.5 + Math.sin(t * 10) * 0.08; T.glow = 1; T.k = 14; }
+    else if (st === "windSun") { const w = Math.min(1, u / 0.5); T.stH = [8, -30 - 26 * w]; T.rH = [3, -34 - 22 * w]; T.stA = -1.57; T.lean = -0.12 * w; T.glow = w; T.lift = 2 * w; T.k = 12; }
+    else if (st === "sunfall") { const pump = Math.max(0, 1 - ((u % 0.36) / 0.36) * 3); T.stH = [12, -50 + pump * 12]; T.rH = [2, -55 + pump * 10]; T.stA = -1.57 + pump * 0.3; T.glow = 1; T.lean = -0.08 + pump * 0.1; T.k = 26; }
+    else if (st === "windStorm" || st === "storm") { T.stH = [4, -54]; T.rH = [-2, -50]; T.stA = e.spin || 0; T.glow = 1; T.lift = st === "storm" ? 3 : 1; T.k = 30; }
+    else if (st === "windLance") { const w = Math.min(1, u / 0.5); T.stH = [8 - 10 * w, -32]; T.rH = [-4 - 10 * w, -30]; T.stA = -1.4 - 1.3 * w; T.lean = -0.1 * w; T.crouch = 2 * w; T.glow = w; T.k = 12; }
+    else if (st === "lance") { T.stH = [22, -24]; T.rH = [12, -24]; T.stA = 0; T.lean = 0.14; T.crouch = 2; T.glow = 1; T.k = 28; }
+    else if (st === "appear") { T.stH = [10, -40]; T.rH = [-10, -40]; T.stA = -1.9; T.lift = 2; T.k = 20; }
+    const P = e._kp || (e._kp = F.clone(T, KKEYS));
+    // the staff angle wraps while it spins: ease along the short way round
+    if (st === "storm" || st === "windStorm") P.stA = T.stA; else P.stA += angDiff(T.stA, P.stA) * (1 - Math.exp(-T.k * dt));
+    F.ease(P, T, 1 - Math.exp(-T.k * dt), KKEYS.filter((q) => q !== "stA"));
+    return P;
+  }
+  function kPaint(e, B, t, P, G) {
+    const SK = F.ramp("skin"), KP = F.ramp("kapa"), KO = F.ramp("koa"), U = F.ramp("sun"), HB = F.ramp("hibiscus"), OB = F.ramp("obsidian"), STN = F.ramp("stone"), LH = F.ramp("lauhala");
+    const CR = [PAL.pk([150, 128, 110]), PAL.pk([186, 168, 146]), PAL.pk([214, 200, 176]), KP[3], PAL.pk([246, 240, 224])];   // white kapa: shade to light
+    const feet = F.feet(G, 1, 12, 3.5, 2.5), bob = -Math.abs(Math.sin(G.ph)) * 1 * G.mv, hipY = -15 + bob + P.crouch - P.lift;
+    const X = (lx, ly) => KFX + lx + (ly < hipY ? P.lean * (hipY - ly) : 0), Y = (ly) => KFY + ly;
+    const shY = hipY - 17, headY = hipY - 27;
+    const sN = [X(5, shY), Y(shY)], sF = [X(-5, shY), Y(shY)];
+    const stH = [X(P.stH[0], P.stH[1]), Y(P.stH[1] + bob * 0.4)], rH = [X(P.rH[0], P.rH[1]), Y(P.rH[1] + bob * 0.4)];
+    // the kāhili: a staff banded in turtle-shell and whale-ivory discs, crowned with a drum of feathers.
+    // Drawn behind him when it points back, in front otherwise
+    const staff = () => {
+      const ca = Math.cos(P.stA), sa = Math.sin(P.stA), b0 = [stH[0] - ca * 12, stH[1] - sa * 12], b1 = [stH[0] + ca * 22, stH[1] + sa * 22];
+      F.cap(B, b0[0], b0[1], b1[0], b1[1], 1.3, 1.3, KO, 2);
+      for (let s = -11; s <= 21; s += 2) F.put(B, stH[0] + ca * s, stH[1] + sa * s, (s / 2) % 3 === 0 ? CR[3] : (s / 2) % 3 === 1 ? KO[1] : KO[3]);
+      const fx = stH[0] + ca * 29, fy = stH[1] + sa * 29;
+      // the feather drum: a tall cylinder of yellow ʻōʻō feathers banded with red ʻiʻiwi, each feather a stroke
+      F.ell(B, fx, fy, 6, 6, U, 4, { rot: P.stA });
+      F.cap(B, stH[0] + ca * 23, stH[1] + sa * 23, stH[0] + ca * 35, stH[1] + sa * 35, 5.5, 4.5, U, 4);
+      for (let s = 23; s <= 35; s++) for (let j = -5; j <= 5; j++) {
+        const px = stH[0] + ca * s - sa * j, py = stH[1] + sa * s + ca * j, c = F.get(B, px, py); if (!c || c === F.INK) continue;
+        if (s >= 28 && s <= 30) F.put(B, px, py, j < -1 ? HB[3] : HB[2]);
+        else if ((j + s * 3 + Math.round(t * 6)) % 4 === 0) F.put(B, px, py, j < 0 ? U[5] : U[3]);
+      }
+      if (P.glow > 0.3) { const tx = stH[0] + ca * 37, ty = stH[1] + sa * 37; F.put(B, tx, ty, U[6]); F.put(B, tx + ca, ty + sa, U[5]); }
+    };
+    const back = Math.cos(P.stA) < -0.3;
+    if (back) staff();
+    // the far arm
+    { const [ex, ey] = F.ik(sF[0], sF[1], rH[0], rH[1], 8, 8, 1); F.limb(B, [sF, [ex, ey], rH], [2.6, 2.2, 2], SK, 1); F.ell(B, rH[0], rH[1], 2.3, 2.3, SK, P.glow > 0.5 ? 3 : 1); }
+    // legs under the robe (only the ankles and feet show)
+    for (const i of [1, 0]) { const ft = feet[i], ax = KFX + ft.x, ay = KFY + ft.y - ft.lift - 1; F.limb(B, [[X(i ? -3 : 3, hipY + 6), Y(hipY + 6)], [ax, ay]], [2.6, 2.2], SK, i ? 1 : 2); F.ell(B, ax + 1.5, ay + 1, 3, 1.6, SK, i ? 1 : 2); }
+    // the robe: white kapa from the waist to the shins, flaring, its hem stamped with red triangles
+    const sway = Math.sin(G.ph) * G.mv * 1.5 + Math.sin(t * 2) * 0.3;
+    F.poly(B, [[X(-7, hipY - 2), Y(hipY - 2)], [X(8, hipY - 2), Y(hipY - 2)], [X(10 + sway, hipY), Y(hipY + 12)], [X(-9 + sway, hipY), Y(hipY + 12)]], (x, y) => { const lx = x - KFX, yy = y - Y(hipY + 12); if (yy > -3) return ((lx + (yy & 1) * 2) & 3) < 2 ? KP[1] : KP[2]; if (yy === -3) return KP[1]; return lx < -3 ? CR[1] : lx > 6 ? CR[1] : (lx % 5 === 0 ? CR[1] : CR[2]); }, F.INK);
+    // the body: lean, old; the kīhei knotted on the near shoulder, falling across the chest
+    F.ell(B, X(0, shY + 7), Y(shY + 7), 7.5, 9.5, SK, 2);
+    F.poly(B, [[X(-7, shY + 1), Y(shY + 1)], [X(4, shY - 1), Y(shY - 1)], [X(8, shY + 12), Y(shY + 12)], [X(-6, shY + 15), Y(shY + 15)]], (x, y) => (x < X(-2, shY) ? CR[1] : (x + y) % 7 === 0 ? CR[1] : CR[3]), F.INK);
+    F.ell(B, sN[0], sN[1] + 1, 2.6, 2.2, CR, 3);
+    // the lei niho palaoa: braided cords and the hooked tooth
+    for (let k = -4; k <= 4; k++) F.put(B, X(k * 0.9 + 1, shY + 3 - Math.abs(k) * -0.4), Y(shY + 3 + (4 - Math.abs(k)) * 0.5), OB[1]);
+    F.grid(B, [".ii.", "iiI.", ".iI.", "..Ii", "..ii"], { i: CR[4], I: CR[2] }, X(0, shY + 5) | 0, Y(shY + 5) | 0);
+    // the head: an old face, white clay on brow and cheek, a white beard and a topknot bound in kapa
+    const hx = X(1.5, headY), hy = Y(headY);
+    F.ell(B, hx, hy, 6.5, 7, SK, 2);
+    F.ell(B, hx + 1.5, hy + 5.5, 4, 2.4, STN, 4, { ink: false });
+    F.cap(B, hx - 2, hy - 6, hx - 3, hy - 12, 3, 2.4, STN, 4);
+    F.rect(B, hx - 5, hy - 10, 5, 1, KP[3]);
+    F.ell(B, hx - 3, hy - 13, 2.6, 2.2, STN, 4);
+    const eyeC = P.glow > 0.4 ? U[5] : OB[0];
+    F.put(B, hx + 3, hy - 1, eyeC); F.put(B, hx + 4, hy - 1, P.glow > 0.4 ? U[6] : SK[0]);
+    F.rect(B, hx + 1, hy - 3, 5, 1, CR[4]);                           // the clay line on the brow
+    for (let k = 0; k < 3; k++) F.put(B, hx + 1 + k, hy + 1, CR[4]);  // and across the cheek
+    F.put(B, hx + 5, hy + 1, SK[1]);                                  // the nose
+    // the near arm and the kāhili in his hand
+    { const [ex, ey] = F.ik(sN[0], sN[1], stH[0], stH[1], 8, 8, 1); F.limb(B, [sN, [ex, ey], stH], [2.8, 2.3, 2.1], SK, 2); }
+    if (!back) staff();
+    F.ell(B, stH[0], stH[1], 2.4, 2.4, SK, 2);
+    // the open hand glowing as he chants
+    if (P.glow > 0.5 && (e.state === "chant" || e.state === "windSun" || e.state === "sunfall")) { F.put(B, rH[0], rH[1] - 3, U[6]); F.put(B, rH[0] - 2, rH[1] - 2, U[5]); F.put(B, rH[0] + 2, rH[1] - 2, U[5]); }
+  }
+  E.DRAW.kahuna = function (e, ctx, ox, oy, t, g, introY, fl) {
+    const x = e.x - ox, y = e.y - oy + introY;
+    if (e.state === "gone") { if (g) L0.glow(g, x, y - 20, 24, "255,220,140", 0.3); return; }
+    const B = e._fb || (e._fb = F.buf(KW, KH)), dt = F.dtOf(e, t), G = F.gait(e, dt, 12), P = kPose(e, t, dt, G);
+    F.shadow(ctx, x, y, 9, 2.5);
+    const a = e.state === "appear" ? Math.min(1, e.st / 0.3) : 1;
+    if (a < 1) ctx.globalAlpha = a;
+    F.figure(e, ctx, x, y, B, KFX, KFY, e.face || 1, fl, (B2) => kPaint(e, B2, t, P, G));
+    ctx.globalAlpha = 1;
+    if (P.glow > 0.3 && g) L0.glow(g, x, y - 40, 26, "255,220,140", 0.25 * P.glow);
+    if (e.state === "windSun" || e.state === "windStorm" || e.state === "windLance") telegraph(ctx, x, y - 72, t);
+    // gathering light: motes drawn in to the feathers
+    if (e.state === "windSun" || e.state === "windStorm") for (let k = 0; k < 8; k++) { const ph = ((t * 1.6 + k / 8) % 1), a2 = k * 0.785 + t, rr = 26 * (1 - ph); ctx.fillStyle = k & 1 ? "#fff6c8" : "#fcd460"; ctx.fillRect(Math.round(x + Math.cos(a2) * rr), Math.round(y - 62 + Math.sin(a2) * rr * 0.7), 1, 1); }
+  };
+  const r2 = (v) => Math.round((v || 0) * 100) / 100;
+  E.NET.kahuna = {
+    ser: (q, o) => { o.sp = r2(q.spin); if (q.wardOn) o.wo = q.wardOn.id; o.ut = q.untouchable ? 1 : 0; },
+    app: (e, o) => { e.spin = o.sp; e.untouchable = !!o.ut; e.wardOn = o.wo && Level.cur && Level.cur.proxies ? Level.cur.proxies.get(o.wo) : null; },
+  };
 })();

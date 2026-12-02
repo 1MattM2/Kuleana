@@ -236,121 +236,6 @@
   };
   E.NET.sentinel = { ser: (q, o) => { o.z = r1(q.z || 0); o.wk = r2(q.wake); if (q.aim !== undefined) o.am2 = r2(q.aim); if (q.leftPlinth) o.lp = [r1(q.leftPlinth.x), r1(q.leftPlinth.y)]; }, app: (e, o) => { e.nz = o.z; e.wake = o.wk; e.aim = o.am2; if (o.lp) e.leftPlinth = { x: o.lp[0], y: o.lp[1] }; }, tick: (e, dt) => { if (e.nz !== undefined) e.z = (e.z || 0) + (e.nz - (e.z || 0)) * Math.min(1, dt * 14); } };
 
-  // ================================================================== the tiki kahuna
-  ST.kahuna = { hp: 72, r: 8, mat: "wood", kb: 90, barY: 50, colors: [css(R().kapa[2]), css(R().sun[4]), css(R().koa[3])] };
-  E.SETUP.kahuna = (e) => { e.cd = rnd(1, 2); e.wardCd = rnd(1, 3); e.blinkCd = 0; e.S = Surface(64, 72); e.cape = Array.from({ length: 9 }, (_, k) => ({ a: 0, v: 0, ph: k * 1.3 })); e.walkPh = 0; e.staffA = -Math.PI / 2; };
-  const tribeOf = (e, live) => live.filter((q) => q !== e && !q.dead && q.tribe && q.tribe === e.tribe && q.type !== "kahuna");
-  AI.kahuna = function (e, dt, t, P, L, api, d, live) {
-    const toP = Math.atan2(P.y - e.y, P.x - e.x), allies = tribeOf(e, live);
-    e.cd -= dt; e.wardCd -= dt; e.blinkCd -= dt; e.moving = false; e.face = Math.cos(toP) >= 0 ? 1 : -1;
-    if (e.state === "gone") {
-      // a puff of smoke: he is somewhere else, soon
-      if (e.st > 0.45) { const [nx, ny] = e.blinkTo; e.x = nx; e.y = ny; e.state = "appear"; e.st = 0; e.untouchable = false; for (let k = 0; k < 16; k++) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y - rnd(4, 30), vx: rnd(-30, 30), vy: rnd(-40, 0), g: -10, life: 0.7, col: k & 1 ? "#4a3c52" : "#8a7a96", size: 2, kind: "smoke" }); }
-      return;
-    }
-    if (e.state === "appear") { if (e.st > 0.3) { e.state = "keep"; e.st = 0; } return; }
-    if (e.state === "idle" || e.state === "keep") {
-      e.state = "keep";
-      // keeps his distance behind the fighters, side-stepping
-      const want = allies.length ? 140 : 110, rad = d > want + 20 ? 1 : d < want - 20 ? -1 : 0, a = toP + (rad === 0 ? Math.PI / 2 * (Math.sin(t * 0.7 + e.seed) > 0 ? 1 : -1) : rad < 0 ? Math.PI : 0);
-      e.moving = tryMove(e, Math.cos(a) * 46 * dt, Math.sin(a) * 46 * dt);
-      if (e.moving) e.walkPh += dt * 8;
-      if (d < 46 && e.blinkCd <= 0) {
-        // too close: gone in smoke, to the far side of the fight
-        let best = null; for (let k = 0; k < 18; k++) { const aa = toP + Math.PI + rnd(-1.2, 1.2), rr = rnd(120, 170), nx = P.x + Math.cos(aa) * rr, ny = P.y + Math.sin(aa) * rr * 0.8; if (!Level.solidAt(nx, ny) && Level.walkable(nx, ny) && !Level.solidAt(nx - 6, ny) && !Level.solidAt(nx + 6, ny)) { best = [nx, ny]; break; } }
-        if (best) { e.state = "gone"; e.st = 0; e.blinkTo = best; e.blinkCd = 3.5; e.untouchable = true; sfx(api, "blink"); for (let k = 0; k < 16; k++) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y - rnd(4, 30), vx: rnd(-30, 30), vy: rnd(-40, 0), g: -10, life: 0.7, col: k & 1 ? "#4a3c52" : "#8a7a96", size: 2, kind: "smoke" }); return; }
-      }
-      // the ward: a fighter of his tribe, the one in the thick of it
-      const hurt = allies.filter((q) => dist(q, e) < 240 && !(q.ward && q.ward.hits > 0 && t < q.ward.until)).sort((a2, b2) => dist(a2, P) - dist(b2, P))[0];
-      if (hurt && e.wardCd <= 0) { e.state = "chant"; e.st = 0; e.wardOn = hurt; sfx(api, "chant"); return; }
-      if (e.cd <= 0 && d < 230 && Level.sight(e.x, e.y - 20, P.x, P.y - 10)) { e.state = "windSkulls"; e.st = 0; sfx(api, "skullCast"); }
-    } else if (e.state === "chant") {
-      e.staffA = -Math.PI / 2 + Math.sin(e.st * 14) * 0.15;
-      if (!e.wardOn || e.wardOn.dead) { e.state = "keep"; e.st = 0; e.wardCd = 1; return; }
-      if (e.st > 0.8) {
-        const q = e.wardOn; q.ward = { hits: 3, until: t + 7, t0: t };
-        if (!q._warded) { const orig = q.blocks; q._warded = 1; q.blocks = function (ang) { if (this.ward && this.ward.hits > 0) { if (Combat.clock - (this.ward.lastT || -9) < 0.05) return true; this.ward.hits--; this.ward.lastT = Combat.clock; return true; } return orig ? orig.call(this, ang) : false; }; }
-        e.state = "keep"; e.st = 0; e.wardCd = rnd(6, 8); sfx(api, "wardUp");
-      }
-    } else if (e.state === "windSkulls") {
-      e.staffA = -Math.PI / 2 - Math.min(1, e.st / 0.5) * 0.3;
-      if (e.st > 0.6) {
-        const n = allies.length ? 2 : 3;
-        for (let k = 0; k < n; k++) L.shots.push({ kind: "skull", x: e.x, y: e.y - 30, vx: 0, vy: 0, t: 0, life: 4.4, r: 7, dmg: 1, owner: e.id, orbit: 0.5 + k * 0.22, oa: (k / n) * TAU });
-        e.state = "keep"; e.st = 0; e.cd = rnd(3.2, 4.4);
-      }
-    }
-    // a ward fades when its time is up
-    for (const q of allies) if (q.ward && (q.ward.hits <= 0 || t > q.ward.until)) q.ward = null;
-  };
-  // he is drawn whole each frame: a tall figure in an ʻahu ʻula (the feather cape of the chiefs: red, its
-  // border and diamonds yellow) that falls from his shoulders past his knees and swings as he moves, open at
-  // the front over a ti-leaf skirt; a carved mask under a mahiole (the crested feather helmet); one arm raised
-  // when he chants, the other on the spirit staff, which is topped with a little carved head and a plume
-  E.DRAW.kahuna = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const S = e.S, cx = 32, cy = 64, x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY);
-    if (e.state === "gone") { if (g) glow(g, x, y - 20, 24, "170,140,200", 0.3); return; }
-    const appear = e.state === "appear" ? Math.min(1, e.st / 0.3) : 1;
-    ctx.fillStyle = "rgba(10,12,16,0.32)"; ctx.beginPath(); ctx.ellipse(x, y, 9, 2.5, 0, 0, TAU); ctx.fill();
-    const reuse = !fl && !!S.p && K.perf.reuse(e);
-    const chanting = e.state === "chant" || e.state === "windSkulls";
-    paint: { if (reuse) break paint; begin(S);
-      const pp = painterOn(S, fl), { put } = pp, KO = P8("koa"), KP = P8("kapa"), U = P8("sun"), FE = P8("fern"), O = P8("obsidian"), SK = P8("skin"), f = e.face || 1;
-      const step = e.moving ? Math.sin(e.walkPh) : 0, bob = e.moving ? -Math.abs(step) * 1.2 : Math.sin(t * 2 + e.ph) * 0.5;
-      const X = (lx) => cx + lx * f, B0 = cy + bob;
-      const sway = e.cape.reduce((a, c) => a + c.a, 0) / e.cape.length;
-      // the cape behind him: shoulders at y-34, hem at y-6, wider at the hem, swinging back as he moves
-      for (let yy = -34; yy <= -5; yy++) {
-        const u = (yy + 34) / 29, half = 5 + u * 7.5, lag = -f * sway * u * u * 9;
-        for (let xx = -Math.ceil(half); xx <= half; xx++) {
-          const px = X(xx) + lag, edge = Math.abs(xx) > half - 1.2 || yy > -7, dia = Math.abs(((xx + 40) % 6) - 3) + Math.abs(((yy + 40) % 8) - 4) < 2.2;
-          const fold = (((xx + 40) % 4) === 0 && u > 0.15) ? -1 : (((xx + 40) % 4) === 1 && u > 0.15) ? 1 : 0;   // the feathers hang in folds: a shadowed crease, a lit ridge
-          put(px, B0 + yy, edge ? U[4] : dia && u > 0.25 ? U[4] : fold < 0 ? KP[0] : fold > 0 || xx * f < -half * 0.4 ? KP[2] : KP[1]);
-        }
-      }
-      // legs, the stepping foot lifting
-      for (const s of [-1, 1]) { const lift = (s > 0 ? step > 0.3 : step < -0.3) ? 1 : 0; for (let yy = -9; yy <= 0; yy++) { put(X(s * 3 - 1), cy + yy - lift, KO[4]); put(X(s * 3), cy + yy - lift, KO[3]); put(X(s * 3 + 1), cy + yy - lift, KO[2]); } put(X(s * 3 + 2), cy - lift, KO[1]); }
-      // the ti-leaf skirt, leaves fluttering
-      for (let k = -5; k <= 5; k++) { const flap = Math.round(Math.sin(t * 7 + k) * 0.6); for (let r = 0; r < 8; r++) put(X(k + (r > 5 ? flap : 0)), B0 - 13 + r + ((k & 1) ? 1 : 0), r === 7 ? FE[2] : (k + r) & 1 ? FE[4] : FE[3]); }
-      // the torso: koa, kākau bands across the chest, the cape's tie at the throat
-      for (let yy = -27; yy <= -13; yy++) for (let xx = -4; xx <= 4; xx++) { const l = -xx * f * 0.25 - (yy + 20) * 0.04; let c = l > 0.5 ? KO[5] : l > 0 ? KO[4] : KO[3]; if (yy === -22 || yy === -19) c = KO[1]; put(X(xx), B0 + yy, c); }
-      for (let xx = -3; xx <= 3; xx++) put(X(xx), B0 - 28, U[4]);
-      // the mask (the island's Kū face, the tongue kept in), its edges turned
-      for (let yy = -15; yy <= 0; yy++) for (let xx = -6; xx <= 6; xx++) {
-        const u = xx / 6.5, v = (yy + 15) / 15, code = Props.kuFace(u * f, v);
-        let col = code === 1 ? KO[5] : code === 2 ? KO[1] : code === 3 ? (chanting ? FE[6] : U[6]) : code === 4 || code === 7 ? O[0] : code === 5 ? KP[3] : code === 6 ? O[0] : code === 8 ? KP[1] : code === 9 ? O[1] : (xx * f < -3 ? KO[4] : KO[3]);
-        if (Math.abs(xx) === 6) col = KO[1];
-        put(X(xx), B0 - 30 + yy, col);
-      }
-      // the mahiole: a helmet of yellow feathers with a crest of red running over it
-      for (let yy = -9; yy <= 0; yy++) for (let xx = -7; xx <= 7; xx++) {
-        const r = Math.hypot(xx / 7, (yy + 1) / 6); if (r > 1 || yy > -1 + (Math.abs(xx) > 5 ? -1 : 0)) continue;
-        put(X(xx), B0 - 45 + yy, Math.abs(xx) < 2 ? (yy & 1 ? KP[2] : KP[1]) : r > 0.85 ? U[2] : xx * f < 0 ? U[5] : U[4]);
-      }
-      for (let yy = -15; yy <= -9; yy++) for (let xx = -1; xx <= 1; xx++) if (Math.abs(xx) <= (yy + 16) * 0.3 + 0.5) put(X(xx) + (K.W ? Math.round(K.W.x * (yy + 9) * -0.15) : 0), B0 - 45 + yy, xx === 0 ? KP[2] : KP[1]);
-      // arms: the staff hand low at his side; the other raised to the sky when he chants
-      const sa = e.staffA || -Math.PI / 2, hx = X(7), hy = B0 - 16;
-      pp.line(X(4), B0 - 26, hx, hy, SK[2]); put(hx, hy, SK[3]);
-      if (chanting) { pp.line(X(-4), B0 - 26, X(-8), B0 - 36, SK[2]); put(X(-8), B0 - 37, SK[3]); put(X(-9), B0 - 38, SK[3]); }
-      else pp.line(X(-4), B0 - 26, X(-6), B0 - 16, SK[2]);
-      // the spirit staff
-      const len = 36, tx = hx + Math.cos(sa) * (len - 10), ty = hy + Math.sin(sa) * (len - 10);
-      pp.line(hx - Math.cos(sa) * 10, hy - Math.sin(sa) * 10, tx, ty, KO[3]);
-      pp.dome(tx, ty - 2, 3, 3.6, 0, (l) => rampI(KO, 3 + l * 2, 1, 5));
-      put(tx - 1, ty - 3, chanting ? FE[6] : U[5]); put(tx + 1, ty - 3, chanting ? FE[6] : U[5]);
-      for (let k = -2; k <= 2; k++) for (let r = 0; r < 5; r++) put(tx + k * 0.8 + (K.W ? K.W.x * r * 0.3 : 0), ty - 6 - r, k === 0 ? KP[3] : r > 3 ? U[4] : KP[2]);   // a plume of feathers
-    }
-    if (reuse ? !!S.p : flush(S, true)) { ctx.globalAlpha = appear; ctx.drawImage(S.c, x - cx, y - cy); ctx.globalAlpha = 1; }
-    // calling: the staff's light, a ring of glyphs underfoot, a thread of light to the one being warded
-    const sa = e.staffA || -Math.PI / 2, f = e.face || 1, tx = x + f * 7 + Math.cos(sa) * 26, ty = y - 16 + Math.sin(sa) * 26;
-    if (chanting) {
-      if (g) glow(g, tx, ty, 26, "140,240,160", 0.55);
-      for (let k = 0; k < 12; k++) { const a = t * 2 + (k / 12) * TAU; ctx.fillStyle = css(k & 1 ? PAL.R.sun[5] : PAL.R.fern[6]); ctx.fillRect(Math.round(x + Math.cos(a) * 15), Math.round(y + Math.sin(a) * 5), 1, 1); }
-      telegraph(ctx, x, y - 62, t);
-    }
-    if (e.state === "chant" && e.wardOn && !e.wardOn.dead) { const q = e.wardOn, n = 24; for (let k = 0; k <= n; k++) { const u = k / n, px2 = tx + (q.x - ox - tx) * u, py2 = ty + (q.y - oy - 20 - ty) * u - Math.sin(u * Math.PI) * 14; if ((k + Math.floor(t * 20)) % 3) { ctx.fillStyle = css(PAL.R.sun[5]); ctx.fillRect(Math.round(px2), Math.round(py2), 1, 1); } } }
-  };
-  // the wards: drawn over any warded creature (a ring of light that cracks with each blow it turns)
   const drawWards = (ctx, L, ox, oy, t, g) => {
     for (const q of L.enemies) {
       if (q.dead || !q.ward || q.ward.hits <= 0) continue;
@@ -360,7 +245,6 @@
     }
   };
   E.drawWards = drawWards;
-  E.NET.kahuna = { ser: (q, o) => { o.sa = r2(q.staffA); if (q.wardOn) o.wo = q.wardOn.id; o.ut = q.untouchable ? 1 : 0; }, app: (e, o) => { e.staffA = o.sa; e.untouchable = !!o.ut; e.wardOn = o.wo && Level.cur && Level.cur.proxies ? Level.cur.proxies.get(o.wo) : null; } };
 
   // ================================================================== Moʻo, the cliff lizard
   ST.moo = { hp: 80, r: 9, mat: "flesh", kb: 70, barY: 22, colors: [css(R().palm[3]), css(R().sun[4]), css(R().palm[1])] };
