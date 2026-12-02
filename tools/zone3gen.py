@@ -167,24 +167,24 @@ for i, x in enumerate((14, 29, 47, 62, 78, 93, 110, 125)):
     ropes.append([round(x, 1), north[x] - 4.6, round(x + dx, 1), south[int(x + dx)] + 1.4])
 shafts = [dict(x=x, y=north[x] - 6, ang=0.42, w=2.2 + (i % 3) * 0.5, len=11) for i, x in enumerate((12, 34, 52, 88, 106, 128))]
 enemies = [
-    E('sentinel', 25, north[25] + 0.5, dormant=1), E('moo', 33, north[33] - 1.2, wall=1),
-    E('moo', 64, north[64] - 1.3, wall=1), E('moo', 75, north[75] - 1.2, wall=1), E('dart', 75, road(75)[0] + 1, tribe=31),
+    E('sentinel', 25, north[25] + 0.5, dormant=1), E('kahuli', 33, north[33] - 1.2, wall=1),
+    E('kahuli', 64, north[64] - 1.3, wall=1), E('kahuli', 75, north[75] - 1.2, wall=1), E('dart', 75, road(75)[0] + 1, tribe=31),
     E('spear', 88, north[88] - 2, tribe=32), E('spear', 94, north[94] - 2.2, tribe=32), E('dart', 92, north[92] - 3, tribe=32), E('kahuna', 90, north[90] - 3.0, tribe=32),
-    E('sentinel', 107, north[107] + 0.5, dormant=1), E('brute', 109, road(109)[0], tribe=33), E('moo', 113, north[113] - 1.2, wall=1),
+    E('sentinel', 107, north[107] + 0.5, dormant=1), E('brute', 109, road(109)[0], tribe=33), E('kahuli', 113, north[113] - 1.2, wall=1),
 ]
 arenas = [
     dict(title='THE COURT OF STATUES', sub='The kiʻi wake', rect=[40, north[50] - 1, 60, south[50] + 1],
          seals=[[39.4, road(40)[0] - 2.6, 40.4, road(40)[0] + 2.8], [60.6, road(60)[0] - 2.8, 61.6, road(60)[0] + 2.8]],
          waves=[[E('sentinel', 46.6, road(46)[0] - 2.4, enter='wake'), E('sentinel', 57.4, road(57)[0] - 2.2, enter='wake'), E('spear', 45, road(45)[0] + 1, tribe=34), E('spear', 55, road(55)[0] + 1, tribe=34), E('dart', 50, road(50)[0] + 2, tribe=34)],
-                [E('kahuna', 50, road(50)[0] - 1.6, tribe=35), E('spear', 44, road(44)[0], tribe=35), E('spear', 56, road(56)[0], tribe=35), E('moo', 52, road(52)[0] + 2, enter='leap'), E('sentinel', 43.4, road(43)[0] + 3.2, enter='wake')]]),
+                [E('kahuna', 50, road(50)[0] - 1.6, tribe=35), E('spear', 44, road(44)[0], tribe=35), E('spear', 56, road(56)[0], tribe=35), E('kahuli', 52, road(52)[0] + 2, enter='leap'), E('sentinel', 43.4, road(43)[0] + 3.2, enter='wake')]]),
     dict(title='THE CLIFF VILLAGE', sub='The tribe holds the ledge', rect=[80, north[90] - 5, 100, south[90] + 1],
          seals=[[79.4, road(80)[0] - 3.4, 80.4, road(80)[0] + 3.4], [100.6, road(100)[0] - 3.4, 101.6, road(100)[0] + 3.4]],
          waves=[[E('spear', 84, road(84)[0] + 1, tribe=36), E('spear', 96, road(96)[0] + 1, tribe=36), E('firedancer', 90, road(90)[0] + 2, tribe=36), E('dart', 88, north[88] - 2, tribe=36), E('dart', 94, north[94] - 2, tribe=36)],
-                [E('brute', 90, road(90)[0] + 1, tribe=37), E('kahuna', 86, road(86)[0] + 2, tribe=37), E('moo', 95, road(95)[0], enter='leap'), E('spear', 84, road(84)[0] + 1, tribe=37)]]),
+                [E('brute', 90, road(90)[0] + 1, tribe=37), E('kahuna', 86, road(86)[0] + 2, tribe=37), E('kahuli', 95, road(95)[0], enter='leap'), E('spear', 84, road(84)[0] + 1, tribe=37)]]),
     dict(title='THE GATE OF KŪ', sub='The road ends at the temple', rect=[117, north[127] - 1, 137, south[127] + 1], unlocks='heiau', reward='koa',
          seals=[[116.4, road(117)[0] - 2.8, 117.4, road(117)[0] + 2.8]],
          waves=[[E('sentinel', 122, road(122)[0] - 1.6, enter='wake'), E('sentinel', 132, road(132)[0] - 1.6, enter='wake'), E('kahuna', 127, road(127)[0] - 2.4, tribe=38), E('spear', 124, road(124)[0] + 2, tribe=38), E('spear', 130, road(130)[0] + 2, tribe=38)],
-                [E('brute', 127, road(127)[0] + 0.5, tribe=39), E('moo', 121, road(121)[0] - 1.6, enter='leap'), E('moo', 133, road(133)[0] - 1.6, enter='leap'), E('firedancer', 127, road(127)[0] + 3, tribe=39), E('kahuna', 131, road(131)[0] + 3, tribe=39)]]),
+                [E('brute', 127, road(127)[0] + 0.5, tribe=39), E('kahuli', 121, road(121)[0] - 1.6, enter='leap'), E('kahuli', 133, road(133)[0] - 1.6, enter='leap'), E('firedancer', 127, road(127)[0] + 3, tribe=39), E('kahuna', 131, road(131)[0] + 3, tribe=39)]]),
 ]
 OUT['pass'] = dict(title='THE OBSIDIAN PASS', sub='The old road between black walls', zone=3, level=1, hpMul=1.5, ruins='pass', bg='chasm', cliff=150, wallFace=96, ivy=0.3, amb='ruins_pass',
                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, straight=straight, ropes=ropes, shafts=shafts,
@@ -246,25 +246,25 @@ props = [
 ]
 carv = [dict(k='templedoor', x=30, y=18, w=9), dict(k='mask', x=11, y=82, w=2), dict(k='mask', x=49, y=82, w=2), dict(k='mask', x=30, y=67, w=2), dict(k='mask', x=26, y=53, w=2)]
 enemies = [
-    E('sentinel', 14, 83.6, dormant=1), E('spear', 40, 84, tribe=41), E('dart', 44, 84.6, tribe=41), E('moo', 22, 80.6, wall=1),
-    E('moo', 38, 73.6, wall=1), E('spear', 36, 76, tribe=42),
-    E('sentinel', 18, 61.6, dormant=1), E('dart', 26, 62, tribe=43), E('moo', 30, 58.8, wall=1), E('kahuna', 28, 55.4, tribe=43), E('spear', 24, 55.6, tribe=43),
-    E('pueo', 30, 49), E('moo', 24, 45.8, wall=1), E('brute', 36, 49.4, tribe=49), E('dart', 38.4, 50.2, tribe=49),
+    E('sentinel', 14, 83.6, dormant=1), E('spear', 40, 84, tribe=41), E('dart', 44, 84.6, tribe=41), E('kahuli', 22, 80.6, wall=1),
+    E('kahuli', 38, 73.6, wall=1), E('spear', 36, 76, tribe=42),
+    E('sentinel', 18, 61.6, dormant=1), E('dart', 26, 62, tribe=43), E('kahuli', 30, 58.8, wall=1), E('kahuna', 28, 55.4, tribe=43), E('spear', 24, 55.6, tribe=43),
+    E('pueo', 30, 49), E('kahuli', 24, 45.8, wall=1), E('brute', 36, 49.4, tribe=49), E('dart', 38.4, 50.2, tribe=49),
 ]
 arenas = [
     dict(title='THE STAIR OF OFFERINGS', sub='The kiʻi keep the way up', rect=[9, 75, 22, 79],
          seals=[[23.4, 75.2, 24.4, 79.8], [11.6, 73.2, 15.4, 74.2]],
          waves=[[E('sentinel', 14, 76, enter='wake'), E('sentinel', 20, 76, enter='wake'), E('spear', 17, 77, tribe=44), E('dart', 11, 77.4, tribe=44)],
-                [E('kahuna', 16, 76, tribe=45), E('spear', 12, 76.6, tribe=45), E('spear', 21, 76.6, tribe=45), E('moo', 18, 74.8, enter='leap'), E('dart', 22, 77.6, tribe=45)]]),
+                [E('kahuna', 16, 76, tribe=45), E('spear', 12, 76.6, tribe=45), E('spear', 21, 76.6, tribe=45), E('kahuli', 18, 74.8, enter='leap'), E('dart', 22, 77.6, tribe=45)]]),
     dict(title='THE WINDWARD FACE', sub='Hold the flank against the wind', rect=[37, 53, 49, 71], survive=36, herd=0,
          seals=[[36.6, 67.2, 37.4, 71.8], [36.6, 60.2, 37.4, 64.8], [36.6, 53.2, 37.4, 57.8], [41, 51.6, 44, 52.4]],
-         waves=[[E('pueo', 44, 62), E('pueo', 42, 55), E('moo', 44, 68, enter='leap')], [E('pueo', 46, 66), E('spear', 44, 63, tribe=46), E('dart', 42, 56, tribe=46)]]),
+         waves=[[E('pueo', 44, 62), E('kahuli', 44, 68, enter='leap'), E('kahuli', 41, 57, enter='leap')], [E('spear', 44, 63, tribe=46), E('dart', 42, 56, tribe=46), E('kahuli', 46, 66, enter='leap')], [E('brute', 43, 60, tribe=50), E('kahuna', 45, 55, tribe=50)]]),
     dict(title='THE TERRACE OF DRUMS', sub='The war drums of the heiau', rect=[2, 47, 26, 51],
          seals=[[26.6, 47.2, 27.4, 51.8], [17.6, 46.6, 21.4, 47.2]],
          waves=[[E('firedancer', 8, 49, tribe=47), E('spear', 12, 49, tribe=47), E('spear', 20, 49.6, tribe=47), E('dart', 4, 50.6, tribe=47), E('kahuna', 6, 48.4, tribe=47)],
                 [E('brute', 12, 49.6, tribe=48), E('sentinel', 22, 49, enter='wake'), E('kahuna', 5, 50, tribe=48), E('firedancer', 17, 50, tribe=48)]]),
-    dict(title='MOʻO-ALIʻI', rect=[16, 18, 44, 37], unlocks='halls', reward='armor:koabark',
-         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('mooalii', 30, 26, enter='leap')]]),
+    dict(title='ʻIO-NUI', rect=[16, 18, 44, 37], unlocks='heart', reward='armor:koabark',
+         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('ionui', 30, 24, enter='swoop')]]),
 ]
 OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='valley', cliff=150, wallFace=64, ivy=0.45, amb='ruins_heiau',
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sun={'x': 30.5, 'y': 28.2}, sun2={'x': 7.5, 'y': 49.5},
@@ -338,9 +338,87 @@ arenas = [
     dict(title='KANAPĪ-NUI', rect=[18, 47, 76, 70], final=1, reward='rescue:kakau', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
          seals=[[32.1, 45.6, 37.9, 46.4]], waves=[[E('kanapinui', 47, 58, enter='burst')]]),
 ]
-OUT['halls'] = dict(title='THE HALLS OF THE BROOD', sub='Where the glow has taken the temple', zone=3, level=3, hpMul=1.7, ruins='halls', bg='abyss', cliff=60, wallFace=56, ivy=0.15, amb='ruins_halls', indoor=0,
+OUT['halls'] = dict(title='THE HALLS OF THE BROOD', sub='Where the glow has taken the temple', zone=4, level=0, hpMul=1.7, ruins='halls', bg='abyss', cliff=60, wallFace=56, ivy=0.15, amb='ruins_halls', indoor=0,
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, nests=nests, sun={'x': 47.5, 'y': 59.5},
                     gates=[dict(x=12, y=7.0, to='sanctum'), dict(x=47, y=68.6, to='sanctum')])
+
+# ======================================================================= Level 3: The Turning Heart
+# Inside the heiau. Its makers built it round a machine: a sun-clock of stone and brass that turned the
+# temple's year, its gears as tall as houses, its counterweights on chains down shafts into the dark. A
+# sorcerer (ʻAnāʻanā, who prays men to death) has taken the halls and bent the machine to his own work: the
+# clockwork kiʻi are his, he has the tribe in thrall, rats run in the walls, and the one who knew the
+# machine best is hanging in a cage in his throne room. Warm torchlight in deep shadow; sunbeams falling
+# through shafts in the roof; gears turning in the pits under the walkways; his charms of bone and cord
+# strung across every doorway.
+#   A  the Gallery of Kiʻi (down the stair from the summit door): statues that may not be statues
+#   C  THE GEAR PIT: a ring of floor round a pit of turning gears, crossed by two bridges (arena)
+#   E  the tribe's quarters: a war camp of the sorcerer's men
+#   G  THE HALL OF STRINGS: a long hall where his puppets hang from the dark (arena)
+#   I  THE GALLERY OF SHADOWS: a maze of piers, few lights; things live in the dark between them (arena)
+#   K  the Throne of ʻAnāʻanā: a sun-dial floor ringed by columns between two machine pits (the boss)
+W, H = 88, 74
+g = grid(W, H, '#')
+room = lambda x0, y0, x1, y1, ch='f': fill(g, x0, y0, x1, y1, ch)
+def hall(a, b, w, ch='f'):
+    (x0, y0), (x1, y1) = a, b
+    if y0 == y1: fill(g, min(x0, x1), y0 - w // 2, max(x0, x1), y0 - w // 2 + w - 1, ch)
+    else: fill(g, x0 - w // 2, min(y0, y1), x0 - w // 2 + w - 1, max(y0, y1), ch)
+# A: the Gallery of Kiʻi, and the stair down from the summit
+room(3, 5, 20, 15); room(7, 8, 16, 12, 'g'); fill(g, 8, 1, 11, 4, 'S')
+# B -> C: the Gear Pit. The pit takes the middle; a bridge crosses each way
+hall((20, 10), (27, 10), 4); room(27, 4, 56, 24); fill(g, 31, 8, 52, 20, ' ')
+fill(g, 31, 13, 52, 15, 'H'); fill(g, 40, 8, 42, 20, 'V'); fill(g, 40, 13, 42, 15, 'f')
+# D -> E: the tribe's quarters
+hall((56, 13), (62, 13), 4); room(62, 4, 84, 20); room(66, 8, 80, 16, 'g')
+# F -> G: the Hall of Strings (and a narrow way down to it from the Gear Pit)
+hall((73, 20), (73, 30), 4); room(44, 30, 84, 40); hall((45, 24), (45, 30), 3)
+# H -> I: the Gallery of Shadows, a maze of square piers
+hall((44, 35), (36, 35), 4); room(9, 26, 36, 46, 'g')
+for (x0, y0) in [(13, 30), (20, 30), (27, 30), (13, 38), (20, 38), (27, 38), (16.5, 34), (24, 34)]:
+    x0 = int(x0); fill(g, x0, y0, x0 + 2, y0 + 2, '#')
+# J -> K: the Throne of ʻAnāʻanā: a dial of sun-stone in the middle, a machine pit on either side
+hall((22, 46), (22, 52), 4); room(6, 52, 62, 71); room(25, 56, 43, 67, 'o')
+fill(g, 8, 55, 15, 68, ' '); fill(g, 53, 55, 60, 68, ' ')
+spawn = {'x': 9.5, 'y': 6.4}
+cols = lambda xs, y: [P('column', x, y) for x in xs]
+props = [
+    P('gate', 9.5, 5.4), P('brazier', 4.6, 6.6), P('brazier', 18.6, 6.6), P('kii', 5, 14.4, v=0), P('kii', 18.4, 14.4, v=0), P('kii', 11.8, 14.6, v=1), P('candles', 7, 13.6), P('candles', 16, 13.6),
+    P('brazier', 28, 5.4), P('brazier', 55, 5.4), P('brazier', 28, 23.4), P('brazier', 55, 23.4), P('counterweight', 34, 6.2), P('counterweight', 49, 6.4, ph=1.7), P('gearpost', 29.4, 13.4), P('gearpost', 54, 13.4),
+    P('rack', 64, 5.6), P('pahu', 83, 6.4), P('pahu', 82, 9), P('brazier', 63, 19), P('brazier', 83, 19), P('remains', 68, 18.4), P('candles', 74, 7.4), P('idol', 73, 6.2),
+    *cols([48, 54, 60, 66, 72, 78], 31.6), *cols([48, 54, 60, 66, 72, 78], 39.2), P('brazier', 45, 31), P('brazier', 83, 31), P('candles', 60, 35.4),
+    P('brazier', 10, 27.4), P('brazier', 35, 45.4), P('candles', 22, 36.6), P('remains', 31, 44.2), P('remains', 12, 44),
+    *cols([18, 22, 46, 50], 53.4), *cols([18, 22, 46, 50], 69.6), P('brazier', 17, 61), P('brazier', 51, 61), P('idol', 34, 54.2), P('cage', 41.5, 55.6), P('candles', 27, 58), P('candles', 41, 58), P('candles', 27, 65), P('candles', 41, 65),
+    P('gearpost', 16.6, 55), P('gearpost', 51.4, 55),
+]
+carv = [dict(k='gearwall', x=42, y=4, w=4), dict(k='gearwall', x=73, y=4, w=3), dict(k='relief', x=12, y=5, w=3), dict(k='shrine', x=34, y=52, w=3), dict(k='gearwall', x=64, y=30, w=3), dict(k='shrine', x=22, y=26, w=2)]
+ropes = [[20.5, 8.2, 20.5, 11.8, 'charms'], [56.5, 11.2, 56.5, 14.8, 'charms'], [44.4, 33.2, 44.4, 36.8, 'charms'], [21, 46.6, 23.8, 46.6, 'charms'], [62, 8, 62, 18, 'charms']]
+enemies = [
+    E('sentinel', 5, 14.4, dormant=1), E('sentinel', 18.4, 14.4, dormant=1), E('iole', 12, 10), E('iole', 13, 11), E('iole', 11, 11.5),
+    E('iole', 24, 9.6), E('iole', 25, 10.8),
+    E('spear', 68, 11, tribe=55), E('spear', 76, 13, tribe=55), E('dart', 70, 6.4, tribe=55), E('dart', 80, 9, tribe=55), E('firedancer', 74, 12, tribe=55), E('kahuna', 78, 15, tribe=55), E('brute', 72, 16, tribe=55),
+    E('iole', 73, 24), E('iole', 74, 26), E('lewa', 52, 35), E('aka', 40, 35),
+]
+arenas = [
+    dict(title='THE GEAR PIT', sub='The machine still turns', rect=[27, 4, 56, 24],
+         seals=[[26.4, 8, 27.4, 11.9], [56.6, 11, 57.6, 14.9], [43.6, 24.6, 46.4, 25.4]],
+         waves=[[E('huila', 30, 6), E('huila', 53, 22), E('iole', 29, 22), E('iole', 30, 22.6), E('iole', 54, 6), E('spear', 41, 14, tribe=56)],
+                [E('brute', 41, 14, tribe=57), E('dart', 29, 6, tribe=57), E('dart', 54, 22, tribe=57), E('huila', 54, 6), E('kahuna', 30, 22, tribe=57)]]),
+    dict(title='THE HALL OF STRINGS', sub='Something works them from the dark', rect=[44, 30, 84, 40],
+         seals=[[71.1, 28.6, 74.9, 29.4], [43.6, 33, 44.4, 36.9], [44.1, 28.6, 46.9, 29.4]],
+         waves=[[E('lewa', 52, 34, enter='descend'), E('lewa', 64, 36, enter='descend'), E('lewa', 76, 34, enter='descend'), E('iole', 60, 38), E('iole', 61, 38.6), E('iole', 70, 32)],
+                [E('lewa', 58, 35, enter='descend'), E('lewa', 70, 35, enter='descend'), E('sentinel', 50, 38, enter='wake'), E('sentinel', 80, 32, enter='wake'), E('kahuna', 64, 32, tribe=58)]]),
+    dict(title='THE GALLERY OF SHADOWS', sub='Keep to the light', rect=[9, 26, 36, 46],
+         seals=[[36.6, 33, 37.4, 36.9], [20.1, 46.6, 23.9, 47.4]],
+         waves=[[E('aka', 12, 28), E('aka', 33, 28), E('aka', 22, 44), E('iole', 16, 36), E('iole', 17, 37)],
+                [E('aka', 12, 44), E('aka', 33, 44), E('spear', 22, 28, tribe=59), E('dart', 30, 36, tribe=59), E('firedancer', 15, 36, tribe=59)],
+                [E('aka', 22, 28), E('aka', 12, 36), E('aka', 33, 36), E('sentinel', 22, 36, enter='wake'), E('lewa', 26, 42, enter='descend')]]),
+    dict(title='ʻANĀʻANĀ', rect=[6, 52, 62, 71], final=1, reward='rescue:tinker', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
+         seals=[[20.1, 50.6, 23.9, 51.4]], waves=[[E('anaana', 34, 58, enter='blink')]]),
+]
+OUT['heart'] = dict(title='THE TURNING HEART', sub="The heiau's old machine still turns", zone=3, level=3, hpMul=1.7, ruins='heart', bg='abyss', cliff=60, wallFace=56, ivy=0.05, amb='ruins_heart', indoor=0,
+                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, ropes=ropes, sun={'x': 34.5, 'y': 61.5},
+                    shafts=[dict(x=11.5, y=5, ang=0.35, w=2.4, len=8), dict(x=41.5, y=4, ang=0.4, w=3, len=14), dict(x=64, y=30, ang=0.35, w=2, len=8), dict(x=34.5, y=52, ang=0.3, w=3.4, len=14)],
+                    gates=[dict(x=9.5, y=5.6, to='sanctum'), dict(x=34.5, y=70.4, to='sanctum')])
 
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
@@ -348,10 +426,11 @@ lines = ['// Zone 3: the Ancient Ruins. Generated by tools/zone3gen.py (see its 
          '// edit by hand: change the generator and run it again.',
          '//   1. The Obsidian Pass: the old road east through a gorge of carved black cliffs.',
          '//   2. The Great Heiau: up the outside of a stepped temple the size of a mountain.',
-         '//   3. The Halls of the Brood: inside the temple, where a glowing brood has taken the halls.',
+         '//   3. The Turning Heart: inside the temple, round its old machine, where a sorcerer has made his throne.',
+         '//   (The Halls of the Brood, D.halls, are kept here for the glowing caves of Zone 4; not in the zone list.)',
          '(function () {', '  const D = Level.DEFS;']
 for k, v in OUT.items(): lines.append(f'  D.{k} = {js_obj(v)};')
-lines.append('  Level.ZONES[2] = { name: "THE ANCIENT RUINS", lon: 4.3, lat: -0.45, levels: ' + json.dumps([k for k in ['pass', 'heiau', 'halls'] if k in OUT]) + ' };')
+lines.append('  Level.ZONES[2] = { name: "THE ANCIENT RUINS", lon: 4.3, lat: -0.45, levels: ' + json.dumps([k for k in ['pass', 'heiau', 'heart'] if k in OUT]) + ' };')
 lines.append('})();')
 open(os.path.join(ROOT, 'js', 'zone3.js'), 'w').write('\n'.join(lines) + '\n')
 for k, v in OUT.items():

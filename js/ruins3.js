@@ -347,12 +347,13 @@
     const S = P8("ruin"), O = P8("obsidian"), FE = P8("fern"), SA = P8("sand");
     const fEdge = edgeField(tm, 17), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : terr[y * W + x]);
     const salt = kind === "pass" ? 3 : kind === "heiau" ? 5 : 7;
+    R.sunAt = kind === "heart" && R3.heartSun ? (x, y) => R3.heartSun(def, x, y) : null;
     R.floorAt = (t, x, y) => {
       if (t === 18) return glyphTile(x, y, kind === "halls" && K.fbm(x / 90 + 4, y / 90, 2) > 0.48, false);
       if (t >= 11 && t <= 13) return poolBase(x, y);
       // flagstones; at a court's ragged edge whole blocks are gone (sand or soil shows) and drifts lie over it
       const b = slab(x, y, salt), fe = fEdge(b.cx, b.cy), tl = tm.at(Math.floor(b.cx / T), Math.floor(b.cy / T));
-      const under = () => (kind === "halls" ? R.soft(2, x, y) : R.soft(4, x, y));
+      const under = () => (kind === "halls" || kind === "heart" ? R.soft(2, x, y) : R.soft(4, x, y));
       const tlOk = tl === 17 || tl === 1 || tl === 8 || tl === 6 || tl === 7 || tl === 9 || tl === 10 || (kind !== "pass" && tl === 0);
       if (!tlOk || (fe > 0.5 && H2(b.id, 21, salt) < (fe - 0.45) * 1.5 && kind === "pass")) return under();
       const drift = K.fbm(x / 40 + 3, y / 40 + 9, 3) + fEdge(x, y) * 0.25 + B(x, y) * 0.04;
@@ -364,6 +365,7 @@
         if (m > 0.68 && H2(x, y, 5) > 0.75) c = FE[4];
       } else if (kind === "pass" && drift > 0.7 && B(x, y) + 0.5 < (drift - 0.7) * 9) c = SA[2 + (H2(x, y, 6) > 0.7 ? 1 : 0)];
       else if (kind === "halls") c = shade(c, 0.72);
+      else if (kind === "heart") c = mix(shade(c, 0.8), P8("kapa")[1], 0.12);
       return c;
     };
     // the halls' pools: deep, with a sunken stone edge (their glow is painted live, R3.drawGround)
@@ -440,7 +442,8 @@
     };
     // ---- the halls are dark: only the braziers, the glowing pools and the brood's own light show the way.
     // A light map (8px cells) from every light source; the floor is painted dim and lit up near them.
-    if (kind === "halls") {
+    const indoor = kind === "halls" || kind === "heart";
+    if (indoor) {
       const LW = Math.ceil(W / 8), LH = Math.ceil(H / 8), lm = new Float32Array(LW * LH), tint = new Float32Array(LW * LH);
       const addLight = (px, py, R2, I, teal) => {
         const cx = px / 8, cy = py / 8, rr = R2 / 8;
@@ -449,7 +452,19 @@
           const v = I * (1 - d) * (1 - d); lm[y * LW + x] = Math.min(1.2, lm[y * LW + x] + v); if (teal) tint[y * LW + x] = Math.min(1, tint[y * LW + x] + v);
         }
       };
-      for (const p of def.props) { if (p.k === "brazier") addLight(p.x * T, p.y * T - 10, 150, 1); else if (p.k === "gate") addLight(p.x * T, p.y * T - 20, 170, 1.1); else if (p.k === "growth" || p.k === "cocoon") addLight(p.x * T, p.y * T, 110, 0.7, 1); }
+      const warm = kind === "heart";
+      for (const p of def.props) {
+        if (p.k === "brazier") addLight(p.x * T, p.y * T - 10, warm ? 170 : 150, 1, warm);
+        else if (p.k === "gate") addLight(p.x * T, p.y * T - 20, 170, 1.1);
+        else if (p.k === "growth" || p.k === "cocoon") addLight(p.x * T, p.y * T, 110, 0.7, 1);
+        else if (p.k === "candles") addLight(p.x * T, p.y * T - 4, 80, 0.75, 1);
+        else if (p.k === "idol" || p.k === "cage") addLight(p.x * T, p.y * T - 10, 90, 0.35, 1);
+      }
+      // the heart: sunlight where the shafts come down, and the glow of the machine's fires up out of the pits
+      if (warm) {
+        for (const sh of def.shafts || []) addLight((sh.x + Math.sin(sh.ang) * sh.len * 0.5) * T, (sh.y + sh.len * 0.55) * T, 120, 0.9);
+        for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) if (tm.at(tx, ty) === 0) addLight(tx * T + 16, ty * T + 16, 90, 0.16, 1);
+      }
       for (const [nx, ny] of def.nests || []) addLight(nx * T, ny * T, 120, 0.5, 1);
       for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) if (Level.T_.isWet(tm.at(tx, ty))) addLight(tx * T + 16, ty * T + 16, 120, 0.22, 1);
       R.lightAt = (x, y) => { const gx = x / 8 - 0.5, gy = y / 8 - 0.5, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, a = (q, xx, yy) => q[clampI(yy, 0, LH - 1) * LW + clampI(xx, 0, LW - 1)];
@@ -483,6 +498,11 @@
       return c;
     };
     R.wallAt = (x, y, i, d) => {
+      if (kind === "heart") {
+        if (d <= FACE && at(x, y + d) !== 0) { const [L1, T1] = R.lightAt(x, y + d); return lightUp(R3.heartFace ? R3.heartFace(x, y, d, FACE, ashlar, ROCK_LINE) : hallFace(x, y, d, FACE), L1, T1, x, y); }
+        if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return S[1];
+        return H2(x >> 2, y >> 2, 3) > 0.97 ? O[1] : O[0];
+      }
       if (kind === "halls") {
         if (d <= FACE && at(x, y + d) !== 0) { let c = hallFace(x, y, d, FACE); const bv = R.brood(x, y); if (bv) c = bv; const [L1, T1] = R.lightAt(x, y + d); return lightUp(c, L1, T1, x, y); }
         // the ceiling's dark, a lit edge where it meets the top of a wall face
@@ -518,6 +538,13 @@
       return c;
     };
     R.voidAt = (x, y, i, k) => {
+      if (kind === "heart") {
+        if (k > 26) return 0;
+        let c = k < 2 ? S[5] : k < 4 ? S[3] : ashlar(x, y, 2 + (k > 14 ? 1 : 0));
+        if (k >= 4 && k < 7) c = (x >> 2) & 1 ? P8("brass")[3] : P8("brass")[2];        // a brass course along the lip
+        c = shade(c, 1 - k / 34);
+        const [L1, T1] = R.lightAt(x, y); return lightUp(c, L1, T1, x, y);
+      }
       if (kind === "heiau") {
         if (k > CL) return undefined;                                              // the jungle floor below, in the map itself (as in the Highlands)
         const g0 = at(x, y - k); if (g0 !== 17 && g0 !== 6 && g0 !== 8 && g0 !== 1 && g0 !== 9 && g0 !== 10) return undefined;   // the mountain's own rock under the forecourt
@@ -538,6 +565,7 @@
       return c;
     };
     const lightUp = (c, L1, T1, x, y) => {
+      if (kind === "heart") { const l = Math.min(1.1, 0.36 + L1 * 0.8), q = B(x, y) * 0.07; let out = shade(c, l + q); if (T1 > 0.08) out = mix(out, PAL.i("sun", 3), Math.min(0.28, T1 * 0.3)); return out; }
       // dim the stone, lift it where light falls, cool it toward the brood's teal where that is the light
       const l = Math.min(1, 0.3 + L1 * 0.85), q = B(x, y) * 0.08;
       let out = shade(c, l + q);
@@ -545,6 +573,7 @@
       return out;
     };
     R.overlay = (c, t, x, y, i) => {
+      if (kind === "heart") { const [L1, T1] = R.lightAt(x, y); return lightUp(c, L1, T1, x, y); }
       if (kind === "halls") {
         if (!Level.T_.isWet(t)) { const bv = R.brood(x, y); if (bv) c = bv; }
         const [L1, T1] = R.lightAt(x, y);
@@ -576,12 +605,13 @@
       return c;
     };
     // the stairs are the island's carved stairs, recut in the ruins' stone
-    R.stairTint = kind === "halls" || kind === "heiau" || kind === "pass" ? (c) => { const l = lum(c); return S[l > 228 ? 6 : l > 196 ? 5 : l > 160 ? 4 : l > 120 ? 3 : l > 80 ? 2 : 1]; } : null;
+    R.stairTint = kind === "halls" || kind === "heiau" || kind === "pass" || kind === "heart" ? (c) => { const l = lum(c); return S[l > 228 ? 6 : l > 196 ? 5 : l > 160 ? 4 : l > 120 ? 3 : l > 80 ? 2 : 1]; } : null;
     // ---- carvings in the cliff faces
     for (const cv of def.carvings || []) {
       const w = Math.round(cv.w * T), h = FACE, x0 = Math.round(cv.x * T - w / 2), y0 = Math.round(cv.y * T - h), seed = (cv.x * 13 + cv.y * 7) | 0;
       const img = cv.k === "mask" ? makeMask(w, h) : cv.k === "templedoor" ? makeTempleDoor(w, h, R) : cv.k === "facade" ? makeFacade(w, h, cv.sub, R) : cv.k === "niche" ? makeNiche(w, h, R, seed) : cv.k === "relief" ? makeRelief(w, h, R, seed) : cv.k === "cutstair" ? makeCutStair(w, h, R) : cv.k === "dwelling" ? makeDwelling(w, h, R, seed) : null;
-      if (img) R.decals.push({ img, x: x0, y: y0, w, h, k: cv.k, sub: cv.sub });
+      const im2 = img || (R3.extraDecal ? R3.extraDecal(cv.k, w, h, R, seed) : null);
+      if (im2) R.decals.push({ img: im2, x: x0, y: y0, w, h, k: cv.k, sub: cv.sub });
     }
     return R;
   };
@@ -881,6 +911,7 @@
     }
   }
   R3.drawGround = function (ctx, L, ox, oy, LW, LH, t) {
+    if (L.def.ruins === "heart" && R3.heartGround && L.r3) R3.heartGround(ctx, L, ox, oy, LW, LH, t);
     if (L.def.ruins === "halls") drawPools(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
     const Lf = L.r3life; if (!Lf) return;
     // shadows of the ropes and pennants overhead, and of the ʻio wheeling high above
@@ -900,6 +931,7 @@
     const Lf = L.r3life; if (!Lf) return;
     const KP = PAL.R.kapa, KO = PAL.R.koa, Wd = R3.wind(t), wind = Wd.w, cols = [KP[2], KP[3], PAL.R.obsidian[1], PAL.R.sun[3], KP[1]];
     for (const rp of L.def.ropes || []) {
+      if (rp[4] === "charms") { if (R3.drawCharms) R3.drawCharms(ctx, rp, ox, oy, t, LW, LH); continue; }
       const minX = Math.min(rp[0], rp[2]) * T - 20, maxX = Math.max(rp[0], rp[2]) * T + 20, minY = Math.min(rp[1], rp[3]) * T - 10, maxY = Math.max(rp[1], rp[3]) * T + 50;
       if (maxX < ox || minX > ox + LW || maxY < oy || minY > oy + LH) continue;
       eachRopePoint(rp, t, (x, y, k, pen) => {
@@ -980,6 +1012,7 @@
     return (L.r3far = { c, W, H, clouds });
   }
   R3.drawFar = function (ctx, L, ox, oy, LW, LH, t) {
+    if (L.def.ruins === "heart" && R3.heartFar) return R3.heartFar(ctx, L, ox, oy, LW, LH, t);
     if (!L.def.farWorld) return;      // (no level uses the parallax far world now: the heiau drops to a real jungle floor)
     const F = farCanvas(L), fx = Math.round(ox * FAR_K), fy = Math.round(oy * FAR_K);
     ctx.drawImage(F.c, fx, fy, LW, LH, 0, 0, LW, LH);

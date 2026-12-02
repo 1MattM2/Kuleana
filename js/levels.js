@@ -755,7 +755,7 @@
             if (K.noise(x * 0.12, y * 0.12) > 0.8 && K.hash2(x, y, 3) > 0.72) c = GR[1 + ((x + y) & 1)];
           }
         } else if (t === SUN) {
-          c = sunCourt(x, y, (sun2 && Math.hypot(x - sun2.x * T, y - sun2.y * T) < Math.hypot(x - sunC.x * T, y - sunC.y * T)) ? sun2 : sunC);
+          c = R3 && R3.sunAt ? R3.sunAt(x, y) : sunCourt(x, y, (sun2 && Math.hypot(x - sun2.x * T, y - sun2.y * T) < Math.hypot(x - sunC.x * T, y - sunC.y * T)) ? sun2 : sunC);
           let e = 9; for (let dd = 1; dd <= 6 && e === 9; dd++) if (T_(x - dd, y) !== SUN || T_(x + dd, y) !== SUN || T_(x, y - dd) !== SUN || T_(x, y + dd) !== SUN) e = dd - 1;
           if (e < 3) c = shade(glyph[(x & 63) + ((y & 63) << 6)], e < 1 ? 0.62 : 0.85);
           else if (e < 6 && K.hash2(x, y, 5) > 0.75) c = mixc(c, GR[2], 0.55);
