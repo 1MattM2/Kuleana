@@ -31,7 +31,7 @@
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
     sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow",
-    kahuli: "life", ionui: "storm", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", anaana: "blood", anaanashade: "blood" };
+    kahuli: "life", ionui: "storm", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", anaana: "blood", anaanashade: "blood", lionsmane: "glow" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -239,6 +239,7 @@
     huila: ["Huila, the machine's wheel", "earth", "A stone wheel rimmed in brass and toothed with obsidian. It spins up throwing sparks and rolls, ricocheting off the walls; after a few bounces it falls flat and is open."],
     lewa: ["Kiʻi Lewa, the hanging image", "tribal", "A carved puppet on strings from the dark. Dragged about in jerks, it whirls its obsidian blades and is yanked up and dropped on you. Cut it low and its strings go: it comes crawling."],
     aka: ["Aka, the shadow", "blood", "In the dark it can't be touched: only its eyes show. It lunges from the dark, and for that moment, or whenever it stands in the light, it is solid. Keep to the light."],
+    lionsmane: ["The lion's mane jellyfish", "glow", "Vast: a crimson and gold bell, and a mane of tentacles trailing many times its length. It drifts in the deep pools and its mane stings whatever it touches in the water; it lashes the whole mane at you and lets go rings of light. It can only be struck from the water: wade in."],
     anaana: ["ʻAnāʻanā, sorcerer of the Heart", "blood", "He prays men to death. Staff combos and a slam that rings with hex; gone in smoke and back behind you; bone spikes, soul-fire, hex circles; clockwork kiʻi raised from the floor; shades of himself; and the death prayer, beams of curse turning round him, after which he falls, spent. Boss."],
     moo: ["Moʻo, the cliff lizard", "water", "Runs the cliff faces out of reach, flares its dewlap and spits venom that pools. Then it drops on you: a long tongue, a whipping tail. Back up the wall it goes."],
     kanapi: ["Kanapī, the glowing centipede", "glow", "A crack of light under the floor, until it bursts up. Bites, and coils round you: its glowing body burns to touch. Roll out of the ring."],

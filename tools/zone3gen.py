@@ -412,7 +412,7 @@ arenas = [
          waves=[[E('aka', 12, 28), E('aka', 33, 28), E('aka', 22, 44), E('iole', 16, 36), E('iole', 17, 37)],
                 [E('aka', 12, 44), E('aka', 33, 44), E('spear', 22, 28, tribe=59), E('dart', 30, 36, tribe=59), E('firedancer', 15, 36, tribe=59)],
                 [E('aka', 22, 28), E('aka', 12, 36), E('aka', 33, 36), E('sentinel', 22, 36, enter='wake'), E('lewa', 26, 42, enter='descend')]]),
-    dict(title='ʻANĀʻANĀ', rect=[6, 52, 62, 71], final=1, reward='rescue:tinker', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
+    dict(title='ʻANĀʻANĀ', rect=[6, 52, 62, 71], final=1, reward='rescue:tinker', unlocks='grotto', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
          seals=[[20.1, 50.6, 23.9, 51.4]], waves=[[E('anaana', 34, 58, enter='blink')]]),
 ]
 OUT['heart'] = dict(title='THE TURNING HEART', sub="The heiau's old machine still turns", zone=3, level=3, hpMul=1.7, ruins='heart', bg='abyss', cliff=60, wallFace=56, ivy=0.05, amb='ruins_heart', indoor=0,

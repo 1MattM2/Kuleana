@@ -349,7 +349,7 @@
     const salt = kind === "pass" ? 3 : kind === "heiau" ? 5 : 7;
     R.sunAt = kind === "heart" && R3.heartSun ? (x, y) => R3.heartSun(def, x, y) : null;
     R.floorAt = (t, x, y) => {
-      if (t === 18) return glyphTile(x, y, kind === "halls" && K.fbm(x / 90 + 4, y / 90, 2) > 0.48, false);
+      if (t === 18) return glyphTile(x, y, (kind === "halls" && K.fbm(x / 90 + 4, y / 90, 2) > 0.48) || kind === "glowcave", false);
       if (t >= 11 && t <= 13) return poolBase(x, y);
       // flagstones; at a court's ragged edge whole blocks are gone (sand or soil shows) and drifts lie over it
       const b = slab(x, y, salt), fe = fEdge(b.cx, b.cy), tl = tm.at(Math.floor(b.cx / T), Math.floor(b.cy / T));
@@ -370,6 +370,7 @@
     };
     // the halls' pools: deep, with a sunken stone edge (their glow is painted live, R3.drawGround)
     const poolBase = (x, y) => {
+      if (kind === "glowcave") return PAL.i("bio_blue", 0);
       // a basin's kerb of dressed stone (lit along its far side, in shadow on the near), then the water
       let n = 9, dir = 0; for (let r = 1; r <= 4 && n === 9; r++) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (!Level.T_.isWet(at(x + dx, y + dy))) { n = r; dir = dy; break; }
       if (n === 1) return dir < 0 ? S[5] : S[3];
@@ -442,7 +443,7 @@
     };
     // ---- the halls are dark: only the braziers, the glowing pools and the brood's own light show the way.
     // A light map (8px cells) from every light source; the floor is painted dim and lit up near them.
-    const indoor = kind === "halls" || kind === "heart";
+    const indoor = kind === "halls" || kind === "heart" || kind === "glowcave";
     if (indoor) {
       const LW = Math.ceil(W / 8), LH = Math.ceil(H / 8), lm = new Float32Array(LW * LH), tint = new Float32Array(LW * LH);
       const addLight = (px, py, R2, I, teal) => {
@@ -457,6 +458,7 @@
         if (p.k === "brazier") addLight(p.x * T, p.y * T - 10, warm ? 170 : 150, 1, warm);
         else if (p.k === "gate") addLight(p.x * T, p.y * T - 20, 170, 1.1);
         else if (p.k === "growth" || p.k === "cocoon") addLight(p.x * T, p.y * T, 110, 0.7, 1);
+        else if (p.k === "crystals" && kind === "glowcave") addLight(p.x * T, p.y * T - 8, 120, 0.8, 1);
         else if (p.k === "candles") addLight(p.x * T, p.y * T - 4, 80, 0.75, 1);
         else if (p.k === "idol" || p.k === "cage") addLight(p.x * T, p.y * T - 10, 90, 0.35, 1);
       }
@@ -466,7 +468,7 @@
         for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) if (tm.at(tx, ty) === 0) addLight(tx * T + 16, ty * T + 16, 90, 0.16, 1);
       }
       for (const [nx, ny] of def.nests || []) addLight(nx * T, ny * T, 120, 0.5, 1);
-      for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) if (Level.T_.isWet(tm.at(tx, ty))) addLight(tx * T + 16, ty * T + 16, 120, 0.22, 1);
+      for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) if (Level.T_.isWet(tm.at(tx, ty))) addLight(tx * T + 16, ty * T + 16, 120, kind === "glowcave" ? 0.3 : 0.22, 1);
       R.lightAt = (x, y) => { const gx = x / 8 - 0.5, gy = y / 8 - 0.5, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0, a = (q, xx, yy) => q[clampI(yy, 0, LH - 1) * LW + clampI(xx, 0, LW - 1)];
         const L1 = (a(lm, x0, y0) * (1 - fx) + a(lm, x0 + 1, y0) * fx) * (1 - fy) + (a(lm, x0, y0 + 1) * (1 - fx) + a(lm, x0 + 1, y0 + 1) * fx) * fy;
         const T1 = (a(tint, x0, y0) * (1 - fx) + a(tint, x0 + 1, y0) * fx) * (1 - fy) + (a(tint, x0, y0 + 1) * (1 - fx) + a(tint, x0 + 1, y0 + 1) * fx) * fy;
@@ -498,6 +500,7 @@
       return c;
     };
     R.wallAt = (x, y, i, d) => {
+      if (kind === "glowcave" && R3.caveWall) { const [L1, T1] = d <= FACE && at(x, y + d) !== 0 ? R.lightAt(x, y + d) : [0, 0]; return R3.caveWall(x, y, d, FACE, at, L1, T1, R.rockTex, R.brood); }
       if (kind === "heart") {
         if (d <= FACE && at(x, y + d) !== 0) { const [L1, T1] = R.lightAt(x, y + d); return lightUp(R3.heartFace ? R3.heartFace(x, y, d, FACE, ashlar, ROCK_LINE) : hallFace(x, y, d, FACE), L1, T1, x, y); }
         if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return S[1];
@@ -574,6 +577,7 @@
     };
     R.overlay = (c, t, x, y, i) => {
       if (kind === "heart") { const [L1, T1] = R.lightAt(x, y); return lightUp(c, L1, T1, x, y); }
+      if (kind === "glowcave" && R3.caveFloor) { if (Level.T_.isWet(t)) return c; const [L1, T1] = R.lightAt(x, y); return R3.caveFloor(c, t, x, y, L1, T1, R.rockTex, R.brood, at); }
       if (kind === "halls") {
         if (!Level.T_.isWet(t)) { const bv = R.brood(x, y); if (bv) c = bv; }
         const [L1, T1] = R.lightAt(x, y);
@@ -913,6 +917,7 @@
   R3.drawGround = function (ctx, L, ox, oy, LW, LH, t) {
     if (L.def.ruins === "heart" && R3.heartGround && L.r3) R3.heartGround(ctx, L, ox, oy, LW, LH, t);
     if (L.def.ruins === "halls") drawPools(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
+    if (L.def.ruins === "glowcave" && R3.glowPools) R3.glowPools(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
     const Lf = L.r3life; if (!Lf) return;
     // shadows of the ropes and pennants overhead, and of the ʻio wheeling high above
     ctx.fillStyle = "rgba(14,10,20,0.16)";
