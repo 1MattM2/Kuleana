@@ -27,7 +27,7 @@ Six zones of three levels each, then the final boss (its own level, not counted 
 |---|---|---|---|---|---|
 | 1 Volcanic Highlands | highlands, canopy, crown | tribal, fire, life | Newa (Shrine of Kū) | Kapa Wrap | Makani the trader (his stall) |
 | 2 The Archipelago | isles, reef, vents | water, storm | Leiomano | Lauhala Vest | Kamaka the smith (the forge) |
-| 3 The Ancient Ruins | pass, heiau, halls | tribal, water, glowing water | Koa Blade | Koa Bark Mail | Noelani the kākau artist (her tattoo house) |
+| 3 The Ancient Ruins | pass, heiau, heart | tribal, storm, blood, life, earth | Koa Blade | Koa Bark Mail | Kaʻimi the gearwright (Manu, the clockwork bird) |
 | 4 (to come) | | blood | Makau Kaula | Niho Mano Coat | |
 | 5 (to come) | | celestial | Pololū | ʻAhu ʻUla | |
 | 6 (to come) | | stone | Koʻi | Obsidian Guard | |
@@ -47,7 +47,7 @@ elemental weapon usually arrives about half a zone after you first meet its elem
 | Life | vine-lashers, bush snakes, the hydra | Ola Maul | Zone 1 to 2 |
 | Water | crabs, sharks, the spider crab | Tidecutter | Zone 2 |
 | Storm | stingrays, the Storm Ray | Stormcaller | late Zone 2 |
-| Glowing water | kanapī, lantern jellies, brood nests and mites, Kanapī-Nui | Glowtide | Zone 3 to 4 |
+| Glowing water | kanapī, brood nests and mites, the lion's mane jellyfish | Glowtide | Zone 4 |
 | Blood | (Zone 4) | Mako Fangs | Zone 4 to 5 |
 | Celestial | (Zone 5) | Starfall | Zone 5 to 6 |
 | Stone | (Zone 6) | Pele's Grip | Zone 6 |
@@ -156,8 +156,8 @@ Health per hero, at one hero:
 | Lau-Poʻo, the hydra (Zone 1) | 640 | Its heads flinch back when struck; one strikes at a time (two once enraged) |
 | Kahu-Ahi, the hive (Zone 1) | 900 | |
 | Pāpaʻi-Loa, the spider crab (Zone 2, L2) | 1450 | Stab volleys, a returning claw sweep when enraged, foam bubbles that burst 3 then 2 |
-| Moʻo-Aliʻi, the guardian lizard (Zone 3, L2) | 1250 | Sheds its tail at half health (the tail, 210, fights on while it rains venom from the temple wall); frantic at a quarter |
-| Kanapī-Nui, mother of the brood (Zone 3, L3) | 2000 | Tunnels and bursts up; rears and strikes; rings and closes; calls her brood at 60% and 25%; bursts up three times in a row at the end |
+| ʻIo-nui, hawk of the summit (Zone 3, L2) | 1200 | Out of reach in the air (its shadow shows where); open after each dive; whirlwinds below 55%, chained dives below 25% |
+| ʻAnāʻanā, sorcerer of the Heart (Zone 3, L3) | 1500 | Blinks (untouchable while gone); clockwork kiʻi raised from the floor (2, then 3); shades below 60% (40 each, scatter at a blow); the death prayer below 30%, then spent (blows land ×1.6) |
 | Kai-Uila, the Storm Ray (Zone 2, L3) | 2400 | Rings, called bolts, chain lightning, a dive and eruption, sweeps; it splits into a school that shares its health exactly (each ray carries an even share) |
 
 - **Arenas:** a wave's creatures always come in inside the sealed arena, on ground that suits them, drawn in
@@ -167,17 +167,22 @@ Health per hero, at one hero:
 - **Koʻi-Lua** was cut by 30% (`POW.lua` 1.4).
 
 ## Zone 3 creatures (health before the zone's 1.5 / 1.6 / 1.7)
-Kiʻi Pōhaku 130 (guards from the front, open after a slam), tiki kahuna 72 (take him first: his ward turns three
-blows), moʻo 80 (out of reach on the rock; strike it when it drops), kanapī 70 (untouchable under the floor), lantern
-jelly 50, brood nest 90, mite 14. Ordinary blows take half a heart; the statue's slam and spikes, the boss tongue,
-tail and strikes a whole heart.
+Makini 188 (guards from the front), Kiʻi Huli 140 (its stone halves turn blows from the front; open after a slam,
+×1.6), the kahuna 96 (take him first: his ward turns three blows; his sunfall calls 3 pillars with his tribe near,
+5 alone), the Kāhuli 85 (×0.35 while rolling, ×1.6 dizzy after), ʻiole 14, the huila 110 (×0.3 rolling, ×1.7 when
+it has fallen flat), Kiʻi Lewa 76 (untouchable while yanked up; falls and crawls below 40%), Aka 64 (untouchable in
+the dark, solid in the light or while it strikes). Ordinary blows take half a heart; slams, spikes, the sunfall, the
+sun-lance, the rolling shell and wheel, the dive and the sorcerer's heavy blows a whole heart.
 
-## Noelani's motifs (the tattoo house)
-A permanent, small, chosen build on top of armour: three awake at a time, swapped freely; inking each costs shells and
-1 to 3 glowing-water shards once (all eight: 15 shards, which the halls' brood and the market supply). Each boss beaten
-teaches one: Lau (hydra), Ahi (hive), Pāpaʻi (spider crab), Uila (Storm Ray), Moʻo (+1 heart), Kanapī (lifesteal);
-Niho Manō (+6% damage) and Honu (half knockback) she knows already. They are worth about half a tempering level each,
-so they help without outrunning the zone curve.
+## Zone 4 creatures (health before the zone's 1.85)
+The lion's mane jellyfish 340 (aquatic: struck only from the water; its mane stings half a heart, the lash a whole
+heart), tiger sharks 120, kanapī 70, nests 90, mites 14.
+
+## Kaʻimi's Manu (the clockwork bird)
+One kit worn at a time, each tuned three times: Striker (5/7/10 damage every 1.8/1.45/1.15s, about 3 to 9 damage a
+second: a little help, never the fight), Gatherer (fetches from 100/150/210px), Mender (half a heart every 32/24s,
+then a heart every 18s, only when hurt). The striker comes with the bird; the others cost shells and a shard of their
+element to build (earth, life), then 2 and 3 shards of it to tune. (Noelani's motifs are set aside in `js/stash`.)
 
 ## Hale Koa (the dojo)
 The hut grows in phases. The materials that pay for each phase are still to be designed.

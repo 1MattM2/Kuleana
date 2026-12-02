@@ -1,6 +1,6 @@
 # Kuleana roadmap
 
-Done: Zones 1, 2 and 3 (nine levels, seven bosses), Noelani's tattoo house and its motifs, 3-player co-op, mobile controls, title and saves, the globe,
+Done: Zones 1, 2 and 3 (nine levels, seven bosses), Zone 4's first level (the Starwater Caves), Kaʻimi's workshop and Manu the clockwork bird, 3-player co-op, mobile controls, title and saves, the globe,
 shards, armour and cloth, the forge and tempering, shells and the market, battle prep, the inventory, weapon
 specials, the test world, and Hale Koa's four phases. Progression and balance: `DESIGN.md`.
 
