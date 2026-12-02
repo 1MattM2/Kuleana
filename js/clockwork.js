@@ -25,6 +25,8 @@
     const C = { k: S[0], 1: S[1], 2: S[2], 3: S[3], 4: S[4], 5: S[5], r: KP[2], R: KP[1], w: S[6], p: O[0], t: KP[1], m: FE[3] };
     const px = [], eyes = [];
     for (let y = 0; y < h; y++) { px.push([]); for (let x = 0; x < w; x++) { const ch = A[y][x], c = C[ch]; px[y].push(c ? PAL.pk(K.noise(x * 0.4 + 9, y * 0.4) > 0.8 && ch !== "p" ? FE[3] : c) : 0); if (ch === "w" && y >= 14 && y <= 18) eyes.push([x, y]); } }
+    // weathered exactly as the statues around it are (Ruins3.weathered), so asleep it is one of them
+    if (window.Sculpt) { const cv = document.createElement("canvas"); cv.width = w; cv.height = h + 2; const cx = cv.getContext("2d"), im = cx.createImageData(w, h + 2), dd = new Uint32Array(im.data.buffer); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) dd[y * w + x] = px[y][x]; cx.putImageData(im, 0, 0); Sculpt.realize(cv, { relief: 0.6, lichen: 0.32, pits: 0.04, grime: 0.5, cracks: 1, chips: 0.1, seed: 9, foot: true }); const d2 = new Uint32Array(cx.getImageData(0, 0, w, h + 2).data.buffer); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px[y][x] = d2[y * w + x]; }
     const plinth = document.createElement("canvas"); plinth.width = w; plinth.height = 6; const pc = plinth.getContext("2d");
     for (let y = 0; y < 6; y++) for (let x = 0; x < w; x++) { const ch = A[h + (y > 2 ? 1 : 0)][x]; const c = ch === "m" ? FE[3] : ch === "g" ? PAL.R.stone[2] : ch === "G" ? PAL.R.stone[1] : null; if (c) { pc.fillStyle = PAL.css(y === 0 ? PAL.R.stone[3] : c); pc.fillRect(x, y, 1, 1); } }
     return (ART = { px, w, h, eyes, plinth });

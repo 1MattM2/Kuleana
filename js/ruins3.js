@@ -311,17 +311,14 @@
 
   // a giant Kū face carved into a riser, painted with red ochre in its grooves (the masks on the temple's steps)
   function makeMask(w, h) {
-    const P = painter(w, h), S = P8("ruin"), FE = P8("fern");
-    const fw = Math.min(w - 6, Math.round(h * 0.95)), x0 = (w - fw) / 2;
-    for (let y = 2; y < h - 2; y++) for (let x = Math.round(x0); x < x0 + fw; x++) {
-      const u = (x + 0.5 - w / 2) / (fw / 2), v = (y - 4) / (h - 8);
-      if (Math.abs(u) > 1 || v < 0 || v > 1) continue;
-      let c = carveCol(Props.kuFace(u, v), S, u < -0.3 ? 1 : 0);
-      if (Math.abs(u) > 0.92) c = u < 0 ? S[5] : S[1];
-      if (v < 0.06 && K.noise(x * 0.3, 7) > 0.5) c = FE[3];
-      P.set(x, y, c);
-    }
-    return P.done(true);
+    // a giant Kū face cut into a riser: real relief (Sculpt.face), framed by the dressed stone it is cut from,
+    // red ochre still in its grooves, lichen on its brow
+    const P = painter(w, h), S = P8("ruin"), fw = Math.min(w - 6, Math.round(h * 0.95)), x0 = Math.round((w - fw) / 2);
+    for (let y = 0; y < h; y++) for (let x = x0 - 2; x < x0 + fw + 2; x++) P.set(x, y, y < 2 ? S[5] : x < x0 ? S[4] : x >= x0 + fw ? S[2] : S[3]);
+    const pre = P.done(false), c = pre.getContext("2d");
+    const face = window.Sculpt ? Sculpt.face(fw, h - 6, { seed: w * 3 + h, lichen: 0.4 }) : null;
+    if (face) c.drawImage(face, x0, 3);
+    return pre;
   }
   function makeTempleDoor(w, h, R) {
     // the way into the temple: a doorway three men tall in the summit's back wall, its jambs stacked Kū
@@ -615,6 +612,7 @@
       const w = Math.round(cv.w * T), h = FACE, x0 = Math.round(cv.x * T - w / 2), y0 = Math.round(cv.y * T - h), seed = (cv.x * 13 + cv.y * 7) | 0;
       const img = cv.k === "mask" ? makeMask(w, h) : cv.k === "templedoor" ? makeTempleDoor(w, h, R) : cv.k === "facade" ? makeFacade(w, h, cv.sub, R) : cv.k === "niche" ? makeNiche(w, h, R, seed) : cv.k === "relief" ? makeRelief(w, h, R, seed) : cv.k === "cutstair" ? makeCutStair(w, h, R) : cv.k === "dwelling" ? makeDwelling(w, h, R, seed) : null;
       const im2 = img || (R3.extraDecal ? R3.extraDecal(cv.k, w, h, R, seed) : null);
+      if (img && window.Sculpt && cv.k !== "mask" && !def.indoorArt) Sculpt.realize(img, { relief: cv.k === "templedoor" || cv.k === "facade" ? 0.7 : 0.55, lichen: def.ruins === "heiau" ? 0.4 : 0.22, pits: 0.03, grime: 0.45, cracks: 1 + (seed % 2), chips: 0.06, seed: seed + 3 });
       if (im2) R.decals.push({ img: im2, x: x0, y: y0, w, h, k: cv.k, sub: cv.sub });
     }
     return R;
@@ -643,22 +641,21 @@
     }, true);
   }
   function makeColossus(S) {
-    // a colossal stone head, sunk in the sand to its chin, moss on its brow, a crack down one cheek
-    const w = 68, h = 52, P = painter(w, h), FE = P8("fern"), SA = P8("sand"), O = P8("obsidian");
+    // a colossal stone head sunk in the sand to its chin: cut as real relief (Sculpt.face) on a block whose
+    // crown is rounded and broken, moss and fern on its brow, a crack down one cheek, sand drifted on it
+    const w = 76, h = 60, [cv, c] = K.canvas(w, h), FE = PAL.R.fern, SA = PAL.R.sand;
+    if (window.Sculpt) c.drawImage(Sculpt.face(68, 58, { seed: 77, lichen: 0.45, cracks: 2, chips: 0.25 }), 4, 0);
+    const im = c.getImageData(0, 0, w, h), d = new Uint32Array(im.data.buffer), pk2 = (q) => (255 << 24) | (q[2] << 16) | (q[1] << 8) | q[0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const u = (x + 0.5 - w / 2) / 30, vv = (y - 4) / 50;
-      const sandLine = h - 10 + Math.sin(x * 0.18) * 2 + Math.sin(x * 0.07 + 1) * 3;
-      if (y > sandLine) { if (Math.abs(u) < 1.25) P.set(x, y, y < sandLine + 1.5 ? SA[3] : B(x, y) > 0.1 ? SA[2] : SA[1]); continue; }
-      if (Math.abs(u) > 1 || vv < 0) continue;
-      const top = Math.abs(u) > 0.86 ? 0.05 + (Math.abs(u) - 0.86) * 1.2 : 0; if (vv < top) continue;
-      let col = carveCol(Props.kuFace(u, vv / 0.92), S, u < -0.3 ? 1 : 0);
-      if (Math.abs(u) > 0.9) col = u < 0 ? S[5] : S[1];
-      if (Math.abs(x - w * 0.68 - Math.sin(y * 0.4) * 1.5) < 0.7 && y > 12 && y < 40) col = O[0];      // the crack
-      if (vv < 0.16 && K.noise(x * 0.25, y * 0.25) > 0.42) col = FE[2 + ((x * 3 + y) % 3)];          // moss and fern on its crown
-      if (vv < 0.04 && y < 6 && K.noise(x * 0.3, 2) > 0.6) col = SA[3];                              // sand blown onto it
-      P.set(x, y, col);
+      const i = y * w + x, u = (x + 0.5 - w / 2) / 34, vv = y / 58;
+      // the crown: rounded off at its corners, and broken away at one
+      if (d[i] && (vv < 0.1 && Math.abs(u) > 0.7 - vv * 3 || (u > 0.5 && vv < 0.2 - (u - 0.5) * 0.3 && K.noise(x * 0.3, y * 0.3) > 0.35))) { d[i] = 0; continue; }
+      if (d[i] && vv < 0.2 && K.fbm(x / 7, y / 7, 2) > 0.52 - vv) d[i] = pk2(FE[2 + ((x * 3 + y) % 3)]);         // moss and fern on its crown
+      const sandLine = h - 11 + Math.sin(x * 0.18) * 2 + Math.sin(x * 0.07 + 1) * 3;
+      if (y > sandLine && Math.abs(u) < 1.15) d[i] = pk2(y < sandLine + 1.5 ? SA[3] : B(x, y) > 0.1 ? SA[2] : SA[1]);
     }
-    return P.done(true);
+    c.putImageData(im, 0, 0);
+    return cv;
   }
   function makeFallen(S) {
     // a kiʻi toppled on its back, broken at the neck, half drowned in sand
@@ -787,6 +784,8 @@
     WIND.ph += dt * (0.7 + 2.6 * WIND.w); WIND.gph += dt * (0.5 + 1.6 * WIND.w);
     return WIND;
   };
+  // the ruins' stone, aged (js/sculpt.js): relit as relief, pitted, grimed, cracked, lichened
+  R3.weathered = (cv, seed) => (window.Sculpt ? Sculpt.realize(cv, { relief: 0.6, lichen: 0.32, pits: 0.04, grime: 0.5, cracks: 1, chips: 0.1, seed, foot: true }) : cv);
   const PR = Level.PROPS;
   PR.banner = (p, L, o, x, y) => {
     const cloth = cached("cloth" + (((x * 7 + y * 3) | 0) % 4), () => bannerCloth(((x * 7 + y * 3) | 0) % 4)), ph = (x * 0.13 + y * 0.07) % 6, KO = PAL.R.koa;
@@ -843,12 +842,12 @@
       if (g) Level.glowAt(g, x - ox, y - img.height * 0.5 - 8 - oy, big ? 46 : 26, "180,130,255", (big && !torn ? 0.4 : 0.22) + 0.1 * Math.sin(t * 2 + x));
     };
   };
-  PR.altar = (p, L, o, x, y) => { const img = cached("altar", makeAltar); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 16, y - 8, x + 16, y + 1]]; };
-  PR.kii = (p, L, o, x, y) => { const img = cached("kii" + (p.v || 0), () => makeKii(p.v || 0)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 9, y - 6, x + 9, y + 1]]; };
+  PR.altar = (p, L, o, x, y) => { const img = cached("altar", () => R3.weathered(makeAltar(), 41)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 16, y - 8, x + 16, y + 1]]; };
+  PR.kii = (p, L, o, x, y) => { const img = cached("kii" + (p.v || 0), () => R3.weathered(makeKii(p.v || 0), 9 + (p.v || 0))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 9, y - 6, x + 9, y + 1]]; };
   PR.colossus = (p, L, o, x, y) => { const img = cached("colossus", () => makeColossus(P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 4 - oy)); o.solids = [[x - 30, y - 12, x + 30, y + 2]]; };
   PR.fallenkii = (p, L, o, x, y) => { const img = cached("fallen", () => makeFallen(P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 4 - oy)); o.solids = [[x - 24, y - 10, x + 24, y + 2]]; };
-  PR.stele = (p, L, o, x, y) => { const img = cached("stele" + (p.v || 0), () => makeStele(p.v || 0, P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 6, y - 5, x + 6, y + 1]]; };
-  PR.rubble = (p, L, o, x, y) => { const s = p.s || 0, seed = (x * 7 + y * 3) | 0, img = cached("rubble" + s + ":" + (seed % 5), () => makeRubble(s, P8("ruin"), seed % 5)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 3 - oy)); o.solids = [[x - img.width * 0.4, y - img.height * 0.4, x + img.width * 0.4, y + 1]]; };
+  PR.stele = (p, L, o, x, y) => { const img = cached("stele" + (p.v || 0), () => R3.weathered(makeStele(p.v || 0, P8("ruin")), 21 + (p.v || 0))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 6, y - 5, x + 6, y + 1]]; };
+  PR.rubble = (p, L, o, x, y) => { const s = p.s || 0, seed = (x * 7 + y * 3) | 0, img = cached("rubble" + s + ":" + (seed % 5), () => R3.weathered(makeRubble(s, P8("ruin"), seed % 5), 31 + seed % 5)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 3 - oy)); o.solids = [[x - img.width * 0.4, y - img.height * 0.4, x + img.width * 0.4, y + 1]]; };
   PR.hut = (p, L, o, x, y) => { const img = cached("hut" + (p.v || 0), () => makeHut(p.v || 0)); o.draw = (ctx, ox, oy) => { const X = Math.round(x - img.width / 2 - ox), Y = Math.round(y - img.height + 2 - oy); if (p.v) { ctx.save(); ctx.translate(X + img.width, Y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0); ctx.restore(); } else ctx.drawImage(img, X, Y); }; o.solids = [[x - 24, y - 12, x + 24, y + 1]]; };
   PR.rack = (p, L, o, x, y) => { const img = cached("rack", makeRack); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 16, y - 4, x + 16, y + 1]]; };
   PR.pahu = (p, L, o, x, y) => { const img = cached("pahu", makePahu); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 6, y - 4, x + 6, y + 1]]; };
