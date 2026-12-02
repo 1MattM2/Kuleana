@@ -807,6 +807,8 @@
 
     // keep the ground in front of the forge's plot clear (no palm before its door)
     { const fx = 44.5 * T, fy = 23.2 * T; for (let i = objs.length - 1; i >= 0; i--) { const o = objs[i]; if (o.y !== undefined && Math.abs(o.x - fx) < 70 && o.y > fy - 50 && o.y < fy + 80 && !o.critter) objs.splice(i, 1); } }
+    // nothing grows on the village's staked plots (the buildings go up there)
+    if (window.Gear && Gear.PLOTS) for (let i = objs.length - 1; i >= 0; i--) { const o = objs[i]; if (o.kind === "npc" || o.kind === "bridge") continue; if (Gear.PLOTS.some((p) => !p.hidden && Math.abs(o.x - p.x) < 80 && o.y > p.y - 60 && o.y < p.y + 92)) objs.splice(i, 1); }
     Props.objects = objs;
     Props.colliders = objs.filter((o) => o.box).map((o) => o.box);
 

@@ -14,10 +14,12 @@
     crab: "sand", spitcrab: "sand", spidercrab: "coral",
     shark: "water", bigshark: "water", tshark: "vent", ray: "water", giantray: "water",
     pueo: "cliff",
+    sentinel: "stone", kahuna: "stone", mooalii: "stone", moo: "sand",
+    kanapi: "halls", lantern: "halls", nest: "halls", mite: "halls", kanapinui: "halls",
   };
   // how each one moves on its stage
   const SWIM = { shark: 1, bigshark: 1, tshark: 1, ray: 1, giantray: 1 };
-  const STILL = { vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1 };
+  const STILL = { vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1, nest: 1, lantern: 1, sentinel: 1 };
   const SMALL = [160, 110], BIG = [320, 220];
 
   let cv = null, cx = null, sel = null, e = null, L = null, raf = 0, last = 0, bgC = null, bgKey = "";
@@ -34,6 +36,7 @@
     for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
       let v = 0; const n = K.fbm(xx / 40 + 7, y / 40, 2);
       if (env === "grass") { v = shade(grass(xx, y), 0.84); if (n < 0.4) v = shade(v, 0.82); else if (n > 0.64) v = shade(v, 1.08); if (y < 14 + Math.sin(xx * 0.3) * 3 + K.noise(xx * 0.2, 3) * 6) v = shade(grass(xx + 17, y + 9), 0.55); }
+      else if (env === "halls") { const lx = xx & 31, ly = y & 31; v = lx === 0 || ly === 0 ? pk(10, 6, 20) : ((xx * 0.8 + y * 0.45) % 110) < 8 ? pk(45, 40, 57) : pk(28, 24, 40); if (K.fbm(xx / 50, y / 50, 2) > 0.6 && K.noise(xx / 7, y / 7) > 0.47 && K.noise(xx / 7, y / 7) < 0.53) v = pk(78, 186, 172); }
       else if (env === "stone") { v = glyph(xx, y); if (n < 0.42) v = shade(v, 0.88); if (K.noise(xx * 0.12, y * 0.12) > 0.8 && K.hash2(xx, y, 3) > 0.7) v = pk(86, 120, 52); }
       else if (env === "lava" || env === "cliff") {
         v = shade(rock(xx, y), env === "lava" ? 0.62 : 0.9);

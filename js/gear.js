@@ -247,7 +247,42 @@
 
 
   // ---------------------------------------------------------------- state
-  const fresh = () => ({ shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {} });
+  // ---------------------------------------------------------------- Noelani's kākau (the tattoo house)
+  // Each great beast you beat is a story Noelani can carve into your skin: she learns its motif when it falls.
+  // Inking a motif costs shells and glowing-water shards (her ink is ground kukui soot steeped in the glow of the
+  // brood's pools, which is how the motifs wake), once. Then any three inked motifs may be awake at a time,
+  // swapped freely at her mat: a loadout of small, permanent gifts. Her own two (shark's teeth and the turtle)
+  // she knows from the start.
+  Gear.MOTIFS = {
+    niho:   { name: "Niho Manō", what: "shark's teeth", from: null, desc: "Your blows bite deeper: +6% damage.", cost: { shells: { clam: 3, limpet: 2 }, glow: 1 }, fx: { dmgAll: 0.06 } },
+    honu:   { name: "Honu", what: "the turtle", from: null, desc: "A shell on your back: knocked back half as far.", cost: { shells: { auger: 3, cone: 1 }, glow: 1 }, fx: { kbMul: 0.5 } },
+    lau:    { name: "Lau", what: "the leaf (Lau-Poʻo)", from: "hydra", desc: "You catch your breath sooner, and it mends you twice as fast.", cost: { shells: { clam: 2, cone: 1 }, glow: 2 }, fx: { breath: 1 } },
+    ahi:    { name: "Ahi", what: "the flame (Kahu-Ahi)", from: "hive", desc: "Momentum builds a quarter faster.", cost: { shells: { limpet: 2, cone: 1 }, glow: 2 }, fx: { momMul: 1.25 } },
+    papai:  { name: "Pāpaʻi", what: "the claw (Pāpaʻi-Loa)", from: "spidercrab", desc: "+8% chance to turn a blow aside.", cost: { shells: { auger: 2, miter: 1 }, glow: 2 }, fx: { block: 0.08 } },
+    uila:   { name: "Uila", what: "the lightning (Kai-Uila)", from: "giantray", desc: "Your dodge roll comes back a quarter sooner.", cost: { shells: { limpet: 3, miter: 1 }, glow: 2 }, fx: { rollCdMul: 0.75 } },
+    moo:    { name: "Moʻo", what: "the lizard (Moʻo-Aliʻi)", from: "mooalii", desc: "One more heart.", cost: { shells: { clam: 3, triton: 1 }, glow: 3 }, fx: { hp: 2 } },
+    kanapi: { name: "Kanapī", what: "the centipede (Kanapī-Nui)", from: "kanapinui", desc: "Every fourteen blows you land mend half a heart.", cost: { shells: { auger: 3, triton: 1 }, glow: 3 }, fx: { lifesteal: 14 } },
+  };
+  Gear.MOTIF_ORDER = ["niho", "honu", "lau", "ahi", "papai", "uila", "moo", "kanapi"];
+  Gear.AWAKE_MAX = 3;
+  Gear.motifKnown = (id) => { const M = Gear.MOTIFS[id]; return Gear.infinite || !M.from || (S.kills[M.from] || 0) > 0; };
+  Gear.motifInked = (id) => S.ink.includes(id);
+  Gear.motifAwake = (id) => S.awake.includes(id);
+  Gear.canInk = (id) => { const M = Gear.MOTIFS[id]; if (!M || !Gear.motifKnown(id) || S.ink.includes(id)) return false; if (Gear.infinite) return true; return (S.shards.glow || 0) >= M.cost.glow && Object.entries(M.cost.shells).every(([k, n]) => S.shells[k] >= n); };
+  Gear.ink = (id) => {
+    if (!Gear.canInk(id)) return false; const M = Gear.MOTIFS[id];
+    if (!Gear.infinite) { S.shards.glow -= M.cost.glow; for (const [k, n] of Object.entries(M.cost.shells)) S.shells[k] -= n; }
+    S.ink.push(id); if (S.awake.length < Gear.AWAKE_MAX) S.awake.push(id);
+    Gear.changed(); return true;
+  };
+  // wake an inked motif (or let it sleep); a fourth wakes in place of the one woken longest ago
+  Gear.toggleAwake = (id) => {
+    if (!S.ink.includes(id)) return false;
+    const i = S.awake.indexOf(id); if (i >= 0) S.awake.splice(i, 1); else { if (S.awake.length >= Gear.AWAKE_MAX) S.awake.shift(); S.awake.push(id); }
+    Gear.changed(); return true;
+  };
+  Gear.motifFx = () => { const o = { dmgAll: 0, kbMul: 1, breath: 0, momMul: 1, block: 0, rollCdMul: 1, hp: 0, lifesteal: 0 }; for (const id of S.awake) { const f = Gear.MOTIFS[id] && Gear.MOTIFS[id].fx; if (!f) continue; for (const k in f) { if (k === "kbMul" || k === "momMul" || k === "rollCdMul") o[k] *= f[k]; else if (k === "lifesteal") o.lifesteal = o.lifesteal ? Math.min(o.lifesteal, f[k]) : f[k]; else o[k] += f[k]; } } return o; };
+  const fresh = () => ({ ink: [], awake: [], shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {} });
   let S = fresh();
   Gear.state = () => S;
   Gear.reset = () => { S = fresh(); Gear.changed(); };
@@ -261,7 +296,7 @@
     if (d.stock) d.stock = d.stock.map((k) => k.replace("magma", "life"));
     return d;
   };
-  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; } Gear.changed(); };
+  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).filter((k) => Gear.MOTIFS[k]); S.awake = (d.awake || []).filter((k) => S.ink.includes(k)).slice(0, Gear.AWAKE_MAX); } Gear.changed(); };
   Gear.snapshot = () => JSON.parse(JSON.stringify(S));
   Gear.onChange = null;
   Gear.changed = () => { Gear.onChange && Gear.onChange(); window.Menu && Menu.refresh && Menu.refresh(); };
@@ -313,9 +348,10 @@
   Gear.stats = () => {
     const a = Gear.worn() || {};
     const ch = S.charms;
-    const up = S.worn ? S.armUp[S.worn] || 0 : 0;
-    return { hp: (a.hp || 0) + ch.heart * 2 + up * 2, block: (a.block || 0) + (a.el ? 0 : up * 0.03), speed: a.speed || 1, rollCd: a.rollCd || 1, kb: a.kb === undefined ? 1 : a.kb, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08,
-      momMul: a.momMul || 1, startMom: a.startMom || 0, regen: a.regen || 0, lifesteal: a.lifesteal || 0, chain: a.chain || 0, waterWalk: !!a.waterWalk, immune: a.immune || [], fireSoak: !!a.fireSoak, hazardHalf: !!a.hazardHalf, healMul: a.healMul || 1, trail: !!a.trail };
+    const up = S.worn ? S.armUp[S.worn] || 0 : 0, mf = Gear.motifFx();
+    const ls = a.lifesteal && mf.lifesteal ? Math.min(a.lifesteal, mf.lifesteal) : a.lifesteal || mf.lifesteal || 0;
+    return { hp: (a.hp || 0) + ch.heart * 2 + up * 2 + mf.hp, block: (a.block || 0) + (a.el ? 0 : up * 0.03) + mf.block, speed: a.speed || 1, rollCd: (a.rollCd || 1) * mf.rollCdMul, kb: (a.kb === undefined ? 1 : a.kb) * mf.kbMul, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08 + mf.dmgAll, breath: mf.breath,
+      momMul: (a.momMul || 1) * mf.momMul, startMom: a.startMom || 0, regen: a.regen || 0, lifesteal: ls, chain: a.chain || 0, waterWalk: !!a.waterWalk, immune: a.immune || [], fireSoak: !!a.fireSoak, hazardHalf: !!a.hazardHalf, healMul: a.healMul || 1, trail: !!a.trail };
   };
   // push the worn armour's numbers into the combat engine
   Gear.applyCombat = () => {
@@ -343,7 +379,7 @@
   Gear.PLOTS = [
     { id: "forge", name: "The Forge", x: 44.5 * T, y: 23.2 * T, who: "smith" },
     { id: "stall", name: "Makani's stall", x: 0, y: 0, who: "vendor", hidden: true },
-    { id: "plot2", name: "An empty plot", x: 53 * T, y: 21.4 * T, who: null },
+    { id: "kakau", name: "Noelani's house", x: 53 * T, y: 21.4 * T, who: "kakau" },
   ];
   Gear.built = (id) => S.village.built.includes(id);
   Gear.rescued = (who) => S.village.rescued.includes(who);
