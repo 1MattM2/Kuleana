@@ -304,7 +304,8 @@
         const u = (yy + 34) / 29, half = 5 + u * 7.5, lag = -f * sway * u * u * 9;
         for (let xx = -Math.ceil(half); xx <= half; xx++) {
           const px = X(xx) + lag, edge = Math.abs(xx) > half - 1.2 || yy > -7, dia = Math.abs(((xx + 40) % 6) - 3) + Math.abs(((yy + 40) % 8) - 4) < 2.2;
-          put(px, B0 + yy, edge ? U[4] : dia && u > 0.25 ? U[4] : xx * f < -half * 0.4 ? KP[2] : KP[1]);
+          const fold = (((xx + 40) % 4) === 0 && u > 0.15) ? -1 : (((xx + 40) % 4) === 1 && u > 0.15) ? 1 : 0;   // the feathers hang in folds: a shadowed crease, a lit ridge
+          put(px, B0 + yy, edge ? U[4] : dia && u > 0.25 ? U[4] : fold < 0 ? KP[0] : fold > 0 || xx * f < -half * 0.4 ? KP[2] : KP[1]);
         }
       }
       // legs, the stepping foot lifting

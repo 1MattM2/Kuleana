@@ -138,6 +138,39 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   and owls).
 - The maps come from `tools/zone2gen.py` (run it after editing).
 
+## Zone 3: the Ancient Ruins
+- **Level 1: The Obsidian Pass.** The old road east through a gorge of black cliffs carved with the works of the
+  people who lived here: temple fronts with stacked Kū-face pillars, statue niches, petroglyph panels (kiʻi
+  pōhaku), rock-cut stairs, cliff dwellings. Sand drifting over fitted flagstone courts, pennant ropes overhead, a
+  rope bridge over a crevasse. Fights: the Court of Statues, the Cliff Village, and the Gate of Kū (the Koa Blade).
+- **Level 2: The Great Heiau.** Up the outside of a stepped temple the size of a mountain: seven tiers, stairs at
+  alternate ends, a broken tier crossed on a rope bridge, the windward flank (survive the owls), the drummers' west
+  bastion, and the summit court of **Moʻo-Aliʻi**, the guardian lizard (Koa Bark Mail). The pass and the jungle lie
+  hazy far below, moving slower than you (real depth).
+- **Level 3: The Halls of the Brood.** Inside the temple, dark, lit by braziers and the brood's glow: obsidian glyph
+  floors, basins of glowing water painted in moving brush strokes, nests and their growth spreading over floor and
+  wall. The Hall of Pillars, the Pool Hall, the barracks, the Nest, the Sunken Passage, the relief gallery, and the
+  flooded Hall of the Sun where **Kanapī-Nui**, mother of the brood, keeps Noelani in a cocoon.
+- **New creatures:** Kiʻi Pōhaku (a statue that wakes: hops, slams, sends up lines of stone spikes; its front turns
+  blows), the tiki kahuna (wards a fighter, calls homing spirit skulls, vanishes in smoke), the moʻo (runs the cliff
+  faces out of reach, spits venom, drops on you with tongue and tail), the kanapī (a glowing centipede that tunnels,
+  bursts up and coils round you), the lantern jelly (rings of light, stinging tentacles), brood nests that hatch
+  mites. The tiki tribe (spearmen, darters, brutes, fire-dancers) fights here too.
+- **Bosses:** Moʻo-Aliʻi (freezes and scuttles, cocks its head, does push-ups and flares its dewlap; a spear of a
+  tongue, venom volleys, a tail that sweeps the court, a trampling rush; at half health it sheds its tail, which
+  fights on, and climbs the temple wall to rain venom; at a quarter it is frantic). Kanapī-Nui (tunnels under the
+  floor and the flooded court and bursts up under you; rears and strikes; rings you and closes the ring; lifts and
+  slams, the glow pulsing off her; calls her brood; at the end bursts up again and again).
+- The maps come from `tools/zone3gen.py`; the stone, carvings, props and air are `js/ruins3.js`.
+
+## Noelani's kākau (the tattoo house)
+- Freed in the Halls, Noelani raises her hale kākau on the island east of the forge. Inside: the ink table, the
+  tattooing mat, potted ti, and the design sheets on the back wall, which fill in as she learns.
+- **Motifs:** every great beast you beat teaches her its motif (she knows her own two from the start): Niho Manō
+  (+6% damage), Honu (half knockback), Lau (catch your breath sooner and twice as fast), Ahi (momentum +25%),
+  Pāpaʻi (+8% block), Uila (dodge roll back a quarter sooner), Moʻo (+1 heart), Kanapī (every 14 blows mend half a
+  heart). Each is inked once for shells and glowing-water shards; then any three can be awake, swapped freely.
+
 ## Performance
 - Area ground is painted in 128px chunks on demand: what's on screen at once, the rest in spare frame time. Entering
   the Highlands went from about 1.1s to about 0.15s.
@@ -148,7 +181,7 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 
 ## Progression, gear and the village
 - **Weapons:** you start with the ʻIhe and Pāhoa. The first land of each zone gives a weapon (Zone 1: Newa from
-  the Shrine of Kū; Zone 2: Leiomano). Planned: Koa Blade (Zone 3), Makau Kaula (4), Pololū (5), Koʻi (6). Each
+  the Shrine of Kū; Zone 2: Leiomano; Zone 3: the Koa Blade). Planned: Makau Kaula (4), Pololū (5), Koʻi (6). Each
   weapon's power fits when it's earned (`DESIGN.md`).
 - **Specials:** elemental weapons charge their special from the damage you deal (dummies count), then the next
   combo finisher unleashes it: Kākau (The Awakening), Stormcaller (Tempest), Glowtide (Glowing Maelstrom),
@@ -166,7 +199,7 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   lot only after an expedition (at least halfway through a level): bare 35% of the time, otherwise 1-5 shells
   (70% common, 25% uncommon, 5% rare); each Archipelago land has 3 to find.
 - **The village:** each zone's third land rescues someone. Zone 1: Makani the trader reopens his stall. Zone 2:
-  Kamaka the smith raises his forge. More plots wait for later buildings.
+  Kamaka the smith raises his forge. Zone 3: Noelani raises her tattoo house. More plots wait for later buildings.
 - **Makani's trades:** heals and the bestiary always; shards and talismans that change each time you come home,
   from a pool that grows with every level you clear (the full table is in `DESIGN.md`). A common shell is worth
   about 1, an uncommon about 4, a rare about 15.
@@ -207,6 +240,12 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 | `tools/zone2gen.py` | Generates the Zone 2 maps → `js/zone2.js` |
 | `js/enemies3.js` | Zone 2 creatures and bosses |
 | `js/zone2.js` | Zone 2 level definitions (generated) |
+| `tools/zone3gen.py` | Generates the Zone 3 maps → `js/zone3.js` |
+| `js/zone3.js` | Zone 3 level definitions (generated) |
+| `js/ruins3.js` | Zone 3 stone and carvings, props, glowing pools, the far world below the heiau, the air |
+| `js/enemies4.js` | Zone 3 creatures (waking statue, kahuna, moʻo, kanapī, lantern jelly, nests and mites) |
+| `js/enemies5.js` | Zone 3 bosses: Moʻo-Aliʻi and Kanapī-Nui |
+| `js/kakau.js` | Noelani's tattoo house: the island building, its interior, Noelani |
 | `js/title.js` | Title screen and save slots |
 | `js/enemies2.js` | Zone 1 levels 2–3 creatures: bush snake, stampede runner, fire gecko, fire-dancer, the hydra and the Bonfire Hive |
 | `js/enemies.js` | Highlands creatures: AI, per-pixel bodies (verlet vine, flame wisp, carved tiki masks), projectiles |

@@ -106,7 +106,7 @@ for x in range(4, W - 4):
     for y in (cy - 1, cy, cy + 1):
         if g[y][x] == ':': g[y][x] = 'f'
 # soil and scrub where the cliffs shelter it
-for (cx, cy, rx, ry, ch) in [(28, 24, 2.6, 1.2, '.'), (75, 25, 3, 1.2, ','), (36, 20, 2, 1, ',')]:
+for (cx, cy, rx, ry, ch) in [(75, 25, 3, 1.2, ','), (36, 20, 2, 1, ',')]:
     blob(g, cx, cy, rx, ry, ch, ':')
 # the crevasse: the earth split across the road, crossed by a rope bridge
 for x in range(67, 72):
@@ -252,8 +252,8 @@ enemies = [
     E('pueo', 30, 49), E('moo', 24, 45.8, wall=1), E('brute', 36, 49.4, tribe=49), E('dart', 38.4, 50.2, tribe=49),
 ]
 arenas = [
-    dict(title='THE STAIR OF OFFERINGS', sub='The kiʻi keep the way up', rect=[9, 67, 23, 78],
-         seals=[[23.6, 74.2, 24.4, 78.8], [11.6, 72.4, 15.4, 73.4]],
+    dict(title='THE STAIR OF OFFERINGS', sub='The kiʻi keep the way up', rect=[9, 75, 22, 79],
+         seals=[[23.4, 75.2, 24.4, 79.8], [11.6, 73.2, 15.4, 74.2]],
          waves=[[E('sentinel', 14, 76, enter='wake'), E('sentinel', 20, 76, enter='wake'), E('spear', 17, 77, tribe=44), E('dart', 11, 77.4, tribe=44)],
                 [E('kahuna', 16, 76, tribe=45), E('spear', 12, 76.6, tribe=45), E('spear', 21, 76.6, tribe=45), E('moo', 18, 74.8, enter='leap'), E('dart', 22, 77.6, tribe=45)]]),
     dict(title='THE WINDWARD FACE', sub='Hold the flank against the wind', rect=[37, 53, 49, 71], survive=36, herd=0,

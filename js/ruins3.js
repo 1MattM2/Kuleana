@@ -392,7 +392,7 @@
           const n = K.fbm(wx / 26 + 9, wy / 26, 2); idx[y * PW + x] = (n > 0.6 ? 2 : n > 0.42 ? 1 : 0) << 5;
         }
         // strokes: traced along the current, a slow turning of the basin's water (an ellipse round its middle)
-        const nStrokes = Math.floor(PW * PH / 90);
+        const nStrokes = Math.floor(PW * PH / 150);
         for (let k = 0; k < nStrokes; k++) {
           let x = X0 + rnd() * PW, y = Y0 + rnd() * PH; const len = 10 + rnd() * 34, dir = rnd() < 0.85 ? 1 : -1;
           for (let s2 = 0; s2 < len; s2 += 0.7) {
@@ -563,8 +563,8 @@
         const gr = K.fbm(x / 70 + 13, y / 54, 3);
         c = shade(c, gr > 0.6 ? (B(x, y) + 0.5 < (gr - 0.6) * 6 ? 0.8 : 0.88) : 0.94);
         const cg = H2(x >> 2, y >> 2, 61);
-        if (cg > 0.985) { const lx = x & 3, ly = y & 3; if (ly === 1 && lx < 3) c = lx === 0 ? O[5] : O[3]; else if (ly === 2 && lx < 3) c = O[1]; }
-        else if (H2(x, y, 63) > 0.994) c = O[2];
+        if (cg > 0.991) { const lx = x & 3, ly = y & 3; if (ly === 1 && lx < 3) c = lx === 0 ? O[5] : O[3]; else if (ly === 2 && lx < 3) c = O[1]; }
+        else if (H2(x, y, 63) > 0.9975) c = O[2];
       }
       if (kind === "pass" && t !== 1 && t !== 0) {
         // the cliffs' shadow lies across the floor at their foot, soft-edged

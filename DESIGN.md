@@ -27,7 +27,7 @@ Six zones of three levels each, then the final boss (its own level, not counted 
 |---|---|---|---|---|---|
 | 1 Volcanic Highlands | highlands, canopy, crown | tribal, fire, life | Newa (Shrine of Kū) | Kapa Wrap | Makani the trader (his stall) |
 | 2 The Archipelago | isles, reef, vents | water, storm | Leiomano | Lauhala Vest | Kamaka the smith (the forge) |
-| 3 (to come) | | glowing water | Koa Blade | Koa Bark Mail | a third islander |
+| 3 The Ancient Ruins | pass, heiau, halls | tribal, water, glowing water | Koa Blade | Koa Bark Mail | Noelani the kākau artist (her tattoo house) |
 | 4 (to come) | | blood | Makau Kaula | Niho Mano Coat | |
 | 5 (to come) | | celestial | Pololū | ʻAhu ʻUla | |
 | 6 (to come) | | stone | Koʻi | Obsidian Guard | |
@@ -47,7 +47,7 @@ elemental weapon usually arrives about half a zone after you first meet its elem
 | Life | vine-lashers, bush snakes, the hydra | Ola Maul | Zone 1 to 2 |
 | Water | crabs, sharks, the spider crab | Tidecutter | Zone 2 |
 | Storm | stingrays, the Storm Ray | Stormcaller | late Zone 2 |
-| Glowing water | (Zone 3) | Glowtide | Zone 3 to 4 |
+| Glowing water | kanapī, lantern jellies, brood nests and mites, Kanapī-Nui | Glowtide | Zone 3 to 4 |
 | Blood | (Zone 4) | Mako Fangs | Zone 4 to 5 |
 | Celestial | (Zone 5) | Starfall | Zone 5 to 6 |
 | Stone | (Zone 6) | Pele's Grip | Zone 6 |
@@ -156,6 +156,8 @@ Health per hero, at one hero:
 | Lau-Poʻo, the hydra (Zone 1) | 640 | Its heads flinch back when struck; one strikes at a time (two once enraged) |
 | Kahu-Ahi, the hive (Zone 1) | 900 | |
 | Pāpaʻi-Loa, the spider crab (Zone 2, L2) | 1450 | Stab volleys, a returning claw sweep when enraged, foam bubbles that burst 3 then 2 |
+| Moʻo-Aliʻi, the guardian lizard (Zone 3, L2) | 1250 | Sheds its tail at half health (the tail, 210, fights on while it rains venom from the temple wall); frantic at a quarter |
+| Kanapī-Nui, mother of the brood (Zone 3, L3) | 2000 | Tunnels and bursts up; rears and strikes; rings and closes; calls her brood at 60% and 25%; bursts up three times in a row at the end |
 | Kai-Uila, the Storm Ray (Zone 2, L3) | 2400 | Rings, called bolts, chain lightning, a dive and eruption, sweeps; it splits into a school that shares its health exactly (each ray carries an even share) |
 
 - **Arenas:** a wave's creatures always come in inside the sealed arena, on ground that suits them, drawn in
@@ -163,6 +165,19 @@ Health per hero, at one hero:
 - **Duel Hall challengers:** Makani 560, Kamaka 900, Kahu Lā 720 health; poise (three quick hits stagger them),
   counters after a dodge or a guard, a lunge, and a second wind at half health.
 - **Koʻi-Lua** was cut by 30% (`POW.lua` 1.4).
+
+## Zone 3 creatures (health before the zone's 1.5 / 1.6 / 1.7)
+Kiʻi Pōhaku 130 (guards from the front, open after a slam), tiki kahuna 72 (take him first: his ward turns three
+blows), moʻo 80 (out of reach on the rock; strike it when it drops), kanapī 70 (untouchable under the floor), lantern
+jelly 50, brood nest 90, mite 14. Ordinary blows take half a heart; the statue's slam and spikes, the boss tongue,
+tail and strikes a whole heart.
+
+## Noelani's motifs (the tattoo house)
+A permanent, small, chosen build on top of armour: three awake at a time, swapped freely; inking each costs shells and
+1 to 3 glowing-water shards once (all eight: 15 shards, which the halls' brood and the market supply). Each boss beaten
+teaches one: Lau (hydra), Ahi (hive), Pāpaʻi (spider crab), Uila (Storm Ray), Moʻo (+1 heart), Kanapī (lifesteal);
+Niho Manō (+6% damage) and Honu (half knockback) she knows already. They are worth about half a tempering level each,
+so they help without outrunning the zone curve.
 
 ## Hale Koa (the dojo)
 The hut grows in phases. The materials that pay for each phase are still to be designed.
