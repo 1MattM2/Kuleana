@@ -140,47 +140,51 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 
 ## Zone 3: the Ancient Ruins
 - **Level 1: The Obsidian Pass.** The old road east through a gorge of black cliffs carved with the works of the
-  people who lived here: temple fronts with stacked Kū-face pillars, statue niches, petroglyph panels, rock-cut
-  stairs, cliff dwellings, a colossal head sunk in the sand. Every carving is weathered stone (`js/sculpt.js`: relit
-  as relief, pitted, grimed, cracked, lichened). Pennant ropes overhead, slow in the lulls, streaming in the gusts.
-  Fights: the Court of Statues, the Cliff Village, and the Gate of Kū (the Koa Blade).
+  people who lived here, cut as true relief (`js/friezes.js`, `js/sculpt.js`): temple fronts with pilasters of Kū
+  faces and roots hanging over them, niches where a seated ancestor is carved in the back wall, story panels (the
+  voyaging canoe under the stars, a war procession, the shark and the turtle, Kū with his arms raised) in niho
+  borders with ochre in the cuts, rock-cut stairs, cliff dwellings, and a colossal head toppled on its cheek with a
+  fire of offerings burning in its mouth. Pennant ropes overhead, slow in the lulls, streaming in the gusts. Fights:
+  the Court of Statues, the Cliff Village, and the Gate of Kū (the Koa Blade).
 - **Level 2: The Great Heiau.** Up the outside of a stepped temple the size of a mountain: seven tiers, stairs at
   alternate ends, a broken tier crossed on a rope bridge, the windward flank, the drummers' west bastion, and the
-  summit court of **ʻIo-nui**, the great hawk (Koa Bark Mail). The temple drops away to a jungle floor in the map
-  itself, as in the Highlands.
-- **Level 3: The Turning Heart.** Inside the heiau, built round an old machine (a sun-clock of stone and brass)
-  that the sorcerer ʻAnāʻanā has taken: warm torchlight in deep shadow, sun shafts through the roof, gears as tall
-  as houses turning in the pits under the walkways, a sun-dial floor ringed with the thirty nights of the moon, his
-  shrines, idol and cords of bone charms. The Gear Pit, the tribe's quarters, the Hall of Strings, the Gallery of
-  Shadows, and his throne room, where Kaʻimi hangs in a cage.
-- **New creatures:** Makini, the gourd-masked champion (the tribe's brute, redrawn: shark-tooth war club, guard,
-  hook, slam, heaved slabs, the charge); the kahuna (white kapa and a kāhili: wards a fighter, calls down pillars of
-  sun, spins up storms of burning feathers, sweeps a sun-lance, blinks away throwing feathers); Kiʻi Huli (a stone
-  statue until you come close: then it splits open on brass gears, unfolds four legs, raises its head on a neck,
-  scuttles, scythes, slams and sends spikes); the Kāhuli (a giant tree snail on the cliffs and temple faces: slime
-  that slows, a rolling ricocheting shell, dizzy and open after); ʻiole rats in packs; the huila (a rolling gear
-  wheel that ricochets and topples); Kiʻi Lewa (the sorcerer's marionettes on strings: blade whirls, dropped from
-  above, crawling once cut low); Aka (shadows that can't be touched in the dark: keep to the light).
-- **Bosses:** ʻIo-nui (hops, cocks its head, pecks and beats the wind at you; in the air out of reach, watch its
-  shadow: dives, feather volleys, dropped stones; whirlwinds below half, chained dives below a quarter).
-  ʻAnāʻanā, the sorcerer (a man not much taller than you: staff combos with a hex-ring slam, blink strikes, bone
-  spikes, spiralling soul-fire, hex circles, clockwork kiʻi raised from the floor, shades of himself below 60%, the
-  death prayer below 30%, after which he falls spent).
-- Set aside for later zones (code kept, not used): the moʻo and Moʻo-Aliʻi, restyled as Gila monsters (Zone 5);
-  Kanapī-Nui and the Halls of the Brood map (`D.halls`); the lantern jelly; Noelani (`js/stash`).
+  summit court where **Kiʻi Huli-nui**, the temple's guardian, wakes (Koa Bark Mail). The temple drops away to a
+  jungle floor in the map itself, as in the Highlands. Kāhuli snails cling low on the walls, head-up, and start on
+  you the moment they see you.
+- **Level 3: The Heart of the Heiau.** The ancient inner temple, built from the user's own tile sheet
+  (`tools/templegen.py`, `js/temple.js`): black stone and the old orange stone of the inner rooms side by side,
+  carved friezes and glaring faces in the walls, great torches on carved posts and torches on the walls (their light
+  flickers; the dark between is deep), ʻanuʻu oracle towers and lele offering stands, kiʻi totems, pillars, a
+  golden altar. The Hall of Kiʻi, the Dark Between (the spirits' place), the Pens of Puaʻa-hao, the Court of the
+  ʻAnuʻu, and the throne of ʻAnāʻanā, where Kaʻimi hangs in a cage. (The old gear version is kept as `gearheart`.)
+- **Creatures:** the tiki warriors; Makini the champion and the kahuna repainted as carved tiki like the spearman
+  and darter (`tools/tikigen.py`), the kahuna now crowned with a sunburst (from the user's concept); Kiʻi Huli (a
+  stone statue that splits open on brass gears and scuttles at you: chains of blade swipes up close, backs off to
+  send its spikes); the Kāhuli; Aka, the spirit (dark violet smoke with two death sickles: untouchable in the dark,
+  reaps in chains, throws a returning sickle, sinks and rises behind you, whirls); Puaʻa-hao, the iron boar (charge,
+  gore, stamp, steam).
+- **Bosses:** Kiʻi Huli-nui, the temple's guardian (the clockwork of the statues grown giant: the temple's face on a
+  ratcheting neck, eight legs, arms of lazy-tongs that shoot out in zigzags, sweeps, a stomp of spike lines, rolling
+  saw-gears; below half it sheds its stone, its face splits on a brass face of many eyes, and six forking arms bloom
+  in a turning star). ʻAnāʻanā, the witch doctor (in kapa with a staff of skulls; every wound he deals feeds him:
+  the curse, the shadow rite with spirits beside him, the death prayer).
+- Set aside for later zones (code kept, not used): ʻIo-nui the hawk (`js/stash/ionui.js`); the moʻo and Moʻo-Aliʻi,
+  restyled as Gila monsters (Zone 5); Kanapī-Nui and the Halls of the Brood map (`D.halls`); the lantern jelly; the
+  ʻiole, the huila and Kiʻi Lewa; Noelani (`js/stash`).
 - Maps: `tools/zone3gen.py`. Art: `js/ruins3.js`, `js/heart.js`, `js/sculpt.js`.
 
 ## Zone 4: the Glowing Deep
-- **Level 1: The Starwater Caves.** Obsidian caves under the island chain, painted like the Star Cave: blue-black
-  rock catching the pools' glow, wet basalt floors, the old obsidian tiles with their glowing inlay. Pools of
-  glowing water all along the way, painted live like the Star Cave's (strokes laid along a turning current, light
-  running down them). The way crosses the water: you wade, and in the water you can be reached. The Drip Chamber,
-  THE WADING GALLERY (tiger sharks in the channel), THE STAR POOL (a drowned causeway between the jellies), the Brood
-  Hollows, THE MOTHER POOL.
-- **Creatures:** the lion's mane jellyfish (vast: a scalloped crimson and gold bell, frilled oral arms and a mane of
-  fifty tentacles trailing its length many times; it drifts in the deep pools as a silhouette under the light, its
-  mane stings in the water, it lashes the mane at you and lets go rings of light; strike it from the water), tiger
-  sharks, and the brood: mites, their nests, the kanapī centipedes.
+- **Level 1: The Starwater Caves.** Obsidian caves under the island chain, painted like the Star Cave: tall
+  blue-black walls catching the pools' glow (bare rock, no moss), wet basalt floors. Pools of glowing water all
+  along the way, painted live like the Star Cave's (strokes laid along a turning current, light running down them).
+  Every pool can be waded, and in the water you can be reached. The Drip Chamber, THE WADING GALLERY (tiger sharks
+  in the channel), THE STAR POOL, the Brood Hollows (an infested place round a great hive), THE MOTHER POOL.
+- **Creatures:** the lion's mane jellyfish (a rim-lit crimson and gold bell, lace oral arms, and a mane of eight
+  frilled ribbons rippling on one wave with light running down them, glowing so it shows across the pool: it
+  sweeps the mane round, blooms it out in a ring of light and hangs spent after, surges at you; strike it from the
+  water), tiger sharks, and the brood: mites (a bite that lands latches on and rides you: a dodge or two hits throw
+  it off), their nests and hives (mites trickle out while they live, and two more spill from the wreck), the kanapī
+  centipedes.
 - Opened by beating the sorcerer. Maps: `tools/zone4gen.py`. Art: `js/glowcave.js`; creatures: `js/deepfoes.js`.
 
 ## Kaʻimi's workshop and Manu
@@ -265,21 +269,26 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 | `js/zone3.js` | Zone 3 level definitions (generated) |
 | `js/ruins3.js` | Zone 3 stone and carvings, props, pools, the air; the ruins painter for Zones 3 and 4 |
 | `js/sculpt.js` | Weathered stone: carvings relit as relief, aged; Kū faces cut as true relief |
-| `js/heart.js` | The Turning Heart's art: walls, gears in the pits and bays, the dial floor, shrines, props |
+| `js/heart.js` | The old gear Heart's art (kept for `gearheart`): props shared with the new Heart (lamps, the cage) |
+| `js/temple.js` | The Heart of the Heiau: the user's temple tiles, black and orange stone, torches, shrines, props |
+| `js/templefoes.js` / `js/templeart.js` | The sun kahuna, Aka the spirit, Puaʻa-hao, ʻAnāʻanā, drawn from the user's art (`tools/templegen.py`) |
+| `js/friezes.js` | Carvings as true relief: story panels, ancestor niches, pilasters, the toppled colossus |
+| `js/guardian.js` | Kiʻi Huli-nui, the Heiau's guardian |
+| `js/tikiart.js` | Makini and the kahuna as carved tiki (`tools/tikigen.py`) |
 | `js/glowcave.js` | The Glowing Deep's caves and Star-Cave pools |
 | `js/folk.js` | The figure painter for the new people and creatures: flat clusters, ink, a limb rig |
 | `js/tribe.js` | Makini (the brute) and the kahuna |
 | `js/clockwork.js` | Kiʻi Huli, the clockwork statue |
-| `js/heiau.js` | The Kāhuli and ʻIo-nui |
-| `js/heartfoes.js` | ʻIole, the huila, Kiʻi Lewa, Aka |
+| `js/heiau.js` | The Kāhuli |
+| `js/heartfoes.js` | ʻIole, the huila, Kiʻi Lewa (set aside); Aka's first form (redrawn in `js/templefoes.js`) |
 | `js/sorcerer.js` | ʻAnāʻanā, the sorcerer |
 | `js/deepfoes.js` | The lion's mane jellyfish |
-| `js/enemies4.js` | The brood (kanapī, nests, mites); the moʻo (set aside) |
+| `js/enemies4.js` | The brood (kanapī, nests, hives, mites that latch on); the moʻo (set aside) |
 | `js/enemies5.js` | Set aside for later zones: Moʻo-Aliʻi (the Gila) and Kanapī-Nui |
 | `js/workshop.js` | Kaʻimi's workshop: the island building, its interior, Kaʻimi |
 | `js/manu.js` | Manu, the clockwork bird |
 | `tools/zone4gen.py` / `js/zone4.js` | Zone 4 maps (generated) |
-| `js/stash/` | Set aside, not loaded: Noelani's house and motifs |
+| `js/stash/` | Set aside, not loaded: Noelani's house and motifs, ʻIo-nui the hawk |
 | `js/title.js` | Title screen and save slots |
 | `js/enemies2.js` | Zone 1 levels 2–3 creatures: bush snake, stampede runner, fire gecko, fire-dancer, the hydra and the Bonfire Hive |
 | `js/enemies.js` | Highlands creatures: AI, per-pixel bodies (verlet vine, flame wisp, carved tiki masks), projectiles |

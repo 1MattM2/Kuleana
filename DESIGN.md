@@ -156,8 +156,8 @@ Health per hero, at one hero:
 | Lau-Poʻo, the hydra (Zone 1) | 640 | Its heads flinch back when struck; one strikes at a time (two once enraged) |
 | Kahu-Ahi, the hive (Zone 1) | 900 | |
 | Pāpaʻi-Loa, the spider crab (Zone 2, L2) | 1450 | Stab volleys, a returning claw sweep when enraged, foam bubbles that burst 3 then 2 |
-| ʻIo-nui, hawk of the summit (Zone 3, L2) | 1200 | Out of reach in the air (its shadow shows where); open after each dive; whirlwinds below 55%, chained dives below 25% |
-| ʻAnāʻanā, sorcerer of the Heart (Zone 3, L3) | 1500 | Blinks (untouchable while gone); clockwork kiʻi raised from the floor (2, then 3); shades below 60% (40 each, scatter at a blow); the death prayer below 30%, then spent (blows land ×1.6) |
+| Kiʻi Huli-nui, guardian of the Heiau (Zone 3, L2) | 1400 | Untouchable while it wakes; open after a stomp, venting (×1.6); below 50% it contorts: six forking arms, fans of three, the bloom |
+| ʻAnāʻanā, sorcerer of the Heart (Zone 3, L3) | 1500 | Life-drain: 20 health back per point of damage he (or his spells) deal, a fixed amount so it is fair at any number of heroes; darters called from the floor; below 66% spirits beside him; below 33% the death prayer, then spent (×1.6) |
 | Kai-Uila, the Storm Ray (Zone 2, L3) | 2400 | Rings, called bolts, chain lightning, a dive and eruption, sweeps; it splits into a school that shares its health exactly (each ray carries an even share) |
 
 - **Arenas:** a wave's creatures always come in inside the sealed arena, on ground that suits them, drawn in
@@ -169,14 +169,14 @@ Health per hero, at one hero:
 ## Zone 3 creatures (health before the zone's 1.5 / 1.6 / 1.7)
 Makini 188 (guards from the front), Kiʻi Huli 140 (its stone halves turn blows from the front; open after a slam,
 ×1.6), the kahuna 96 (take him first: his ward turns three blows; his sunfall calls 3 pillars with his tribe near,
-5 alone), the Kāhuli 85 (×0.35 while rolling, ×1.6 dizzy after), ʻiole 14, the huila 110 (×0.3 rolling, ×1.7 when
-it has fallen flat), Kiʻi Lewa 76 (untouchable while yanked up; falls and crawls below 40%), Aka 64 (untouchable in
-the dark, solid in the light or while it strikes). Ordinary blows take half a heart; slams, spikes, the sunfall, the
+5 alone), the Kāhuli 85 (×0.35 while rolling, ×1.6 dizzy after), Aka the spirit 92 (untouchable in the dark, solid in the
+light or while it strikes), Puaʻa-hao 170 (×1.6 dazed after charging into a wall). Ordinary blows take half a heart; slams, spikes, the sunfall, the
 sun-lance, the rolling shell and wheel, the dive and the sorcerer's heavy blows a whole heart.
 
 ## Zone 4 creatures (health before the zone's 1.85)
-The lion's mane jellyfish 340 (aquatic: struck only from the water; its mane stings half a heart, the lash a whole
-heart), tiger sharks 120, kanapī 70, nests 90, mites 14.
+The lion's mane jellyfish 360 (aquatic: struck only from the water; its ribbons sting half a heart, the sweep and
+surge a whole heart; ×1.5 spent after a bloom), tiger sharks 120, kanapī 70, nests 90, hives 320, mites 26 (a mite
+latched on slows your feet and blows by 10% each, 30% at most; a dodge or two hits throw it off).
 
 ## Kaʻimi's Manu (the clockwork bird)
 One kit worn at a time, each tuned three times: Striker (5/7/10 damage every 1.8/1.45/1.15s, about 3 to 9 damage a
