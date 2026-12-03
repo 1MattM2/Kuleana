@@ -30,7 +30,7 @@
   // which creatures carry which element (more classes arrive with later lands)
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
-    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow",
+    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", hive: "glow", mite: "glow", kanapinui: "glow",
     kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", puaa: "fire", anaana: "blood", anaanashade: "blood", lionsmane: "glow" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
@@ -246,7 +246,8 @@
     kanapi: ["Kanapī, the glowing centipede", "glow", "A crack of light under the floor, until it bursts up. Bites, and coils round you: its glowing body burns to touch. Roll out of the ring."],
     lantern: ["Lamakū, the lantern jelly", "glow", "A bell of light drifting through the dark halls. Gathers its glow and lets it go in a ring; its tentacles sting anyone beneath it."],
     nest: ["Brood sac", "glow", "The brood's eggs, clinging to the stone. Hatches mites while it lives: break it first."],
-    mite: ["Brood mite", "glow", "Small and quick. Zigzags in, crouches, and pounces."],
+    mite: ["Brood mite", "glow", "Small, quick and hungry. Zigzags in, crouches, and pounces; a bite that lands latches on, and it rides you biting, each one slowing your feet and your blows (three at most). Dodge to throw them all off, or strike one twice."],
+    hive: ["Brood hive", "glow", "Nest built on nest into one great swelling mass, where the brood has taken a place for its own. Mites pour out of it while it lives; break it and more spill from the wreck."],
     mooalii: ["Moʻo-Aliʻi, the guardian lizard", "water", "The great moʻo of the heiau's summit. Venom, a tongue like a spear, a tail that sweeps the court; wounded, it sheds its tail, which fights on, and climbs the temple to rain venom down. Boss of the Great Heiau."],
     kanapinui: ["Kanapī-Nui, mother of the brood", "glow", "A centipede the length of a hall, glowing. Tunnels under the flooded floor and bursts up, rears and strikes, rings the hall with her body, calls her brood. Boss of the Halls of the Brood."],
   };

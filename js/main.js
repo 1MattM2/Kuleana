@@ -1003,9 +1003,12 @@
     if (TOUCH && TouchPad.mag > 0) { ix = TouchPad.x; iy = TouchPad.y; run = TouchPad.mag > 0.85; }
     player.moving = ix !== 0 || iy !== 0;
     if (player.moving) player.moveA = Math.atan2(iy, ix);
+    // brood mites latched on you: a tenth slower on your feet and in your blows for each (three at most)
+    const latch = scene === "level" && Enemies.latchSlow ? Enemies.latchSlow() : 0;
+    Combat.atkMul = 1 - latch;
     if (player.moving) {
       hintTimer = Math.min(hintTimer, 4);
-      const gs = Gear.stats(), len = Math.hypot(ix, iy), sp = (run ? 140 : 90) * dt * gs.speed * (scene === "level" && !gs.waterWalk ? Level.slowAt(player.x, player.y) : 1);
+      const gs = Gear.stats(), len = Math.hypot(ix, iy), sp = (run ? 140 : 90) * dt * gs.speed * (scene === "level" && !gs.waterWalk ? Level.slowAt(player.x, player.y) : 1) * (1 - latch);
       const dx = (ix / len) * sp, dy = (iy / len) * sp;
       // the Kea (plasma) cloth: a trail of white light behind you, flecked with every element's colour
       if (gs.trail && Combat.clock - (player.trailT || 0) > (run ? 0.05 : 0.08)) { player.trailT = Combat.clock; Combat.after.push({ x: player.x, y: player.y, dir: player.dir, t0: Combat.clock, ghost: true, col: "#ffffff", long: 1 }); Combat.addPart({ x: player.x + (Math.random() - 0.5) * 10, y: player.y - 4 - Math.random() * 20, vx: (Math.random() - 0.5) * 10, vy: -12, drag: 1, life: 0.6, col: ["#ffffff", "#f2b45e", "#7ad860", "#5ab8ff", "#c8b4ff", "#ff5a6a"][(Math.random() * 6) | 0], size: 1, kind: "spark", glow: true }); }
