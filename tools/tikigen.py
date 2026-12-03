@@ -163,11 +163,11 @@ def brute():
             q = ell(ex, 19.5, 5.2, 3.6, x, y)
             if q > 1: return None
             if y < 18 and (y - 15) < (11 - abs(x + 0.5 - cx)) * 0.34: return None
-            if q > 0.62: return (('wood', {'tone': -0.42}), -0.7)
-            qi = ell(ex + 0.6, 19.6, 3.0, 2.0, x, y)
-            if qi < 0.42: return (('flat', {'c': (8, 3, 10)}), -0.3)
-            if qi <= 1.0: return (('ramp', {'R': SHELL, 'v': 0.82 if (x < ex and y < 20) else 0.6, 'k': 0.3, 'j': 0.4}), -0.2)
-            return (('wood', {'tone': -0.5}), -0.8)
+            if q > 0.7: return (('wood', {'tone': -0.5}), -0.7)
+            qi = ell(ex + (0.8 if ex < cx else -0.8), 19.8, 2.0, 1.3, x, y)
+            if qi < 0.35: return (('flat', {'c': (255, 236, 200)}), -0.3)                 # a white-hot core
+            if qi <= 1.0: return (('ramp', {'R': RED, 'v': 0.95 if qi < 0.7 else 0.7, 'k': 0}), -0.3)   # the burning pupil
+            return (('flat', {'c': (14, 4, 6)}), -0.9)                                    # the socket, black
         carve(eye)
     # the nose: broad, flat, flaring to two great nostrils
     def nose(x, y):
@@ -185,6 +185,14 @@ def brute():
             t = (y - 23) / 6.0
             if 0 <= t <= 1 and abs((x + 0.5 - cx) - sgn * (6.5 + t * 4.0)) < 0.8: return (('wood', {'tone': -0.38}), -0.3)
     carve(cheeks)
+    def warpaint(x, y):
+        dx = x + 0.5 - cx
+        for sgn in (-1, 1):
+            for k in range(3):
+                x0 = sgn * (8.5 + k * 1.6)
+                if 21 <= y <= 27 and abs(dx - (x0 + sgn * (y - 21) * 0.35)) < 0.6: return (('ramp', {'R': RED, 'v': 0.55 - (y - 21) * 0.04, 'k': 0}), 0.45)
+        if 9 <= y <= 36 and C.mat[y][x] and C.mat[y][x][0] == 'wood' and vnoise(x * 0.8, y * 0.08, 21) > 0.8: return (('wood', {'tone': -0.4}), C.ht[y][x])   # char in the grain
+    carve(warpaint)
     # the mouth: the war god's grimace, stretched nearly ear to ear, lips rolled out, both rows of teeth bared
     # and the tongue thrust out
     def mouth(x, y):
@@ -192,9 +200,12 @@ def brute():
         q = ell(cx, 31.5, 12.4, 4.6, x, y)
         if q > 1.0: return None
         if q > 0.66: return (('wood', {'tone': 0.12 if y < 31 else 0.0}), 1.1)          # the lips, rolled out
-        if 28.6 < y + 0.5 < 30.6 and abs(dx) < 9.5: return (('ramp', {'R': SHELL, 'v': 0.7 if (x % 2) else 0.45, 'k': 0.2}), 0.4) if (x % 2 or abs(dx) > 8) else (('flat', {'c': (40, 14, 12)}), 0.2)
-        if 32.6 < y + 0.5 < 34.4 and abs(dx) < 9.0: return (('ramp', {'R': SHELL, 'v': 0.55 if (x % 2 == 0) else 0.4, 'k': 0.2}), 0.4) if (x % 2 == 0 or abs(dx) > 8) else (('flat', {'c': (40, 14, 12)}), 0.2)
-        if abs(dx) < 3.2 and y >= 31: return (('ramp', {'R': RED, 'v': 0.65 if dx < 0 else 0.45, 'k': 0.3}), 0.5)
+        # fangs from above and below: sharp triangles, the long ones at the corners like a boar's
+        fx = (x + 1) % 3; long_ = abs(dx) > 6.5 and abs(dx) < 8.5
+        top_len = 3.2 if long_ else 2.0; bot_len = 2.8 if long_ else 1.6
+        if abs(dx) < 10 and y + 0.5 > 28.4 and y + 0.5 < 28.4 + top_len and abs(fx - 1) <= (28.4 + top_len - (y + 0.5)) * 0.5: return (('ramp', {'R': SHELL, 'v': 0.75 if fx == 0 else 0.5, 'k': 0}), 0.4)
+        if abs(dx) < 9.5 and y + 0.5 < 34.8 and y + 0.5 > 34.8 - bot_len and abs(fx - 1) <= ((y + 0.5) - (34.8 - bot_len)) * 0.5: return (('ramp', {'R': SHELL, 'v': 0.6, 'k': 0}), 0.4)
+        if abs(dx) < 3.2 and y >= 31: return (('ramp', {'R': RED, 'v': 0.55 if dx < 0 else 0.35, 'k': 0.3}), 0.5)
         return (('flat', {'c': (40, 14, 12) if abs(dx) < 7 else (24, 8, 9)}), -0.6)
     carve(mouth)
     # the ears: flat carved spirals at the sides of the mask
@@ -213,7 +224,10 @@ def brute():
             if abs(dx) <= 10.5 + (y - 37) * 0.1:
                 C.set(x, y, ('wood', {'form': -0.2 * dx / 11 - 0.12}), 0.3)
     def kakau(x, y):
-        if 38 <= y <= 40:
+        dx = x + 0.5 - cx
+        if y == 37 and abs(dx) < 10: return (('flat', {'c': (34, 18, 14)}), 0.3)                                  # the cord
+        if 38 <= y <= 40 and abs(dx) < 10 and (x % 2 == 0) and (y - 38) <= (1 if abs(dx) < 6 else 0): return (('ramp', {'R': SHELL, 'v': 0.7 - (y - 38) * 0.15, 'k': 0}), 0.8)   # teeth
+        if 38 <= y <= 40 and False:
             f = (x % 4)
             if (y - 38) >= abs(f - 1.5) - 0.5 and abs(x + 0.5 - cx) < 10: return (('dwood', {'tone': -0.25}), -0.2)
     carve(kakau)

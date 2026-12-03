@@ -78,6 +78,8 @@
     // the slab torn out of the ground, lifted over the head
     const slab = st === "windToss" ? Math.min(1, u / 0.4) : 0;
     const R = drawIdol(e, ctx, x, y, t, fl, D, toWorld(th, f), { sx, sy, rot, lift, out, bob, step: M.mv ? Math.sin(M.ph) : 0, spring: M.spring + (st === "hook" ? -f * 2 : 0) });
+    // the burning eyes (they glow; brighter as he winds up a blow)
+    if (g) { const mir = f === D.faceSprite ? 1 : -1, X0 = Math.round(x), Y0 = Math.round(y - bob), hot = st.startsWith("wind") || st === "charge"; for (const ex of [13.5, 26.5]) { const px = X0 + mir * (ex - D.w / 2) * sx, py = Y0 - (D.h - 24.8) * sy; E.lib.glow(g, px, py, hot ? 12 : 8, "255,90,40", hot ? 0.7 : 0.45); } }
     if (slab > 0) {
       const SX = Math.round(x - 13), SY = Math.round(y - D.h * sy - 6 - slab * 10), SO = PAL.R.soil, RU = PAL.R.ruin, c = PAL.css;
       ctx.fillStyle = c(PAL.INK); ctx.fillRect(SX - 1, SY - 1, 28, 12);
