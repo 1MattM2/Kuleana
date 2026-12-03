@@ -187,6 +187,7 @@
     const pw = great ? 18 : 16, top = great ? 30 : 34;
     const pils = great ? [10 + pw / 2, w * 0.3, w * 0.7, w - 10 - pw / 2] : [9 + pw / 2, w - 9 - pw / 2];
     pils.forEach((cx, i) => totem(P, cx, top, h - 4, pw, S, i * 7));
+    const pilasters = window.Friezes ? pils.map((cx, i) => [cx, Friezes.pilaster(pw, h - 4 - top, i * 7 + w)]) : [];
     // the cornice: a dressed beam across the top, niho cut into its face
     nihoBand(P, 5, w - 6, top - 10, 8, S);
     for (let x = 4; x < w - 4; x++) { P.set(x, top - 11, S[5]); P.set(x, top - 2, S[1]); }
@@ -212,10 +213,16 @@
     sunDisc(P, w / 2, top - (great ? 18 : 22), great ? 11 : 8, S, !great);
     // three worn steps up to the threshold
     for (let k = 0; k < 3; k++) for (let x = dx0 - 8 + k * 3; x < dx0 + dw + 8 - k * 3; x++) { P.set(x, h - 1 - k * 2, S[2]); P.set(x, h - 2 - k * 2, S[5 - (k ? 1 : 0)]); }
-    return P.done(false);
+    const out = P.done(false), oc = out.getContext("2d");
+    for (const [cx, img] of pilasters) oc.drawImage(img, Math.round(cx - pw / 2), top);
+    // roots hanging over the cornice
+    const rr = K.rng(w * 3 + h);
+    for (let k = 0; k < 5; k++) { let x = 6 + rr() * (w - 12), y = top - 12; const len = 10 + rr() * 30; for (let s = 0; s < len; s++) { oc.fillStyle = PAL.css(s % 4 === 0 ? PAL.R.koa[1] : (k % 2 ? PAL.R.koa[2] : PAL.R.fern[2])); oc.fillRect(Math.round(x), Math.round(y), 1, 1); x += Math.sin(s * 0.3 + k) * 0.5; y += 1; } }
+    return out;
   }
   // an arched niche, empty but for a plinth (a statue stands in front of it, or did)
   function makeNiche(w, h, R, seed) {
+    if (window.Friezes) return Friezes.niche(w, h, seed);
     const P = painter(w, h), S = P8("ruin"), O = P8("obsidian"), nw = 30, nh = 60, x0 = Math.round(w / 2 - nw / 2), y0 = h - nh;
     for (let y = y0 - 4; y < h; y++) for (let x = x0 - 4; x < x0 + nw + 4; x++) {
       const lx = x - x0, ly = y - y0, ar = ly < nw / 2 ? Math.hypot(lx - nw / 2 + 0.5, ly - nw / 2) : (Math.abs(lx - nw / 2 + 0.5) > nw / 2 ? 99 : 0);
@@ -233,6 +240,7 @@
   }
   // a petroglyph panel: pecked figures on a smoothed face of the rock, paler than the stone around them
   function makeRelief(w, h, R, seed) {
+    if (window.Friezes) return Friezes.panel(w, h, seed);
     const P = painter(w, h), O = P8("obsidian"), S = P8("ruin"), r = K.rng(seed), pw = w - 8, ph = Math.min(52, h - 30), px0 = 4, py0 = h - ph - 18;
     for (let y = py0; y < py0 + ph; y++) for (let x = px0; x < px0 + pw; x++) {
       const e = Math.min(x - px0, px0 + pw - 1 - x, y - py0, py0 + ph - 1 - y) + K.noise(x * 0.3, y * 0.3) * 4;
@@ -844,7 +852,20 @@
   };
   PR.altar = (p, L, o, x, y) => { const img = cached("altar", () => R3.weathered(makeAltar(), 41)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 16, y - 8, x + 16, y + 1]]; };
   PR.kii = (p, L, o, x, y) => { const img = cached("kii" + (p.v || 0), () => R3.weathered(makeKii(p.v || 0), 9 + (p.v || 0))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 9, y - 6, x + 9, y + 1]]; };
-  PR.colossus = (p, L, o, x, y) => { const img = cached("colossus", () => makeColossus(P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 4 - oy)); o.solids = [[x - 30, y - 12, x + 30, y + 2]]; };
+  PR.colossus = (p, L, o, x, y) => {
+    if (window.Friezes) {
+      // the toppled head: a fire of offerings kept burning in its mouth
+      const A = cached("colossus2", () => Friezes.colossus()), img = A.img, X0 = x - img.width / 2, Y0 = y - img.height + 6, FI = PAL.R.fire;
+      o.draw = (ctx, ox, oy, t) => {
+        ctx.drawImage(img, Math.round(X0 - ox), Math.round(Y0 - oy));
+        const mx = Math.round(X0 + A.mouth[0] - ox), my = Math.round(Y0 + A.mouth[1] - oy);
+        for (let k = 0; k < 7; k++) { const fh = 2 + ((t * 13 + k * 1.7) % 5), fx = mx - 4 + k + (k % 2 ? 0 : Math.sin(t * 9 + k)); ctx.fillStyle = PAL.css(FI[1]); ctx.fillRect(Math.round(fx), Math.round(my - fh), 1, Math.ceil(fh)); ctx.fillStyle = PAL.css(FI[3]); ctx.fillRect(Math.round(fx), Math.round(my - fh * 0.6), 1, Math.ceil(fh * 0.5)); if (fh > 4) { ctx.fillStyle = PAL.css(FI[4]); ctx.fillRect(Math.round(fx), Math.round(my - fh), 1, 1); } }
+        if (Math.random() < 0.15) Combat.addPart({ x: X0 + A.mouth[0] + (Math.random() - 0.5) * 6, y: Y0 + A.mouth[1] - 4, vx: (Math.random() - 0.5) * 10, vy: -20 - Math.random() * 20, g: -5, life: 0.8, col: PAL.css(FI[4]), size: 1, kind: "ember", glow: true });
+      };
+      o.solids = [[x - img.width * 0.42, y - 14, x + img.width * 0.42, y + 2]];
+      return;
+    }
+    const img = cached("colossus", () => makeColossus(P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 4 - oy)); o.solids = [[x - 30, y - 12, x + 30, y + 2]]; };
   PR.fallenkii = (p, L, o, x, y) => { const img = cached("fallen", () => makeFallen(P8("ruin"))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 4 - oy)); o.solids = [[x - 24, y - 10, x + 24, y + 2]]; };
   PR.stele = (p, L, o, x, y) => { const img = cached("stele" + (p.v || 0), () => R3.weathered(makeStele(p.v || 0, P8("ruin")), 21 + (p.v || 0))); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 2 - oy)); o.solids = [[x - 6, y - 5, x + 6, y + 1]]; };
   PR.rubble = (p, L, o, x, y) => { const s = p.s || 0, seed = (x * 7 + y * 3) | 0, img = cached("rubble" + s + ":" + (seed % 5), () => R3.weathered(makeRubble(s, P8("ruin"), seed % 5), 31 + seed % 5)); o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height + 3 - oy)); o.solids = [[x - img.width * 0.4, y - img.height * 0.4, x + img.width * 0.4, y + 1]]; };

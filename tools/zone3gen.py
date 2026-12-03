@@ -122,10 +122,10 @@ for y in range(north[90] - 1, north[90] + 3):
     for x in (90, 91, 92): g[y][x] = 'S'
 carv = [
     dict(k='facade', x=11.5, y=north[11], w=7, sub='ancestors'),
-    dict(k='niche', x=25, y=north[25], w=2), dict(k='relief', x=32, y=north[32], w=3),
+    dict(k='niche', x=25, y=north[25], w=2), dict(k='relief', x=32, y=north[32], w=5),
     dict(k='niche', x=45, y=north[45], w=2), dict(k='facade', x=49.5, y=north[49], w=6, sub='kii'), dict(k='niche', x=54.5, y=north[54], w=2),
     dict(k='cutstair', x=64.5, y=north[64], w=4),
-    dict(k='dwelling', x=86.5, y=north[86] - 4, w=4), dict(k='relief', x=91, y=north[91] - 4, w=2), dict(k='dwelling', x=95, y=north[95] - 4, w=3),
+    dict(k='dwelling', x=86.5, y=north[86] - 4, w=4), dict(k='relief', x=91, y=north[91] - 4, w=3.5), dict(k='dwelling', x=95, y=north[95] - 4, w=3),
     dict(k='niche', x=107, y=north[107], w=2),
     dict(k='facade', x=127.5, y=north[127], w=12, sub='great'),
 ]
