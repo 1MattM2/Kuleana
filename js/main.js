@@ -692,7 +692,7 @@
   // ------------------------------------------------------------------ Kaʻimi's slate: Manu's kits
   // Each kit: what it does at each level, its cost to build or tune (shells, and shards of its element), and
   // whether it is the one fitted. The striker comes with the bird.
-  let metKaimi = false;
+  let metKaimi = false, metKawika = false;
   const KAIMI_HELLO = ["Ha! A face that isn't carved. Mahalo, child, mahalo.",
     "I am Kaʻimi. I kept the old machine under the heiau: the sun-clock. Forty years I oiled its gears.",
     "Then he came with his prayers and made me build him kiʻi that walk. I'm sorry for every one of them.",
@@ -1165,7 +1165,13 @@
   function updateInteraction() {
     prompt = null;
     if (scene === "cave") {
+      if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
       if (player.y < Cave.EXIT_Y) goTo("island");
+      // Kawika, in his darkroom on the ledge (once he's free)
+      if (window.Darkroom && Darkroom.near(player.x, player.y)) {
+        prompt = { x: Darkroom.NPC.x, y: Darkroom.NPC.y - 40 };
+        if (pressedE) { if (!metKawika) { metKawika = true; dialog = { name: "Kawika", lines: Darkroom.HELLO, i: 0, start: performance.now() }; } else dialog = { name: "Kawika", lines: Darkroom.CHAT[(Math.random() * Darkroom.CHAT.length) | 0], i: 0, start: performance.now() }; }
+      }
       pressedE = false;
       return;
     }
@@ -1652,11 +1658,14 @@
     Cave.renderWater(actx, ox, oy, LW, LH, t, player);
     Combat.drawGround(actx, ox, oy);
     bctx.clearRect(0, 0, LW, LH);
+    if (window.Darkroom) Darkroom.render(actx, bctx, ox, oy, t, player.y, player.x);
     Cave.renderOverlay(bctx, ox, oy, LW, LH, t);
+    drawPrompt(bctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     hctx.drawImage(caveVignette, 0, 0);
     drawHearts(hctx);
     drawCombatHUD(hctx);
+    const box = drawDialogBox(hctx);
     sctx.imageSmoothingEnabled = false;
     drawMate(ox, oy, t);
     if (!player.dead && Combat.behindHero(player)) Combat.drawWeapon(actx, ox, oy, player, scene === "cave");
@@ -1666,7 +1675,7 @@
     sctx.drawImage(layerB, -sx, -sy, LW * SCALE, LH * SCALE);
     composeFx(ox, oy, sx, sy, true);
     sctx.drawImage(hud, 0, 0, VW * SCALE, VH * SCALE);
-    drawTexts(t, null);
+    drawTexts(t, box);
     drawCombatTexts(SCALE);
   }
 

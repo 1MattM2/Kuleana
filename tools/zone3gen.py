@@ -495,7 +495,7 @@ props = [
     WT(50, 66), WT(55, 66),
     # G: the throne
     *[P('bigtorch', x, y) for (x, y) in ((13, 57), (37, 57), (13, 77), (37, 77))], P('taltar', 25, 59.4), P('ttotem', 20, 58.4), P('ttotem', 30, 58.4),
-    P('cage', 32.5, 60.6), P('candles', 18, 61), P('candles', 32, 61.5), WT(16, 54), WT(34, 54), *[P('tcolumn', x, 66) for x in (12, 38)],
+    P('cage', 32.5, 60.6, who='photog'), P('candles', 18, 61), P('candles', 32, 61.5), WT(16, 54), WT(34, 54), *[P('tcolumn', x, 66) for x in (12, 38)],
 ]
 carv = [dict(k='relief', x=12, y=4, w=3), dict(k='relief', x=26, y=6, w=3), dict(k='relief', x=48, y=3, w=4), dict(k='niche', x=36.5, y=3, w=2), dict(k='niche', x=59.5, y=3, w=2),
         dict(k='relief', x=40, y=32, w=4), dict(k='relief', x=56, y=32, w=4), dict(k='niche', x=83, y=28, w=2), dict(k='relief', x=76, y=62, w=4), dict(k='relief', x=86, y=62, w=3),

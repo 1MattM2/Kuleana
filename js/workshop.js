@@ -34,35 +34,61 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       let col;
       if (y < wallH) {
-        // ʻohe: upright bamboo poles, each round (lit on its left), with a node ring every so often; two rails
-        // of cord-lashed bamboo across them
-        const pw = 7, pole = Math.floor(x / pw), lx = x - pole * pw, node = ((y + ((H2(pole, 1, 3) * 20) | 0)) % 23) === 0;
-        col = lx === 0 ? O[1] : lx === 1 ? GL[4] : lx < 4 ? GL[3] : lx < 6 ? GL[2] : GL[1];
-        if (H2(pole, 2, 3) > 0.7 && lx > 1 && lx < 6) col = lx < 4 ? TA[3] : TA[2];                  // a greener pole here and there
-        if (node) col = lx < 4 ? GL[2] : GL[1];
-        for (const ry of [18, 58]) if (y >= ry && y < ry + 5) { col = y === ry ? GL[4] : y === ry + 4 ? O[1] : GL[3]; if ((x % 28) < 3 && y > ry) col = (y & 1) ? KO[1] : LH[2]; }
-        if (y < 6) col = y === 5 ? O[0] : y < 2 ? KO[4] : KO[2];
-        if (y > wallH - 4) col = y === wallH - 1 ? O[0] : KO[1];
+        // a hale's inside: the back wall thatched with pili grass in overlapping courses (each a fringe of
+        // straws, lit at the top, shadowed under the course above, its lower edge ragged), held by koa posts
+        // carved with bands of notches and lashed with sennit at the head; a footing of fitted lava stone
+        const ST = R.stone.map(pkc), post = x % 72, pl = post < 7, base = wallH - 22;
+        if (y < 7) col = y === 6 ? O[0] : y === 0 ? KO[1] : (x % 40 < 3 ? LH[1] : y < 3 ? KO[4] : KO[3]);
+        else if (pl && y < base) {
+          col = post === 0 || post === 6 ? O[0] : post === 1 ? KO[5] : post < 4 ? KO[4] : KO[2];
+          const band = (y - 10) % 18;
+          if (band < 3 && post > 0 && post < 6) col = band === 1 ? KO[1] : (post + band) % 2 ? KO[2] : KO[5];
+          if (y < 14 && post > 0 && post < 6) col = (y + post) % 3 === 0 ? LH[1] : LH[3];
+        } else if (y >= base) {
+          // the lava-stone footing: rounded blocks, fitted, dark between them
+          const row = Math.floor((y - base) / 8), off = row % 2 ? 9 : 0, bx = Math.floor((x + off) / 18), lx = (x + off) % 18, ly = (y - base) % 8;
+          const tone = H2(bx, row, 41);
+          col = lx === 0 || ly === 0 ? ST[0] : ly === 1 || lx === 1 ? ST[tone > 0.5 ? 3 : 2] : (K.hash2(x, y, 42) > 0.86 ? ST[1] : tone > 0.6 ? ST[2] : ST[1]);
+          if (y >= wallH - 2) col = O[0];
+        } else {
+          const ch = 9, row = Math.floor((y - 7) / ch), ly = (y - 7) % ch, rag = Math.floor(H2(x, row, 43) * 3);
+          const strand = H2(x >> 1, row, 44), lit = ly < 2 ? 2 : ly < 6 ? 1 : 0;
+          col = [GL[1], GL[2], GL[3], GL[4]][Math.max(0, Math.min(3, lit + (strand > 0.7 ? 1 : strand < 0.2 ? -1 : 0)))];
+          if (ly >= ch - 2 + (rag > 1 ? 1 : 0)) col = ly === ch - 1 ? KO[1] : GL[1];
+          if ((x + row * 3) % 5 === 0 && ly > 1 && ly < ch - 2) col = GL[1];
+          // a horizontal purlin lashed across the thatch
+          if (y >= 44 && y < 48) col = y === 44 ? KO[4] : y === 47 ? O[0] : KO[2];
+        }
       } else if (x < 10 || x >= W - 10) {
         col = x === 9 || x === W - 10 ? O[0] : (x % 10) < 2 ? KO[1] : KO[2];
       } else if (y >= doorY) {
         const inDoor = x > N.DOOR.x0 && x < N.DOOR.x1;
         col = inDoor ? (y > doorY + 4 ? pkc([60, 40, 26]) : KO[2]) : y === Math.ceil(doorY) ? O[0] : KO[2];
       } else {
-        // the floor: packed red earth, swept smooth (broad soft patches of tone, edges dithered); drifts of
-        // sawdust and curled shavings under the bench and the lathe; a dropped gear or two
-        // fine grain: small clods of tone (three of the soil ramp), a few pebbles, faint drag marks of a broom
-        const n = K.noise(x / 7, y / 7) * 0.7 + K.noise(x / 31 + 5, y / 31) * 0.3, q = B(x, y) * 0.12;
-        col = n + q > 0.66 ? SO[4] : n + q > 0.36 ? SO[3] : SO[2];
-        if (H2(x >> 1, y >> 1, 17) > 0.992) col = (x & 1) ? SO[5] : SO[1];
-        if ((y + Math.round(K.noise(x / 40, 3) * 6)) % 11 === 0 && K.noise(x / 18, y / 60) > 0.6) col = SO[2];
+        // the floor: koa planks running across the room, each its own tone, the grain drawn along it, the
+        // seams staggered and pegged; a great lauhala mat (woven on the diagonal, a border of kapa red) in the
+        // middle; shavings curled under the bench and the lathe
+        const ph = 11, prow = Math.floor((y - wallH) / ph), pyy = (y - wallH) % ph, seamAt = Math.floor(H2(prow, 1, 51) * 70), plen = 96;
+        const pid = Math.floor((x + seamAt) / plen), px2 = (x + seamAt) % plen, ptone = H2(pid, prow, 52);
+        const grain = K.noise((x + seamAt) / 26 + pid * 3, prow * 2 + pyy * 0.18);
+        col = ptone > 0.66 ? KO[4] : ptone > 0.3 ? KO[3] : KO[2];
+        if (grain > 0.68) col = ptone > 0.66 ? KO[5] : ptone > 0.3 ? KO[4] : KO[3];
+        else if (grain < 0.3) col = ptone > 0.66 ? KO[3] : KO[2];
+        if (pyy === 0) col = KO[0]; else if (pyy === 1) col = ptone > 0.5 ? KO[5] : KO[4];
+        if (px2 === 0) col = KO[0];
+        if ((px2 === 3 || px2 === plen - 4) && (pyy === 4 || pyy === 7)) col = KO[1];
+        const mx0 = 5.2 * T, mx1 = W - 5.2 * T, my0 = 6.3 * T, my1 = H - 2.1 * T;
+        if (x >= mx0 && x < mx1 && y >= my0 && y < my1) {
+          const ex = Math.min(x - mx0, mx1 - 1 - x), ey = Math.min(y - my0, my1 - 1 - y), e = Math.min(ex, ey);
+          const wv = ((((x + y) >> 2) & 1) ^ (((x - y + 400) >> 2) & 1)), lane = (x + y) % 4 === 0 || (x - y + 400) % 4 === 0;
+          col = e === 0 ? LH[0] : e === 2 ? KP[1] : e < 4 ? LH[1] : wv ? (lane ? LH[2] : LH[3]) : (lane ? LH[1] : LH[2]);
+          if (e >= 6 && e < 8) col = (x + y) % 3 ? LH[4] : LH[3];
+        }
         const dust = Math.max(Math.max(0, 1 - Math.hypot(x - N.BENCH.x, (y - N.BENCH.y - 6) * 1.8) / 46), Math.max(0, 1 - Math.hypot(x - N.LATHE.x, (y - N.LATHE.y - 4) * 1.8) / 32));
-        if (dust > 0) {
-          const cl = K.noise(x / 3 + 3, y / 3) * 0.6 + dust;
-          if (cl > 0.95) col = (x + y) % 5 === 0 ? GL[3] : GL[4];
-          else if (cl > 0.82 && B(x, y) > 0.1) col = GL[2];
+        if (dust > 0.2 && K.hash2(x, y, 53) > 1 - dust * 0.25) col = (x + y) % 3 ? GL[4] : GL[5];
+        {
           const sx = Math.floor(x / 7), sy = Math.floor(y / 7);
-          if (dust > 0.3 && H2(sx, sy, 31) > 0.93) { const cx2 = sx * 7 + 3, cy2 = sy * 7 + 3, r = Math.hypot(x - cx2, y - cy2), a2 = Math.atan2(y - cy2, x - cx2); if (r > 1.2 && r < 2.2 && a2 > -1.5 && a2 < 2.2) col = GL[5]; }
+          if (dust > 0.3 && H2(sx, sy, 31) > 0.9) { const cx2 = sx * 7 + 3, cy2 = sy * 7 + 3, r = Math.hypot(x - cx2, y - cy2), a2 = Math.atan2(y - cy2, x - cx2); if (r > 1.2 && r < 2.4 && a2 > -1.5 && a2 < 2.4) col = GL[5]; }
         }
         if (H2(x >> 3, y >> 3, 12) > 0.995 && Math.hypot((x & 7) - 3.5, (y & 7) - 3.5) < 2.2) col = (x + y) & 1 ? PAL.pk(PAL.R.brass[4]) : PAL.pk(PAL.R.brass[2]);
         const mx = x - N.ENTRY.x, my = y - (H - 2.1 * T);
@@ -92,66 +118,20 @@
   }
 
   // ---------------------------------------------------------------- Kaʻimi
-  const KF = {};
-  function kFrame(kind, leg, arm) {
-    const key = kind + leg + ":" + arm; if (KF[key]) return KF[key];
-    const R = P(), SK = R.skin, HR = [[184, 178, 170], [214, 208, 198], [240, 236, 228]], KP = R.kapa, BR = R.brass, w = 24, h = 32, cx = 11.5;
-    const side = kind === "side", back = kind === "back", sit = kind === "sit";
-    const img = Ruins.raster(w, h, (x, y) => {
-      const px = x + 0.5 - cx, hx = side ? px - 1.5 : px;
-      // the bun, skewered with two koa pins
-      if (Math.hypot(hx + (side ? -2 : 0), (y - 2.6) * 1.15) < 3.4) return pkc((x + y) % 4 === 0 ? HR[0] : y < 2 ? HR[2] : HR[1]);
-      if ((Math.abs(x - (side ? 10 : 8) - (y - 1) * 0.9) < 0.6 || Math.abs(x - (side ? 16 : 15) + (y - 1) * 0.9) < 0.6) && y < 5) return pkc(R.koa[2]);
-      // the head: white hair framing a brown face; a pearl-shell lens over one eye
-      const hr = Math.hypot(hx / 6.4, (y - 9) / 6);
-      if (hr < 1) {
-        const face = !back && (side ? hx > -1.2 && y > 6.5 : Math.hypot(hx / 5.2, (y - 10.2) / 4.6) < 1 && y > 6.6);
-        if (!face) return pkc(y < 6 && hx < 0 ? HR[2] : (x * 3 + y) % 5 === 0 ? HR[0] : HR[1]);
-        let c = hx < -2 ? SK[2] : SK[3];
-        // the lens: a ring of brass round a disc of pearl shell, a glint in it
-        const lx = side ? 3.2 : 2.6, lens = Math.hypot(hx - lx, y - 9.5);
-        if (lens < 2.2 && (!side || hx > 0)) c = lens > 1.5 ? BR[4] : (x + y) % 3 === 0 ? [250, 250, 240] : [196, 220, 222];
-        else if (!side && Math.abs(hx + 2.6) < 0.6 && y >= 9 && y <= 10) c = y === 9 ? [20, 14, 24] : [40, 28, 40];
-        if (y === 12 && Math.abs(hx - (side ? 3 : 0)) < (side ? 1 : 2) ) c = R.hibiscus[1];               // a wide smile
-        if (y === 8 && !side && Math.abs(hx + 2.6) < 1.2) c = HR[0];                                     // a white brow
-        return pkc(c);
-      }
-      // neck; the dress (a dark kapa) under a cream apron with pockets of tools; brass bangles on the arms
-      if (y >= 14 && y < 16 && Math.abs(hx) < 1.6) return pkc(SK[2]);
-      const armL = !side && Math.abs(px + 5) < 1.3 && y >= 16 && y < 24, armR = !side && Math.abs(px - 5) < 1.3 && y >= 16 && y < 24 - (arm ? 3 : 0);
-      if (sit && arm && Math.abs(px - 5 + (arm > 1 ? 2 : 0)) < 1.3 && y >= 16 && y < 22) return pkc(y === 19 ? BR[5] : SK[3]);
-      if (armL || armR || (side && Math.abs(px - (leg === 1 ? 2 : leg === 2 ? -2 : 0)) < 1.2 && y >= 16 && y < 23)) return pkc(y === 20 ? BR[5] : y === 21 ? BR[3] : px < 0 ? SK[3] : SK[2]);
-      if (y >= 16 && y < 27 && Math.abs(hx) < 3.6 + (y > 21 ? (y - 21) * 0.35 : 0)) {
-        if (back) return pkc(y === 18 ? KP[3] : (x + y) % 4 === 0 ? R.obsidian[3] : R.obsidian[2]);
-        const apron = y >= 17 && Math.abs(hx) < 2.8 + (y > 21 ? (y - 21) * 0.3 : 0);
-        if (apron) {
-          if (y >= 21 && y <= 23 && (Math.abs(hx + 1.4) < 1 || Math.abs(hx - 1.6) < 1)) return pkc(y === 21 ? R.lauhala[1] : R.lauhala[2]);   // pockets
-          if (y === 20 && Math.abs(hx - 1.6) < 0.6) return pkc(R.koa[1]);                                     // a tool's handle sticking up
-          return pkc(y === 17 ? R.lauhala[2] : hx < -1.5 ? R.lauhala[3] : KP[3]);
-        }
-        return pkc(y === 16 ? R.obsidian[1] : hx < 0 ? R.obsidian[3] : R.obsidian[2]);
-      }
-      if (!sit) {
-        const lo = side ? [leg === 1 ? 2.5 : leg === 2 ? -2.5 : 0.5, leg === 1 ? -2.5 : leg === 2 ? 2.5 : -0.5] : [-1.8, 1.8], lift = [leg === 1 ? 1 : 0, leg === 2 ? 1 : 0];
-        for (let k = 0; k < 2; k++) if (y >= 27 - lift[k] && y < 32 - lift[k] && Math.abs(px - lo[k]) < 1.1 + (y === 31 - lift[k] ? 0.6 : 0)) return pkc(SK[2]);
-      } else if (y >= 26 && y < 29 && Math.abs(px) < 6) return pkc(y === 26 ? SK[3] : SK[2]);
-      return 0;
-    }, true);
-    KF[key] = img; return img;
-  }
-  N.portrait = () => kFrame("front", 0, 0);
-  N.duelArt = () => kFrame("front", 0, 0);
+  N.portrait = () => NPCART.frame("kaimi", "front", 0, 0);
+  N.duelArt = () => NPCART.frame("kaimi", "front", 0, 0);
   // her day: at the bench (tapping), at the lathe (turning), at the slate (chalking), oiling the flywheel
   function kaimi() {
-    if (!N.kai) N.kai = { x: N.BENCH.x + 30, y: N.BENCH.y + 8, state: "bench", t: 0, next: 5 + Math.random() * 5, face: -1, look: "sit", walkPh: 0 };
+    if (!N.kai) N.kai = { x: N.BENCH.x - 14, y: N.BENCH.y - 12, state: "bench", t: 0, next: 5 + Math.random() * 5, face: 1, look: "work", walkPh: 0 };
     return N.kai;
   }
   const freeAt = (x, y) => { N.ignoreK = true; const s2 = N.solidAt(x, y) || N.solidAt(x - 5, y) || N.solidAt(x + 5, y); N.ignoreK = false; return !s2; };
   function go(k, x, y, then) { k.state = "walk"; k.tx = x; k.ty = y; k.then = then; k.t = 0; k.stuck = 0; }
-  const SPOTS = { bench: { x: N.BENCH.x + 30, y: N.BENCH.y + 8 }, lathe: { x: N.LATHE.x - 30, y: N.LATHE.y + 8 }, slate: { x: N.SLATE.x, y: N.FLOOR_TOP + 14 }, oil: { x: N.WHEEL.x - 12, y: N.FLOOR_TOP + 14 } };
-  function pick(k) {
-    const r = Math.random();
-    if (r < 0.4) go(k, SPOTS.bench.x, SPOTS.bench.y, "bench");
+  // at the bench she stands behind it, facing the room (the bench hides her legs); she gets there round its end
+  const SPOTS = { bench: { x: N.BENCH.x - 14, y: N.BENCH.y - 12 }, benchWay: { x: N.BENCH.x + 44, y: N.BENCH.y - 12 }, lathe: { x: N.LATHE.x - 30, y: N.LATHE.y + 8 }, slate: { x: N.SLATE.x, y: N.FLOOR_TOP + 14 }, oil: { x: N.WHEEL.x - 12, y: N.FLOOR_TOP + 14 } };
+  function pick(k, notBench) {
+    const r = notBench ? 0.4 + Math.random() * 0.6 : Math.random();
+    if (r < 0.4) go(k, SPOTS.benchWay.x, SPOTS.benchWay.y, "benchWay");
     else if (r < 0.65) go(k, SPOTS.lathe.x, SPOTS.lathe.y, "lathe");
     else if (r < 0.85) go(k, SPOTS.slate.x, SPOTS.slate.y, "slate");
     else go(k, SPOTS.oil.x, SPOTS.oil.y, "oil");
@@ -159,10 +139,10 @@
   function kUpdate(dt, t, px, py) {
     const k = kaimi(); k.t += dt;
     const near = Math.hypot(px - k.x, py - k.y) < 46;
-    if (N.work > 0 && !(k.state === "bench" || (k.state === "walk" && k.then === "bench"))) go(k, SPOTS.bench.x, SPOTS.bench.y, "bench");
+    if (N.work > 0 && !(k.state === "bench" || (k.state === "walk" && (k.then === "bench" || k.then === "benchWay")))) go(k, SPOTS.benchWay.x, SPOTS.benchWay.y, "benchWay");
     if (k.state === "walk") {
       const dx = k.tx - k.x, dy = k.ty - k.y, d = Math.hypot(dx, dy), sp = (N.work > 0 ? 100 : 60) * dt;
-      if (d < 2) { k.state = k.then; k.t = 0; k.next = 4 + Math.random() * 6; k.moving = false; }
+      if (d < 2) { if (k.then === "benchWay") go(k, SPOTS.bench.x, SPOTS.bench.y, "bench"); else if (k.then === "leaveBench") pick(k, true); else { k.state = k.then; k.t = 0; k.next = 4 + Math.random() * 6; k.moving = false; } }
       else {
         const mx = (dx / d) * Math.min(sp, d), my = (dy / d) * Math.min(sp, d); let moved = false;
         if (freeAt(k.x + mx, k.y)) { k.x += mx; moved = true; } if (freeAt(k.x, k.y + my)) { k.y += my; moved = true; }
@@ -171,10 +151,10 @@
       }
     } else {
       k.moving = false;
-      k.look = k.state === "bench" ? "sit" : k.state === "slate" || k.state === "oil" ? "back" : k.state === "lathe" ? "side" : "front";
+      k.look = k.state === "bench" ? "work" : k.state === "slate" || k.state === "oil" ? "back" : k.state === "lathe" ? "side" : "front";
       if (k.state === "lathe") k.face = 1;
-      if (k.t > k.next && N.work <= 0 && !near) pick(k);
-      if (near && !(k.state === "bench" && N.work > 0)) { if (k.look !== "sit") k.look = "front"; k.face = px >= k.x ? 1 : -1; }
+      if (k.t > k.next && N.work <= 0 && !near) { if (k.state === "bench") go(k, SPOTS.benchWay.x, SPOTS.benchWay.y, "leaveBench"); else pick(k); }
+      if (near && !(k.state === "bench" && N.work > 0)) { if (k.look !== "work") k.look = "front"; k.face = px >= k.x ? 1 : -1; }
     }
     N.NPC = { x: k.x, y: k.y };
     return k;
@@ -264,10 +244,10 @@
     draws.push({ y: k.y, f: (c) => {
       const X = Math.round(k.x - ox), Y = Math.round(k.y - oy);
       c.fillStyle = "rgba(10,12,16,0.3)"; c.beginPath(); c.ellipse(X, Y, 7, 2.5, 0, 0, Math.PI * 2); c.fill();
-      const leg = k.moving ? 1 + (Math.floor(k.walkPh / Math.PI) % 2) : 0, working = (k.look === "sit" && k.state === "bench") || k.state === "lathe" || k.state === "slate" || k.state === "oil";
-      const rate = N.work > 0 ? 11 : 4, arm = working ? (Math.sin(t * rate) > 0 ? 1 : 2) : 0;
-      const img = kFrame(k.look === "sit" ? "sit" : k.look === "side" ? "side" : k.look === "back" ? "back" : "front", leg, arm);
-      c.save(); c.translate(X, Y + (k.look === "sit" ? 3 : 0)); c.scale(k.face < 0 ? -1 : 1, 1); c.drawImage(img, -12, -31); c.restore();
+      const leg = k.moving ? 1 + (Math.floor(k.walkPh / Math.PI) % 2) : 0, working = (k.look === "work" && k.state === "bench") || k.state === "lathe" || k.state === "slate" || k.state === "oil";
+      const rate = N.work > 0 ? 11 : 4, bob = working && Math.sin(t * rate) > 0.2 ? 1 : 0;
+      const img = NPCART.frame("kaimi", k.look === "work" ? "work" : k.look === "side" ? "side" : k.look === "back" ? "back" : "front", leg, 0);
+      c.save(); c.translate(X, Y + bob); c.scale(k.face < 0 ? -1 : 1, 1); c.drawImage(img, -12, -31); c.restore();
       if ((N.work > 0 && k.state === "bench") || (k.state === "bench" && Math.random() < 0.03)) if (Math.random() < 0.5) N.sparks.push({ x: N.BENCH.x + (Math.random() - 0.5) * 10, y: N.BENCH.y - 20, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 50, life: 0.45 });
     } });
     for (const d of draws.sort((a, b) => a.y - b.y)) d.f(d.y < py ? actx : bctx);
@@ -284,39 +264,50 @@
   function bakeExterior() {
     const w = 120, h = 104, R = P(), [cv, c] = K.canvas(w, h);
     const GL = R.glyph, KO = R.koa, ST = R.stone, KP = R.kapa;
+    const LH = R.lauhala, O = R.obsidian;
     const img = Ruins.raster(w, h, (x, y) => {
-      // a footing of fitted stones
-      if (y >= h - 9) { if (x < 8 || x > w - 9) return 0; const row = y > h - 5 ? 1 : 0, lx = (x + row * 6) % 12; return pkc(y === h - 9 ? ST[4] : lx === 0 || y === h - 5 ? ST[1] : H2(Math.floor((x + row * 6) / 12), row, 5) > 0.5 ? ST[3] : ST[2]); }
-      // walls of upright bamboo, lashed across twice with cord
-      const wallTop = 44;
-      if (y >= wallTop && y < h - 9 && x >= 14 && x < w - 14) {
-        const dx = x - w / 2;
-        if (Math.abs(dx) < 10 && y > wallTop + 10) return pkc(Math.abs(dx) > 8 ? KO[1] : y < wallTop + 14 ? [40, 28, 22] : [56, 38, 28]);   // the open door, dark inside
-        const pole = Math.floor((x - 14) / 6), lx = (x - 14) % 6;
-        let col = lx === 0 ? R.obsidian[1] : lx === 1 ? GL[4] : lx < 4 ? GL[3] : GL[2];
-        if ((y + ((H2(pole, 1, 3) * 20) | 0)) % 17 === 0) col = GL[1];
-        if (y === wallTop + 9 || y === wallTop + 33) col = lx < 2 ? KO[1] : R.lauhala[2];
+      // the paepae: a platform of rounded lava stones the house stands on
+      if (y >= h - 10) {
+        if (x < 6 || x > w - 7) return 0;
+        const row = y >= h - 5 ? 1 : 0, off = row ? 5 : 0, bx = Math.floor((x + off) / 10), lx = (x + off) % 10, ly = (y - (h - 10)) % 5, tone = H2(bx, row, 61);
+        if ((x === 6 || x === w - 7) && ly === 0) return 0;
+        return pkc(lx === 0 || ly === 4 ? ST[0] : ly === 0 ? ST[tone > 0.5 ? 4 : 3] : tone > 0.6 ? ST[2] : ST[1]);
+      }
+      // the walls: panels of woven lauhala between koa posts; the doorway in a carved koa frame
+      const wallTop = 50, dx = x - w / 2;
+      if (y >= wallTop && y < h - 10 && x >= 14 && x < w - 14) {
+        if (Math.abs(dx) <= 11 && y >= wallTop + 8) {
+          if (Math.abs(dx) >= 9) return pkc(Math.abs(dx) === 11 ? O[0] : (y + (dx > 0 ? 2 : 0)) % 6 < 2 ? KO[5] : KO[3]);   // the carved jambs
+          if (y < wallTop + 12) return pkc(y === wallTop + 8 ? O[0] : (x + y) % 4 < 2 ? KO[4] : KO[2]);                    // the lintel, notched
+          return pkc(y < wallTop + 16 ? [34, 24, 20] : [50, 36, 28]);                                                     // the dark inside
+        }
+        const post = (x - 14) % 26;
+        if (post < 4) return pkc(post === 0 || post === 3 ? O[0] : post === 1 ? KO[5] : KO[3]);
+        const wv = ((((x + y) >> 1) & 1) ^ (((x - y + 200) >> 1) & 1)), lane = (x + y) % 2 === 0;
+        let col = wv ? (lane ? LH[3] : LH[4]) : (lane ? LH[2] : LH[3]);
+        if (y < wallTop + 4) col = LH[1];
+        if (y === wallTop + 20 || y === wallTop + 36) col = KO[1];
         return pkc(col);
       }
-      // the roof: an old canoe hull turned over, its keel along the ridge, the gunwales painted with a red band,
-      // its ends curling up (the manu at bow and stern)
-      const rx = x - w / 2, keelY = 10, hullW = 56;
-      if (Math.abs(rx) < hullW + 6 && y >= 4 && y < wallTop + 3) {
-        const u = Math.abs(rx) / hullW, sweep = u > 0.82 ? (u - 0.82) * 60 : 0;
-        const top = keelY + u * u * 10 - sweep, bot = wallTop + 2 - u * 6 - sweep * 1.3;
-        if (y < top || y > bot || u > 1.08) return 0;
-        if (y > bot - 3) return pkc(y > bot - 1 ? R.obsidian[1] : KP[2]);                               // the gunwale, red-ochred
-        if (y < top + 2) return pkc(KO[1]);                                                                 // the keel
-        const plank = Math.floor((y - top) / 6), lit = rx < 0;
-        let col = (y - top) % 6 === 0 ? KO[1] : lit ? (plank === 0 ? KO[5] : KO[4]) : plank === 0 ? KO[3] : KO[2];
-        if (H2(x >> 2, plank, 4) > 0.9) col = KO[1];
-        return pkc(col);
+      // the roof: a steep thatch of pili grass in courses, lit on the left and shadowed on the right, its eaves
+      // ragged and overhanging; the ridge bound in a cap, the gable poles crossing over it
+      const ridge = 8, eave = wallTop + 4, half = (y2) => 8 + (y2 - ridge) * ((w / 2 - 3) - 8) / (eave - ridge);
+      if (y >= ridge - 6 && y < ridge && Math.abs(Math.abs(dx) - (ridge - y) * 1.2 - 3) < 1.3) return pkc(y === ridge - 6 ? KO[5] : KO[2]);   // crossed poles
+      if (y >= ridge && y <= eave + 2) {
+        const hw = half(Math.min(y, eave)), rag = H2(x, 9, 62) * 3;
+        if (Math.abs(dx) > hw || (y > eave - 1 && y - eave > rag)) return 0;
+        if (y < ridge + 4) return pkc(y === ridge ? O[0] : (x % 6 < 2 ? LH[1] : KO[3]));                     // the ridge cap
+        const course = Math.floor((y - ridge - 4) / 6), ly = (y - ridge - 4) % 6, strand = H2(x >> 1, course, 63), lit = dx < 0 ? 1 : 0;
+        let k = (ly < 2 ? 3 : ly < 4 ? 2 : 1) + lit - (Math.abs(dx) > hw - 2 ? 1 : 0) + (strand > 0.75 ? 1 : strand < 0.2 ? -1 : 0);
+        if (ly === 5) k = 0;
+        const G2 = [KO[1], GL[1], GL[2], GL[3], GL[4], GL[5]];
+        return pkc(G2[Math.max(0, Math.min(5, k))]);
       }
       return 0;
     }, true);
     c.drawImage(img, 0, 0);
     // shells strung across the doorway
-    for (let k = 0; k < 6; k++) { const sx = w / 2 - 8 + k * 3; for (let j = 0; j < 8 + (k % 3) * 2; j++) { c.fillStyle = j % 3 === 2 ? css(KP[3]) : css(KO[1]); c.fillRect(sx, 56 + j, 1, 1); } }
+    for (let k = 0; k < 6; k++) { const sx = w / 2 - 7 + k * 3; for (let j = 0; j < 6 + (k % 3) * 2; j++) { c.fillStyle = j % 3 === 2 ? css(KP[3]) : css(KO[1]); c.fillRect(sx, 62 + j, 1, 1); } }
     return { img: cv, w, h };
   }
   N.islandObject = function (p) {
@@ -345,6 +336,4 @@
     { x: x - 36, y: y - 2, box: [x - 58, y - 44, x - 12, y], draw() {} }, { x: x + 36, y: y - 2, box: [x + 12, y - 44, x + 60, y], draw() {} }, { x, y: y - 30, box: [x - 12, y - 50, x + 12, y - 28], draw() {} }];
   };
   N.door = () => { const p = Gear.PLOTS.find((q) => q.id === "workshop"); return p && Gear.built("workshop") ? { x: p.x, y: p.y } : null; };
-  // the captive in the cage in the Turning Heart (drawn by the cage prop until she is freed)
-  if (window.Ruins3) Ruins3.drawPrisoner = (ctx, x, y, t) => { const img = kFrame("sit", 0, Math.sin(t * 0.8) > 0.7 ? 1 : 0); ctx.drawImage(img, Math.round(x - 12), Math.round(y - 30)); };
 })();

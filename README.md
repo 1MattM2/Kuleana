@@ -185,12 +185,45 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   water), tiger sharks, and the brood: mites (a bite that lands latches on and rides you: a dodge or two hits throw
   it off), their nests and hives (mites trickle out while they live, and two more spill from the wreck), the kanapī
   centipedes.
-- Opened by beating the sorcerer. Maps: `tools/zone4gen.py`. Art: `js/glowcave.js`; creatures: `js/deepfoes.js`.
+- The Starwater Caves have a second ground (drifts of black obsidian sand), and the **Infested Throat**: a passage
+  walled with brood sacs you have to break to get through.
+- **Level 2: The Geyser Basin.** A Yellowstone under the earth: prismatic springs in rings of colour, sinter crust,
+  banded canyon walls, geysers, vents, mud pots and terraces. It breathes: calm, a rumble, then THE DEEP ERUPTS
+  (scalding columns from the geysers and vents, more creatures pouring in, the brood turned red and frenzied, the
+  deep wisps swelling). THE BOILING FIELD, THE PRISMATIC SPRING; the boss is **Kanapī-Nui**, mother of the brood
+  (she tunnels under heaving plates of ground, bursts up out of craters, and at half health burns red and frenzied).
+- **Level 3: The Obsidian Catacombs.** The islands' oldest dead: walls built course on course of obsidian skulls
+  (and stretches of black brick), black cobbles and rough old stone, pools of blood, braziers of red fire, pillars,
+  arches and ruins cut from the user's sheet (`assets/catacombs_tiles.png`, `tools/catagen.py`). The Ossuary Stair,
+  THE HALL OF SKULLS, the Blood Gallery, THE NARROWS, the Blood Nest. Its creatures are blood things: the
+  **skull-wall revenant** (sinks into the skull walls and slides through them, eye-glints and bone chimes, then a dark
+  crescent down the passage), **bone scarabs** (pour out of the walls all at once; left alive they roll up into
+  **balls**, some already made; hit a ball enough and it bursts), and Aka the spirit.
+- **Boss: ʻŌpeʻapeʻa-koko, the blood bat.** A vampire bat the size of a canoe, walking on its wrists with its elbows
+  high, every point planted and stepping on its own as the spider crab's do. Wing slashes, charges, short flights
+  and glides, hops back to scream. BLOOD FRENZY at half health: faster, two glides at a time, a bite that drinks
+  (and heals it), and its sonar: rings of sound that bounce off the walls, weaker each bounce. Kaʻimi is in a cage
+  in its nest.
+- Opened by beating the sorcerer. Maps: `tools/zone4gen.py`. Art: `js/glowcave.js`, `js/geyser.js`,
+  `js/catacomb.js`; creatures: `js/deepfoes.js`, `js/catafoes.js`, `js/bloodbat.js`.
 
 ## Kaʻimi's workshop and Manu
-- Kaʻimi kept the heiau's machine until the sorcerer caged her. Freed, she raises a workshop on the island east of
-  the forge: bamboo walls under an upturned canoe hull, a windmill of lauhala sails beside it. Inside: a flywheel
-  belting a lathe, her bench with a half-built automaton, shelves of parts, a slate of chalked plans.
+- Kaʻimi kept the heiau's machine until the sorcerer caged her (in the blood bat's nest): she is the fourth
+  islander you free, after Zone 4. She raises a workshop on the island east of the forge: a hale on a lava-stone
+  paepae, a steep thatch of pili grass, the gable poles crossed over the ridge, walls of woven lauhala between koa
+  posts, a carved doorway; a windmill beside it. Inside: thatched walls on carved posts, a koa plank floor and a
+  great woven mat, a flywheel belting a lathe, her bench with a half-built automaton, shelves of parts, the slate.
+- She and Kawika are hand-pixelled in the hero's style (`tools/npcgen.py` -> `js/npcart.js`): Kaʻimi with her
+  white bun on koa pins, a shell loupe, a blue kapa dress and an apron of tools. She works behind her bench facing
+  the room, turns things on the lathe, chalks the slate, oils the wheel, and turns to you when you come up.
+
+## Kawika the photographer
+- Freed from the cage in the Heart of the Heiau (the guardian's reward). He makes a camp on the ledge over the Star
+  Cave's pool: a red kapa cloth hung along the back (no lamps: the pool's light is the only light) with his chart of
+  the islands and his best prints pinned to it, prints drying on a cord between two poles (new ones come up as they
+  develop), a crate of developing trays, a big camera on a tripod aimed at the pool, his bedroll and satchel. He
+  rocks the trays, pegs prints, photographs the pool, studies the chart, sits at the edge; talk to him (for now he
+  only talks). `js/darkroom.js`.
 - **Manu**, the clockwork bird she builds you, flies at your shoulder in every land. Its kit, chosen and tuned at the
   slate (shells, and shards of the kit's element; three levels each): **Striker** (darts at the nearest creature and
   strikes), **Gatherer** (fetches shells, berries and shards from further off), **Mender** (brings you a berry now
@@ -286,6 +319,12 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 | `js/enemies4.js` | The brood (kanapī, nests, hives, mites that latch on); the moʻo (set aside) |
 | `js/enemies5.js` | Set aside for later zones: Moʻo-Aliʻi (the Gila) and Kanapī-Nui |
 | `js/workshop.js` | Kaʻimi's workshop: the island building, its interior, Kaʻimi |
+| `js/darkroom.js` | Kawika's darkroom in the Star Cave |
+| `tools/npcgen.py` / `js/npcart.js` | Kawika and Kaʻimi, hand-pixelled (generated) |
+| `js/geyser.js` | The Geyser Basin: springs, crust, walls, its moods and eruptions, the deep wisp |
+| `js/catacomb.js` / `js/cataart.js` | The Obsidian Catacombs, from the user's sheet (`tools/catagen.py`) |
+| `js/catafoes.js` | The skull-wall revenant, bone scarabs and their balls |
+| `js/bloodbat.js` | ʻŌpeʻapeʻa-koko, the blood bat |
 | `js/manu.js` | Manu, the clockwork bird |
 | `tools/zone4gen.py` / `js/zone4.js` | Zone 4 maps (generated) |
 | `js/stash/` | Set aside, not loaded: Noelani's house and motifs, ʻIo-nui the hawk |

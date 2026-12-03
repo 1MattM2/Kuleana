@@ -196,6 +196,76 @@ OUT['basin'] = dict(title='THE GEYSER BASIN', sub='Where the deep breathes', zon
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, nests=nests,
                     gates=[dict(x=9.5, y=1.8, to='sanctum'), dict(x=21, y=78.4, to='sanctum')])
 
+# ======================================================================= Level 3: The Obsidian Catacombs
+# The oldest dead of the islands, laid in the rock under the Glowing Deep: walls built of obsidian skulls,
+# black cobbled floors, pools of blood, red fire. Blood things live here.
+#   A  the Ossuary Stair: down into the bone-walls; narrow ways (the scarabs pour out of the walls)
+#   B  THE HALL OF SKULLS: a pillared hall (arena)
+#   C  the Blood Gallery: pools of blood; scarab balls already made
+#   D  THE NARROWS: a maze of narrow ways where the revenants slide through the walls (arena)
+#   E  THE BLOOD NEST: ʻŌpeʻapeʻa-koko, and Kaʻimi in a cage (the boss)
+W, H = 100, 84
+g = grid(W, H)
+room = lambda x0, y0, x1, y1, ch='.': fill(g, x0, y0, x1, y1, ch)
+# A: the stair and the first narrow ways
+room(8, 0, 11, 6); room(5, 6, 16, 14); room(16, 9, 30, 11); room(28, 9, 30, 22)
+# B: the Hall of Skulls
+room(22, 22, 48, 38); room(30, 26, 40, 34, 'g')
+for (x, y) in [(25, 25), (45, 25), (25, 35), (45, 35)]: fill(g, x, y, x + 1, y + 1, '#')
+# B -> C
+room(48, 29, 60, 31)
+# C: the Blood Gallery
+room(60, 18, 84, 40); room(64, 24, 70, 28, '_'); room(74, 30, 80, 35, '_'); room(66, 33, 68, 36, '_'); room(76, 20, 80, 23, 'g')
+# C -> D
+room(70, 40, 72, 48)
+# D: the Narrows: a maze of ways three wide
+for (x0, y0, x1, y1) in [(50, 48, 90, 50), (50, 48, 52, 66), (60, 48, 62, 60), (70, 52, 72, 66), (80, 48, 82, 60), (88, 48, 90, 66), (50, 56, 62, 58), (60, 62, 90, 64), (70, 52, 82, 54)]: room(x0, y0, x1, y1)
+# D -> E
+room(50, 64, 52, 70); room(40, 68, 52, 70)
+# E: the Blood Nest
+room(8, 56, 40, 80); room(14, 62, 34, 76, 'g'); room(10, 58, 13, 61, '_'); room(35, 74, 38, 77, '_'); room(18, 64, 21, 66, '_')
+for (x, y) in [(13, 60), (33, 60), (13, 74), (33, 74)]: fill(g, x, y, x + 1, y + 1, '#')
+room(22, 80, 25, 83)
+spawn = {'x': 9.5, 'y': 1.5}
+props = [
+    P('gate', 9.5, 0.6), P('gate', 23.5, 83.2),
+    P('bloodbrazier', 6.5, 8), P('bloodbrazier', 15, 8), P('cbones', 10, 12.6), P('ccrack', 13, 11), P('cvase', 6, 13.4), P('candles', 29, 15),
+    P('crubble', 20, 11.6), P('chole', 29, 19), P('cbones', 29, 12.4),
+    # B
+    P('bloodbrazier', 23.5, 24), P('bloodbrazier', 46.5, 24), P('bloodbrazier', 23.5, 37.6), P('bloodbrazier', 46.5, 37.6),
+    P('carch', 35, 23), P('cpillar', 31, 25.4), P('cpillar', 39, 25.4), P('cbrokenpillar', 31, 35.4), P('cpillar', 39, 35.4), P('cslabs', 35, 30), P('cbones', 28, 30), P('ccrack', 42, 31), P('cvase', 47, 27),
+    # C
+    P('bloodbrazier', 62, 20), P('bloodbrazier', 82.5, 20), P('bloodbrazier', 62, 39), P('bloodbrazier', 82.5, 39),
+    P('cspire', 72, 21), P('crubble', 64, 36.6), P('cruin', 82, 26), P('cbricks', 70, 31), P('cbones', 72, 37), P('cdoor', 78, 18.4), P('ccrack', 78, 28),
+    # D
+    P('candles', 51, 50), P('candles', 89, 50), P('candles', 71, 64), P('cbones', 61, 55), P('crubble', 81, 57), P('chole', 89, 60), P('cbones', 51, 62),
+    # E: the nest
+    P('bloodbrazier', 10, 57.6), P('bloodbrazier', 38, 57.6), P('bloodbrazier', 10, 79.4), P('bloodbrazier', 38, 79.4),
+    P('cage', 24, 60.6, who='tinker'), P('cbones', 18, 70), P('cbones', 30, 68), P('cbones', 26, 76), P('cspire', 9.6, 70), P('cspire', 38.6, 66), P('ccrack', 22, 72), P('chole', 28, 64.6), P('cruin', 36.6, 62),
+]
+# where the scarabs come out of the walls: just under a wall face, along the narrow ways
+walls_at = [(12, 6.4), (20, 9.4), (29, 15), (50, 29.4), (56, 31.6), (70, 44), (55, 48.4), (85, 48.4), (61, 59.6), (71, 56)]
+enemies = [E('scarabwall', x, y) for (x, y) in walls_at] + [
+    E('revenant', 29, 18), E('aka', 12, 12),
+    E('scarabball', 72, 26), E('scarabball', 66, 37), E('aka', 80, 25), E('revenant', 76, 37),
+    E('aka', 46, 69),
+]
+arenas = [
+    dict(title='THE HALL OF SKULLS', sub='The dead wake', rect=[22, 22, 48, 38],
+         seals=[[28, 21.6, 30.9, 22.4], [48.6, 29, 49.4, 31.9]],
+         waves=[[E('revenant', 35, 26), E('aka', 26, 30), E('aka', 44, 30), E('scarab', 30, 36), E('scarab', 31, 36), E('scarab', 32, 36), E('scarab', 38, 36), E('scarab', 39, 36), E('scarab', 40, 36)],
+                [E('revenant', 27, 27), E('revenant', 43, 33), E('scarabball', 35, 34), E('aka', 35, 25)]]),
+    dict(title='THE NARROWS', sub='The walls are not empty', rect=[50, 48, 90, 66],
+         seals=[[70, 47.6, 72.9, 48.4], [50, 66.6, 52.9, 67.4]],
+         waves=[[E('revenant', 61, 49), E('revenant', 81, 63), E('scarab', 51, 57), E('scarab', 52, 57), E('scarab', 51, 58), E('scarab', 89, 55), E('scarab', 88, 56), E('scarab', 89, 57)],
+                [E('revenant', 71, 53), E('aka', 51, 52), E('aka', 89, 62), E('scarabball', 70, 63)]]),
+    dict(title='ʻŌPEʻAPEʻA-KOKO', sub='The blood bat', rect=[8, 56, 40, 80], final=1, reward='rescue:tinker', zoneDone='ZONE 4 CLEARED', zoneSub='The Glowing Deep is quiet',
+         seals=[[40.6, 68, 41.4, 70.9]], waves=[[E('bloodbat', 24, 70, enter='descend')]]),
+]
+OUT['catacombs'] = dict(title='THE OBSIDIAN CATACOMBS', sub='The oldest dead', zone=4, level=3, hpMul=2.05, ruins='catacomb', bg='abyss', cliff=60, wallFace=56, ivy=0, amb='ruins_halls', indoor=0,
+                        map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas,
+                        gates=[dict(x=9.5, y=0.8, to='sanctum'), dict(x=23.5, y=83, to='sanctum')])
+
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
 lines = ['// Zone 4: the Glowing Deep. Generated by tools/zone4gen.py (see its notes on the level design). Do not',

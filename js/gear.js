@@ -27,11 +27,13 @@
     plasma: { name: "Plasma", col: "#f4f6ff", glow: "255,255,255", weapon: "lua", cloth: "cloth_plasma" },
   };
   Gear.ORDER = ["tribal", "fire", "life", "water", "storm", "glow", "blood", "celestial", "earth"];
-  // which creatures carry which element (more classes arrive with later lands)
+  // which creatures carry which element. Fire is kept for the first land and for the magma of the fifth; the
+  // flyers and the sky-callers carry storm; the catacombs' dead are blood; celestial is not carried by any yet
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
-    crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
-    sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", broodhive: "glow", mite: "glow", kanapinui: "glow",
-    kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", puaa: "fire", anaana: "blood", anaanashade: "blood", lionsmane: "glow" };
+    crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "water", ray: "storm", giantray: "storm", pueo: "storm", spear: "tribal", dart: "tribal", brute: "tribal",
+    sentinel: "tribal", kahuna: "storm", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", broodhive: "glow", mite: "glow", kanapinui: "glow",
+    kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "storm", aka: "blood", puaa: "earth", anaana: "blood", anaanashade: "blood", lionsmane: "glow",
+    rayling: "storm", mootail: "water", glowwisp: "glow", revenant: "blood", scarab: "blood", scarabball: "blood", bloodbat: "blood", duelist: "tribal" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -251,6 +253,15 @@
     mooalii: ["Moʻo-Aliʻi, the guardian lizard", "water", "The great moʻo of the heiau's summit. Venom, a tongue like a spear, a tail that sweeps the court; wounded, it sheds its tail, which fights on, and climbs the temple to rain venom down. Boss of the Great Heiau."],
     kanapinui: ["Kanapī-Nui, mother of the brood", "glow", "A centipede the length of a hall, glowing. Tunnels under the flooded floor and bursts up, rears and strikes, rings the hall with her body, calls her brood. Boss of the Halls of the Brood."],
   };
+  Object.assign(Gear.BEASTS, {
+    glowwisp: ["Ahi-lewa, the deep wisp", "glow", "A spirit of the geyser basin's light: mist and sparks round a burning heart. When the deep erupts it swells, blazes red and pours out of the vents."],
+    revenant: ["The skull-wall revenant", "blood", "A tall dead thing of black glass, rising out of a heap of skulls. It sinks into the skull walls and slides through them; two eye-glints and the rattle of its bone chimes come just before it sweeps a dark crescent down the passage."],
+    scarab: ["Bone scarab", "blood", "Beetles of bone that pour out of the catacomb walls all at once. Kill them quickly: left alone, they gather."],
+    scarabball: ["A ball of scarabs", "blood", "Hundreds of bone scarabs balled together, rolling at you. Hit it enough and it bursts apart."],
+    bloodbat: ["ʻŌpeʻapeʻa-koko, the blood bat", "blood", "A vampire bat the size of a canoe that walks on its wrists. Wing slashes, charges, glides; at half health it drinks from you and screams in rings that bounce off the walls. Boss of the Obsidian Catacombs."],
+  });
+  // the book shows each creature's class as its shards are
+  for (const k of Object.keys(Gear.BEASTS)) if (Gear.ELEMENT_OF[k]) Gear.BEASTS[k][1] = Gear.ELEMENT_OF[k];
   Gear.renderBook = (el) => {
     if (!S.book) { el.innerHTML = '<p class="mn-dim">Makani sells a bestiary, the Moʻolelo of Beasts, for a Triton\'s trumpet and a Nicobar triton.</p>'; return; }
     window.Bestiary.render(el);   // the list, and the chosen creature alive in its own ground (js/bestiary.js)

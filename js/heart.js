@@ -289,11 +289,11 @@
   }
   PR.cage = (p, L, o, x, y) => {
     o.draw = (ctx, ox, oy, t) => {
-      const freed = window.Gear && Gear.rescued && Gear.rescued("tinker"), img = cached("cage" + (freed ? 1 : 0), () => makeCage(freed)), sw = Math.round(Math.sin(t * 0.7) * 1.2);
+      const who = p.who || "tinker", freed = window.Gear && Gear.rescued && Gear.rescued(who), img = cached("cage" + (freed ? 1 : 0), () => makeCage(freed)), sw = Math.round(Math.sin(t * 0.7) * 1.2);
       const X = Math.round(x - 15 - ox) + sw, Y = Math.round(y - 58 - oy), BR = PAL.R.brass;
       for (let cy = Y - 100; cy < Y + 2; cy += 4) { ctx.fillStyle = css(BR[1]); ctx.fillRect(X + 13, cy, 4, 3); ctx.fillStyle = css(BR[3]); ctx.fillRect(X + 14, cy, 2, 2); }
       ctx.fillStyle = "rgba(10,12,16,0.25)"; ctx.beginPath(); ctx.ellipse(Math.round(x - ox), Math.round(y - oy), 12, 3, 0, 0, TAU); ctx.fill();
-      if (!freed && R3.drawPrisoner) R3.drawPrisoner(ctx, X + 15, Y + 38, t);
+      if (!freed && R3.drawPrisoner) R3.drawPrisoner(ctx, X + 15, Y + 38, t, who);
       ctx.drawImage(img, X, Y);
     };
   };

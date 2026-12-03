@@ -42,15 +42,15 @@ elemental weapon usually arrives about half a zone after you first meet its elem
 
 | Element | Creatures | Weapon | Usually forged |
 |---|---|---|---|
-| Tribal | tiki spearmen, darters, brutes, fire-dancers | Kākau Bands | late Zone 1 |
-| Fire | fire-dancers, fire geckos, wisps, the hive, thermal sharks | Ember Heel | late Zone 1 |
-| Life | vine-lashers, bush snakes, the hydra | Ola Maul | Zone 1 to 2 |
-| Water | crabs, sharks, the spider crab | Tidecutter | Zone 2 |
-| Storm | stingrays, the Storm Ray | Stormcaller | late Zone 2 |
-| Glowing water | kanapī, brood nests and mites, the lion's mane jellyfish | Glowtide | Zone 4 |
-| Blood | (Zone 4) | Mako Fangs | Zone 4 to 5 |
-| Celestial | (Zone 5) | Starfall | Zone 5 to 6 |
-| Stone | (Zone 6) | Pele's Grip | Zone 6 |
+| Tribal | tiki spearmen, darters, Makini, the clockwork statues | Kākau Bands | late Zone 1 |
+| Fire | fire-dancers, fire geckos, wisps, the hive (and the magma of Zone 5) | Ember Heel | late Zone 1 |
+| Life | vine-lashers, bush snakes, the hydra, the kāhuli | Ola Maul | Zone 1 to 2 |
+| Water | crabs, sharks (thermal sharks too), the spider crab, the moʻo | Tidecutter | Zone 2 |
+| Storm | stingrays, the Storm Ray, the pueo, the sun kahuna | Stormcaller | late Zone 2 to 3 |
+| Glowing water | kanapī, brood nests and mites, the lion's mane jellyfish, the deep wisps, Kanapī-Nui | Glowtide | Zone 4 |
+| Blood | Aka, ʻAnāʻanā, the revenants, bone scarabs and their balls, the blood bat | Mako Fangs | Zone 3 to 4 |
+| Celestial | (none yet) | Starfall | later |
+| Stone | stampede geckos, the iron boar, the guardian, the huila | Pele's Grip | Zone 3 |
 | Plasma | none: every element at once | Koʻi-Lua | just before the end |
 
 (The Ember Heel, a fire weapon, is a gift of Pele still waiting for its land.)
@@ -177,6 +177,9 @@ sun-lance, the rolling shell and wheel, the dive and the sorcerer's heavy blows 
 The lion's mane jellyfish 360 (aquatic: struck only from the water; its ribbons sting half a heart, the sweep and
 surge a whole heart; ×1.5 spent after a bloom), tiger sharks 120, kanapī 70, nests 90, hives 320, mites 26 (a mite
 latched on slows your feet and blows by 10% each, 30% at most; a dodge or two hits throw it off).
+The Geyser Basin (×1.95): deep wisps; Kanapī-Nui. The Obsidian Catacombs (×2.05): revenants 170, bone scarabs 12
+(a ball is 14 a scarab, and bursts after four blows or at a third of its health), the blood bat 1900 (a bite in its
+frenzy heals it 70).
 
 ## Kaʻimi's Manu (the clockwork bird)
 One kit worn at a time, each tuned three times: Striker (5/7/10 damage every 1.8/1.45/1.15s, about 3 to 9 damage a
