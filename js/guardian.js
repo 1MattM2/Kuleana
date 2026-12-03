@@ -31,8 +31,8 @@
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   const r1 = (v) => Math.round((v || 0) * 10) / 10, r2 = (v) => Math.round((v || 0) * 100) / 100;
   const c = PAL.css;
-  ST.hulinui = { hp: 1400, r: 30, mat: "stone", kb: 0, boss: true, noStun: true, big: 44, frameTop: 172, name: "KIʻI HULI-NUI, GUARDIAN OF THE HEIAU", colors: [c(PAL.R.ruin[4]), c(PAL.R.brass[4]), c(PAL.R.sun[5])] };
-  const WAKE = 2.8, CONTORT = 2.4, NECK0 = 14, NECK1 = 30, CORE0 = 24, CORE1 = 26;
+  ST.hulinui = { hp: 1750, r: 30, mat: "stone", kb: 0, boss: true, noStun: true, big: 44, frameTop: 172, name: "KIʻI HULI-NUI, GUARDIAN OF THE HEART", colors: [c(PAL.R.ruin[4]), c(PAL.R.brass[4]), c(PAL.R.sun[5])] };
+  const WAKE = 2.8, CONTORT = 2.4, NECK0 = 14, NECK1 = 30, CORE0 = 26, CORE1 = 36;
 
   // ---- parts made once: the face (Sculpt's Kū face), in RotSprite frames whole and split; its eyes; the
   // stone plates of the body
@@ -268,29 +268,50 @@
     const open = sm((w - 0.15) / 0.35), rise = sm((w - 0.35) / 0.4);
     const shudder = st === "waking" || st === "contort" || st === "windBloom" ? Math.round(Math.sin(t * 50) * 1.2) : 0;
     const coreY = FY - CORE0 - rise * CORE1 - lift, cx = FX + shudder;
-    // legs: eight, three joints each, the knees high and out; in a wrong wave-gait, twitching at rest
-    const legs = [];
-    for (let i = 0; i < 8; i++) {
-      const side = i < 4 ? -1 : 1, j = i % 4, near = j % 2 === 1;
-      const spread = [58, 86, 82, 50][j] * (1 + (ph2 ? 0.16 : 0)), depth = [-26, -10, 8, 22][j];
-      const p = ((G.ph / Math.PI + (i % 2 ? 0 : 1) + j * 0.5) % 2 + 2) % 2;
-      let s2 = 0, lf = 0; if (p < 1) s2 = 9 * G.mv * (1 - 2 * p); else { const q = p - 1; s2 = 9 * G.mv * (-1 + 2 * sm(q)); lf = Math.sin(Math.PI * q) * 9 * G.mv; }
-      const twitch = Math.sin(t * (ph2 ? 13 : 7) + i * 2.3) > 0.93 ? 5 : 0;
-      const fx = cx + side * (spread * rise + 12 * (1 - rise)) + s2 * 0.6, fy = FY + depth * rise * 0.7 - lf - twitch - (st === "windStomp" && j === 3 ? lift * 1.6 : 0);
-      const hx = cx + side * (12 + j * 2), hy = coreY + 6 + j * 4;
-      const kx = hx + (fx - hx) * 0.42 + side * 6, ky = Math.min(hy, fy) - (10 + 16 * rise) - (ph2 ? 10 : 0) - Math.sin(t * 2 + i) * 2 + (j >= 2 ? 6 : 0);
-      const ax = fx - side * 4, ay = fy - 18 - 6 * rise;
-      legs.push({ near: j >= 2, pts: [[hx, hy], [kx, ky], [ax, ay], [fx, fy]] });
+    // it walks on two great legs, jointed backward like a bird's (the hock high, the foot long, three brass
+    // claws splayed on the ground), the body rocking over them as it strides; and it leans on two crutches, long
+    // thin arms it plants ahead of itself like a lame man's canes. Below half, two more legs hang off it,
+    // kicking at nothing.
+    const legs = [], stride = 14 * G.mv;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, p = ((G.ph / Math.PI + i) % 2 + 2) % 2;
+      let s2, lf = 0; if (p < 1) s2 = stride * (1 - 2 * p); else { const q = p - 1; s2 = stride * (-1 + 2 * sm(q)); lf = Math.sin(Math.PI * q) * 12 * G.mv; }
+      const stomp = st === "windStomp" ? lift * 1.4 : 0;
+      const fx = cx + side * (16 + 10 * rise) + s2, fy = FY + side * 6 * rise - lf - (i === 0 ? stomp : 0);
+      const hx = cx + side * 12, hy = coreY + 14;
+      const kx = hx + side * 4 + 10 * rise, ky = hy + (fy - hy) * 0.32;                   // the knee forward
+      const ax = fx - 12 * rise - side * 2, ay = fy - 16 * rise;                          // the hock high and back
+      legs.push({ near: i === 1, side, pts: [[hx, hy], [kx, ky], [ax, ay], [fx, fy]] });
     }
     const leg = (Lg) => {
       if (rise < 0.04) return;
-      const [h, k, a, f] = Lg.pts;
-      F.limb(B, [h, k], [3.4, 2.6], BR, Lg.near ? 4 : 3);
-      F.limb(B, [k, a], [2.4, 1.8], OB, Lg.near ? 4 : 3);
-      F.limb(B, [a, f], [1.7, 0.7], KO, Lg.near ? 3 : 2);
-      F.ell(B, k[0], k[1], 3.2, 3.2, BR, Lg.near ? 5 : 4); F.put(B, k[0] - 1, k[1] - 1, BR[6]);
-      F.ell(B, a[0], a[1], 2, 2, BR, 3);
+      const [h, k, a, f] = Lg.pts, b = Lg.near ? 4 : 3;
+      F.limb(B, [h, k], [5.2, 4], BR, b);
+      F.limb(B, [k, a], [3.6, 2.6], OB, b);
+      F.limb(B, [a, f], [2.4, 1.6], OB, b - 1);
+      for (const tx of [-5, 3, 9]) F.limb(B, [f, [f[0] + tx, f[1] + 2]], [1.4, 0.6], BR, 4);          // the claws
+      F.ell(B, k[0], k[1], 4.4, 4.4, BR, b + 1); F.put(B, k[0] - 1, k[1] - 2, BR[6]);
+      F.ell(B, a[0], a[1], 3, 3, BR, b);
+      for (let y2 = h[1] + 2; y2 < k[1] - 3; y2 += 4) F.put(B, h[0] + (k[0] - h[0]) * ((y2 - h[1]) / (k[1] - h[1])), y2, BR[1]);   // pistons' rings
     };
+    // the crutches: planted alternately ahead, lifted and swung forward
+    const crutch = (side, near) => {
+      if (rise < 0.3) return;
+      const p = ((G.ph / Math.PI + (side > 0 ? 0.5 : 1.5)) % 2 + 2) % 2, sw = p < 1 ? 1 - 2 * p : -1 + 2 * sm(p - 1), up = p >= 1 ? Math.sin(Math.PI * (p - 1)) * 10 * G.mv : 0;
+      const sx = cx + side * 20, sy = coreY - 8, tx2 = cx + side * (34 + 6 * rise) + sw * 10 * G.mv + 12, ty2 = FY - 2 + side * 3 - up;
+      const jx = (sx + tx2) / 2 + side * 6, jy = Math.min(sy, ty2) - 18 - (ph2 ? 10 : 0);
+      F.limb(B, [[sx, sy], [jx, jy]], [1.8, 1.4], BR, near ? 4 : 3);
+      F.limb(B, [[jx, jy], [tx2, ty2]], [1.3, 0.8], OB, near ? 4 : 3);
+      F.ell(B, jx, jy, 2.2, 2.2, BR, 5);
+      F.put(B, tx2, ty2, OB[6]);
+    };
+    // the extra legs of the second phase, hanging and kicking
+    const dangle = (side) => {
+      if (!ph2) return;
+      const hx = cx + side * 18, hy = coreY + 6, k1 = Math.sin(t * 9 + side) * 0.6, kx = hx + side * 10, ky = hy + 12 + k1 * 4, fx = kx + side * 6 + Math.sin(t * 13 + side * 2) * 4, fy = ky + 14;
+      F.limb(B, [[hx, hy], [kx, ky], [fx, fy]], [2, 1.6, 0.8], OB, 2); F.ell(B, kx, ky, 2, 2, BR, 3);
+    };
+    crutch(-1, false); dangle(-1);
     for (const Lg of legs) if (!Lg.near) leg(Lg);
     // the feelers under it: thin jointed brass, never still
     const nf = ph2 ? 9 : 5;
@@ -323,6 +344,7 @@
       if (rise < 0.5) blit(B, pt, cx - 11, coreY + 28 + Math.round(rise * 12), 1, false);       // the skirt stone in front, while it still crouches
     }
     for (const Lg of legs) if (Lg.near) leg(Lg);
+    dangle(1); crutch(1, true);
   }
   function gear(B, cx0, cy0, r, n, ang, BR, base) {
     const R2 = Math.ceil(r) + 2;

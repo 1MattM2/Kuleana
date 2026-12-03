@@ -15,7 +15,9 @@
 //               the floor and the flooded court (a crack of light, a wake in the glowing water) and bursts up
 //               under you; rears her front high, forelegs groping, and strikes; runs a ring round you and closes
 //               it; lifts and slams down. Hurt, she calls her brood out of the walls and the glow pulses off her
-//               in rings. At the end she bursts up again and again.
+//               in rings. At half her health she BURNS: red, faster in everything, frenzied, her brood
+//               answering her. Under the ground you see where she goes: the crust heaves up over her in broken
+//               plates, cracks running off it, dust; where she comes up the ground bursts and leaves a crater.
 (function () {
   const E = window.Enemies, L0 = E.lib, AI = E.AI, ST = E.STATS, L4 = E.lib4;
   const { Surface, begin, mark, flush, tryMove, telegraph, glow, rnd, dist, angDiff, TAU, css, R, P8, WHITE } = L0;
@@ -341,9 +343,10 @@
     const heroes = E.alive || [], toP = Math.atan2(P.y - 8 - e.headY, P.x - e.headX), hd = Math.hypot(P.x - e.headX, P.y - 8 - e.headY);
     if (!e.announced && e.alerted) { e.announced = true; L.banner = { title: e.name, sub: "The brood's mother rises", t0: t }; sfx(api, "broodRoar"); }
     e.cd -= dt; e.armor = 1; e.moving = false; e.rear = Math.max(0, e.rear - dt * 1.5);
-    const frantic = e.phase >= 3;
-    if (e.phase === 1 && e.hp < e.max * 0.6) { e.phase = 2; e.calls = 0; L.banner = { title: "THE BROOD ANSWERS", t0: t }; e.callNow = 1; }
-    if (e.phase === 2 && e.hp < e.max * 0.25) { e.phase = 3; L.banner = { title: "THE MOTHER IS FRANTIC", t0: t }; e.callNow = 1; }
+    const frantic = false;
+    if (e.phase === 1 && e.hp < e.max * 0.5) { e.phase = 2; e.calls = 0; L.banner = { title: "THE MOTHER BURNS", sub: "Her brood answers", t0: t }; e.callNow = 1; Combat.shake = 1; sfx(api, "broodRoar"); }
+    // burning: everything she does, faster
+    if (e.phase >= 2) dt *= 1.35;
     if (e.callNow && (e.state === "hunt" || e.state === "under")) {
       e.callNow = 0; sfx(api, "broodRoar");
       // her brood comes out of the walls: mites, and a young kanapī or two
@@ -356,7 +359,7 @@
       e.moving = knMove(e, toP + Math.sin(t * 2.4) * 0.6, hd > 120 ? 120 : 80, dt, 3);
       if (e.cd <= 0) {
         const r = Math.random(); e.acts = (e.acts || 0) + 1;
-        if (e.acts > (frantic ? 1 : 2) && r < 0.55) { e.state = "dive"; e.st = 0; e.acts = 0; sfx(api, "burrow"); }
+        if (e.acts > 2 && r < 0.5) { e.state = "dive"; e.st = 0; e.acts = 0; sfx(api, "burrow"); L.fx.push({ kind: "crater", x: e.headX, y: e.headY, t: 0, dur: 6, R: 22 }); }
         else if (hd < 150 && r < 0.4) { e.state = "rearUp"; e.st = 0; e.aim = toP; sfx(api, "chitter"); }
         else if (r < 0.65) { e.state = "ring"; e.st = 0; e.ringA = Math.atan2(e.headY - P.y, e.headX - P.x); e.ringDir = Math.random() < 0.5 ? 1 : -1; e.ringOn = P; e.hitSet = {}; sfx(api, "chitter"); }
         else if (e.phase >= 2) { e.state = "lift"; e.st = 0; sfx(api, "broodRoar"); }
@@ -388,17 +391,22 @@
     else if (e.state === "dive") {
       // head first into the floor, the body pouring after it
       e.out = Math.max(0, KN_N * (1 - e.st / 0.8)); e.untouchable = e.st > 0.4;
-      if (e.st > 0.8) { e.state = "under"; e.st = 0; e.under = true; e.untouchable = true; e.bursts = frantic ? 3 : 1; }
+      if (Math.random() < 0.5) Combat.addPart({ x: e.headX + rnd(-12, 12), y: e.headY, vx: rnd(-70, 70), vy: rnd(-90, -30), g: 260, life: rnd(0.5, 0.9), col: Math.random() < 0.5 ? "#8a7a6a" : "#c4b498", size: Math.random() < 0.3 ? 3 : 2, kind: "debris" });
+      if (e.st > 0.8) { e.state = "under"; e.st = 0; e.under = true; e.untouchable = true; e.bursts = 1; }
     } else if (e.state === "under") {
       // a crack of light (a wake, in the water) running at you under the floor
       e.untouchable = true; e.under = true; knMove(e, toP, frantic ? 190 : 150, dt, 5, true);
       e.trail.unshift([e.headX, e.headY]); if (e.trail.length > 40) e.trail.length = 40;
-      if ((hd < 30 && e.st > 0.6) || e.st > 3.2) { e.state = "windBurst"; e.st = 0; L.fx.push({ kind: "eruption", x: e.headX, y: e.headY, t: 0, dur: frantic ? 0.75 : 0.9, R: 34, dmg: 2 }); sfx(api, "chitter"); }
+      if (Math.random() < dt * 8) Combat.addPart({ x: e.headX + rnd(-8, 8), y: e.headY, vx: rnd(-30, 30), vy: rnd(-50, -20), g: 220, life: 0.5, col: "#a89a88", size: 1, kind: "debris" });
+      if ((hd < 30 && e.st > 0.6) || e.st > 3.2) { e.state = "windBurst"; e.st = 0; L.fx.push({ kind: "eruption", x: e.headX, y: e.headY, t: 0, dur: 0.95, R: 34, dmg: 2 }); sfx(api, "chitter"); }
     } else if (e.state === "windBurst") {
       if (e.st > (frantic ? 0.5 : 0.65)) {
         e.under = false; e.untouchable = false; e.out = 0; e.trail = []; for (const b of e.body) { b.x = e.headX; b.y = e.headY; }
         Combat.shake = 1; sfx(api, "burst"); e.rear = 1;
-        if (--e.bursts > 0) { e.state = "reburrow"; e.st = 0; } else { e.state = "hunt"; e.st = 0; e.cd = rnd(0.8, 1.2); }
+        // the ground bursts: slabs and stones flung out, a crater left
+        L.fx.push({ kind: "crater", x: e.headX, y: e.headY, t: 0, dur: 7, R: 30 });
+        for (let k = 0; k < 26; k++) { const a = Math.random() * TAU, sp = rnd(60, 180); Combat.addPart({ x: e.headX, y: e.headY - 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - rnd(60, 140), g: 340, life: rnd(0.6, 1.1), col: k % 3 ? "#9a8a78" : "#d4c6aa", size: k % 4 ? 2 : 3, kind: "debris" }); }
+        e.state = "hunt"; e.st = 0; e.cd = rnd(1.0, 1.4);
       }
     } else if (e.state === "reburrow") {
       // frantic: up, and straight back down to come up again under you
@@ -410,9 +418,9 @@
   // she is too long to paint whole in one buffer at the size of a hall: her plates are stamped from a small set
   // pre-painted at every angle (lit from the top-left as she turns), and her legs, antennae and the light on
   // her drawn over them. Raised parts (rearing) are lifted on screen and their shadows stay on the ground.
-  const KN_PLATES = new Map();
+  const KN_PLATES = new Map(); let KN_RED = false;
   function plate(w, ai, fl) {
-    const key = w + ":" + ai + (fl ? "f" : ""); let c = KN_PLATES.get(key); if (c) return c;
+    const key = w + ":" + ai + (fl ? "f" : "") + (KN_RED ? "r" : ""); let c = KN_PLATES.get(key); if (c) return c;
     const a = (ai / 32) * TAU, ca = Math.cos(a), sa = Math.sin(a), S2 = Math.ceil(w) * 2 + 4, [cv, cx] = K.canvas(S2, S2), im = cx.createImageData(S2, S2), d = new Uint32Array(im.data.buffer), BV = P8("bio_violet"), BT = P8("bio_teal"), O = P8("obsidian");
     for (let y = 0; y < S2; y++) for (let x = 0; x < S2; x++) {
       const dx = x + 0.5 - S2 / 2, dy = y + 0.5 - S2 / 2, along = dx * ca + dy * sa, across = -dx * sa + dy * ca, q = (along / (KN_SP * 0.78)) ** 2 + (across / w) ** 2; if (q > 1) continue;
@@ -425,17 +433,40 @@
     }
     cx.putImageData(im, 0, 0); c = { cv, S2 }; KN_PLATES.set(key, c); return c;
   }
-  E.DRAW.kanapinui = (e, ctx, ox, oy, t, g, introY, fl) => {
+  const knDraw = (e, ctx, ox, oy, t, g, introY, fl) => {
     if (!e.body) return;
     if (e.net && e.nb) for (let i = 0; i < e.body.length; i++) { e.body[i].x = e.nb[i * 2]; e.body[i].y = e.nb[i * 2 + 1]; }
     const BT = PAL.R.bio_teal, BV = PAL.R.bio_violet, U = PAL.R.sun, O = PAL.R.obsidian;
     if (e.under || e.state === "windBurst") {
-      // under the floor: a running crack of light, wide, a wake of glow behind it
+      // under the ground: the crust heaves up over her in broken plates along her way, cracks running off the
+      // ridge, the freshest plates highest; at her head a mound splitting open
       const tr = e.net ? (e.trail = [[e.headX ?? e.x, e.headY ?? e.y]].concat(e.trail || []).slice(0, 40)) : e.trail;
-      for (let i = 0; i < tr.length; i++) { const [px2, py2] = tr[i], a = 1 - i / tr.length, w = 3 + (1 - i / tr.length) * 3; ctx.globalAlpha = a; for (let k = -w; k <= w; k += 2) { ctx.fillStyle = css(Math.abs(k) < 2 ? BT[7] : BT[5]); ctx.fillRect(Math.round(px2 - ox + k + Math.sin(i * 1.3) * 2), Math.round(py2 - oy + Math.cos(i * 0.9) * 1.5), 2, 1); } }
-      ctx.globalAlpha = 1;
-      if (g) glow(g, (e.headX ?? e.x) - ox, (e.headY ?? e.y) - oy, e.state === "windBurst" ? 60 : 36, "92,226,200", e.state === "windBurst" ? 0.85 : 0.5);
-      if (e.state === "windBurst") telegraph(ctx, (e.headX ?? e.x) - ox, (e.headY ?? e.y) - oy - 24, t);
+      const TOP = [184, 170, 150], SIDE = [120, 106, 94], DARK = [58, 48, 46], CRACK = "#161012", red = e.phase >= 2;
+      for (let i = tr.length - 1; i >= 0; i--) {
+        const [px2, py2] = tr[i], s2 = i / Math.max(1, tr.length), hgt = (1 - s2) * 5 + 1, X = Math.round(px2 - ox), Y = Math.round(py2 - oy);
+        const nx = i + 1 < tr.length ? tr[i + 1][0] - px2 : 1, ny = i + 1 < tr.length ? tr[i + 1][1] - py2 : 0, l = Math.hypot(nx, ny) || 1, ux = nx / l, uy = ny / l;
+        for (const sd of [-1, 1]) {
+          // a plate tipped up on either side of the ridge
+          const hx = Math.round(X - uy * sd * 5), hy = Math.round(Y + ux * sd * 3), w = 4 + ((K.hash2(Math.round(px2), Math.round(py2), sd + 2) * 4) | 0), tilt = sd * 0.5;
+          ctx.fillStyle = "rgba(10,8,10,0.35)"; ctx.fillRect(hx - w / 2 + 2, hy + 1, w, 2);
+          for (let yy = 0; yy < hgt; yy++) { ctx.fillStyle = PAL.css(yy === 0 ? TOP : yy < hgt - 1 ? SIDE : DARK); ctx.fillRect(Math.round(hx - w / 2 + yy * tilt), hy - Math.round(hgt) + yy, w, 1); }
+          ctx.fillStyle = PAL.css([214, 202, 184]); ctx.fillRect(Math.round(hx - w / 2), hy - Math.round(hgt), 2, 1);
+          // a crack running off it
+          if (i % 3 === 0) { let cx2 = hx, cy2 = hy; ctx.fillStyle = CRACK; for (let k = 0; k < 7; k++) { cx2 += Math.round(-uy * sd + (K.hash2(i, k, sd) - 0.5) * 2); cy2 += Math.round(ux * sd * 0.6 + (K.hash2(k, i, sd) - 0.5)); ctx.fillRect(cx2, cy2, 1, 1); } }
+        }
+        ctx.fillStyle = CRACK; ctx.fillRect(X - 1, Y - Math.round(hgt), 2, 1);
+      }
+      // the mound over her head: earth bulging and splitting, stones rolling off it
+      const hx = Math.round((e.headX ?? e.x) - ox), hy = Math.round((e.headY ?? e.y) - oy), burst = e.state === "windBurst" ? Math.min(1, e.st / 0.6) : 0, mr = 10 + burst * 8, sh = burst > 0 ? Math.round(Math.sin(t * 60) * burst * 1.5) : 0;
+      for (let yy = -mr; yy <= 2; yy++) for (let xx = -mr * 1.4; xx <= mr * 1.4; xx++) {
+        const q = (xx / (mr * 1.4)) ** 2 + ((yy + 2) / mr) ** 2; if (q > 1) continue;
+        const lit = -xx / (mr * 1.4) * 0.5 - yy / mr * 0.6, c = q > 0.85 ? DARK : lit > 0.3 ? TOP : lit > -0.1 ? SIDE : DARK;
+        ctx.fillStyle = PAL.css(c); ctx.fillRect(hx + Math.round(xx) + sh, hy + Math.round(yy * 0.6), 1, 1);
+      }
+      // the cracks splitting the mound open (wider as she is about to burst), her light under them
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + 0.3, len = 4 + burst * 14; for (let r = 2; r < len; r++) { ctx.fillStyle = burst > 0.4 && r < len * 0.6 ? (red ? "#ff6a3a" : "#9ef0e0") : CRACK; ctx.fillRect(Math.round(hx + Math.cos(a) * r + Math.sin(r + k) * 0.8) + sh, Math.round(hy - 3 + Math.sin(a) * r * 0.5), 1, 1); } }
+      if (g) glow(g, hx, hy, e.state === "windBurst" ? 54 : 26, red ? "255,90,40" : "92,226,200", e.state === "windBurst" ? 0.6 * burst + 0.2 : 0.18);
+      if (e.state === "windBurst") telegraph(ctx, hx, hy - 24, t);
       return;
     }
     const b = e.body, n = Math.min(b.length, Math.round(e.out ?? KN_N)), rear = e.rear || 0;
@@ -479,6 +510,20 @@
     if (e.state === "rearUp") { const a = e.aim; for (let s = 20; s < 150; s += 6) if (((s >> 2) + Math.floor(t * 20)) & 1) { ctx.fillStyle = css(BT[6]); ctx.fillRect(Math.round(e.headX - ox + Math.cos(a) * s), Math.round(e.headY - oy + Math.sin(a) * s), 1, 1); } }
     if (e.state === "slam") for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; ctx.fillStyle = "#e8fff8"; ctx.fillRect(Math.round(e.headX - ox + Math.cos(a) * 14), Math.round(e.headY - oy - 18 + Math.sin(a) * 3), 2, 2); }
     void BV;
+  };
+  E.DRAW.kanapinui = (e, ...a) => { if (e.phase >= 2 && window.Ruins3 && Ruins3.withRed && !e.under && e.state !== "windBurst") { KN_RED = true; try { Ruins3.withRed(() => knDraw(e, ...a)); } finally { KN_RED = false; } } else knDraw(e, ...a); };
+  // a crater where she went down or came up: a dark hole, its rim of broken crust, fading
+  E.FX.crater = {
+    draw(ctx, r, ox, oy, t) {
+      const X = Math.round(r.x - ox), Y = Math.round(r.y - oy), f = Math.max(0, Math.min(1, (r.dur - r.t) / 1.5)), R2 = r.R;
+      ctx.globalAlpha = f;
+      for (let yy = -R2; yy <= R2; yy++) for (let xx = -R2; xx <= R2; xx++) {
+        const a = Math.atan2(yy, xx), q = Math.hypot(xx, yy) / (R2 * (0.85 + 0.15 * K.hash2(Math.round(a * 6), 3, 7))); if (q > 1) continue;
+        ctx.fillStyle = q < 0.55 ? "#0c080a" : q < 0.7 ? "#2a2220" : q < 0.85 ? (yy < 0 ? "#6a5c52" : "#3a302c") : (yy < 0 ? "#b4a48e" : "#7a6c5e");
+        ctx.fillRect(X + xx, Y + Math.round(yy * 0.55), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    },
   };
   E.ON_DEATH.kanapinui = (e) => { Combat.shake = 1; for (const q of Level.cur.enemies) if (!q.dead && q.tribe === 970) { q.dead = true; E.death(q); } for (let k = 0; k < 60; k++) { const b = e.body[(Math.random() * e.body.length) | 0], a = Math.random() * TAU; Combat.addPart({ x: b.x, y: b.y - 6, vx: Math.cos(a) * rnd(30, 120), vy: Math.sin(a) * rnd(20, 90) - 40, g: 160, life: rnd(0.6, 1.4), col: k % 3 ? css(R().bio_teal[6]) : css(R().bio_violet[5]), size: k % 4 ? 1 : 2, kind: "ember", glow: true }); } };
   E.NET.kanapinui = {

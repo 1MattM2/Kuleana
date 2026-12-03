@@ -37,8 +37,8 @@
     else if (st === "bloom" || st === "spent") { const w = st === "bloom" ? sm(u / 0.25) : 1, a = (k / NR) * TAU + (e.va || 0); dx = Math.cos(a) * w + dx * (1 - w); dy = Math.sin(a) * 0.62 * w + dy * (1 - w); len = RL * (0.4 + 0.75 * w); amp = st === "spent" ? 7 : 3; }
     else if (st === "surge") { len = RL * 1.25; amp = 3; dx = Math.cos(back) * 0.9; dy = Math.sin(back) * 0.5 + 0.45; }
     const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-    // its root on the bell's lower margin, spread across it
-    const r0x = e.x + f * R * 0.86, r0y = e.y - 22 + Math.sqrt(Math.max(0, 1 - f * f)) * 9;
+    // its root on the bell's margin (the lock hangs from under the rim, all the way round)
+    const [r0x, r0y] = rootOf(e, k, t);
     for (let i = 0; i < RN; i++) {
       const s = i / (RN - 1), along = s * len, wv = Math.sin(t * 2.2 - s * 4.8 + k * 0.5) * amp * s + Math.sin(t * 1.1 + k * 0.9) * 2.5 * s * s;
       // the locks fan apart a little as they fall
@@ -48,6 +48,12 @@
     return out;
   }
   const RB = new Float32Array(RN * 2);
+  // the bell: its pulse (clenched 0..1), the centre of its dome, its margin's radius
+  function bellOf(e, t) {
+    const c = Math.max(0, Math.sin(e.pulse || 0)) ** 2 * (e.state === "windBloom" ? 1.3 : 1), BRc = 32 * (1 - 0.18 * Math.min(1, c)), cy = e.y - 30 - c * 3;
+    return { c, BRc, cx: e.x, cy };
+  }
+  function rootOf(e, k, t) { const B = bellOf(e, t), a = ((k + 0.5) / NR) * TAU + (e.va || 0) * 0.3; return [B.cx + Math.cos(a) * B.BRc * 0.86, B.cy + 6 + Math.sin(a) * B.BRc * 0.36]; }
   AI.lionsmane = function (e, dt, t, P, L, api, d) {
     e.cd -= dt; e.moving = false; e.armor = 1;
     const st = e.state, u = e.st;
@@ -86,106 +92,131 @@
     for (const q of E.alive || []) {
       const k = keyOf(q); if (t - (e.hitT[k] ?? -9) < every || wetAt(q.x, q.y) < 11) continue;
       let hit = Math.hypot(q.x - e.x, (q.y - e.y) / 0.7) < e.R * 0.9;
-      if (!hit && e.state !== "windBloom") for (let rk = 0; rk < NR && !hit; rk++) { ribbon(e, rk, t, RB); for (let i = 4; i < RN && !hit; i += 2) if (Math.abs(RB[i * 2] - q.x) < 7 && Math.abs(RB[i * 2 + 1] - (q.y - 4)) < 7) hit = true; }
+      if (!hit && e.state !== "windBloom") for (let rk = 0; rk < NR && !hit; rk++) { const C = e._ch && e._ch[rk] ? e._ch[rk].p : ribbon(e, rk, t, RB); for (let i = 4; i < RN && !hit; i += 2) if (Math.abs(C[i * 2] - q.x) < 7 && Math.abs(C[i * 2 + 1] - (q.y - 4)) < 7) hit = true; }
       if (hit && q._api.hurt(dmg, e.x, e.y, "sting")) e.hitT[k] = t;
     }
   };
   E.ON_DEATH.lionsmane = (e) => { for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, r = Math.random() * 60; Combat.addPart({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r * 0.6, vx: rnd(-20, 20), vy: rnd(-40, -10), g: -10, life: rnd(0.8, 1.6), col: k % 3 ? css(PAL.R.fire[3]) : css(PAL.R.sun[5]), size: 1, kind: "ember", glow: true }); } };
 
-  // ---- drawing: everything of it is painted into one pixel buffer a frame, then put on the screen at once
+  // ---- drawing: everything of it is painted into one pixel buffer a frame, then put on the screen at once.
+  // Under the water it is a silhouette: a great dark shape, the rim of its bell and its strands catching a little
+  // of the pool's light. When it attacks, its mane comes up out of the water and shows its colours.
   const pk = (c) => (255 << 24) | ((c[2] | 0) << 16) | ((c[1] | 0) << 8) | (c[0] | 0), WHITE = pk([255, 255, 255]);
-  const RIB = [[70, 14, 24], [128, 24, 30], [184, 50, 34], [226, 96, 48], [246, 160, 84], [255, 220, 150]].map(pk);
-  const ARM = [pk([168, 52, 64]), pk([255, 214, 196]), pk([226, 132, 126])];
-  const BW = 300, BH0 = 270, BX = 150, BY = 150;            // the buffer, and where the jelly's feet are in it
+  const BW = 320, BH0 = 300, BX = 160, BY = 170;
   function buf(e) { if (e._mb) return e._mb; const [cv, cx] = K.canvas(BW, BH0), img = cx.createImageData(BW, BH0); return (e._mb = { cv, cx, img, d: new Uint32Array(img.data.buffer), sm: new Uint8Array(BW * BH0) }); }
-  // a lock of the mane: a dozen fine strands (1px) hanging together, moving as one, each with its own small
-  // waver; deep red-orange at the bell, through amber, to pale and broken (translucent) at the ends
+  // the mane in the water: each lock a chain of nodes with weight and drag, following the pose the jelly gives
+  // it (hanging, trailing behind as it moves, flung out in the bloom, swept round in the sweep) the way a
+  // real tentacle follows: late, swinging, the current pushing at it
+  function simMane(e, t, dt) {
+    const N = RN, rest = (RL * 1.02) / (N - 1);
+    if (!e._ch) { e._ch = []; for (let k = 0; k < NR; k++) { const p = Float32Array.from(ribbon(e, k, t, new Float32Array(N * 2))), v = new Float32Array(N * 2); e._ch.push({ p, v }); } }
+    const st = e.state, att = st === "sweep" ? 11 : st === "bloom" ? 9 : st === "windSweep" || st === "windBloom" ? 5 : 1.6;
+    const drag = Math.exp(-dt * (st === "sweep" || st === "bloom" ? 2.2 : 3.4));
+    for (let k = 0; k < NR; k++) {
+      const C = e._ch[k], P = C.p, V = C.v, T = ribbon(e, k, t, RB);
+      P[0] = T[0]; P[1] = T[1]; V[0] = 0; V[1] = 0;
+      for (let i = 1; i < N; i++) {
+        const w = Math.pow(i / (N - 1), 1.2), j = i * 2;
+        V[j] += (T[j] - P[j]) * att * w * dt * 8; V[j + 1] += (T[j + 1] - P[j + 1]) * att * w * dt * 8;
+        // the current and the sinking: a slow push of the water, strands settling downward
+        V[j] += Math.sin(t * 0.7 + P[j + 1] * 0.02 + k) * 10 * dt; V[j + 1] += (Math.cos(t * 0.6 + P[j] * 0.02 + k * 0.7) * 6 + 14) * dt;
+        V[j] *= drag; V[j + 1] *= drag;
+        P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt;
+      }
+      // the strands keep their length (from the root down)
+      for (let it = 0; it < 2; it++) for (let i = 1; i < N; i++) {
+        const j = i * 2, dx = P[j] - P[j - 2], dy = P[j + 1] - P[j - 1], l = Math.hypot(dx, dy) || 1, want = Math.min(Math.max(l, rest * 0.75), rest * 1.12);
+        if (l !== want) { const f = want / l; P[j] = P[j - 2] + dx * f; P[j + 1] = P[j - 1] + dy * f; }
+      }
+    }
+  }
   const STR = [[120, 20, 30], [176, 46, 36], [222, 92, 50], [244, 150, 90], [252, 206, 164], [255, 236, 214]].map(pk);
-  function drawRibbon(put, pts, x0w, y0w, k, glowing, fl) {
+  const SIL = [[4, 6, 16], [6, 10, 22], [8, 14, 28], [12, 20, 36], [70, 150, 180], [120, 210, 226]].map(pk);
+  function drawLock(put, pts, x0w, y0w, k, surf, fl, glowing) {
     const M = 6;
     for (let j = 0; j < M; j++) {
-      const jo = j - (M - 1) / 2, seed = k * 13 + j * 7, len = 0.72 + ((seed * 37) % 29) / 100;     // the strands' lengths differ
+      const jo = j - (M - 1) / 2, seed = k * 13 + j * 7, len = 0.72 + ((seed * 37) % 29) / 100;
       for (let i = 0; i < RN - 1; i++) {
         const s = i / (RN - 1); if (s > len) break;
         const x0 = pts[i * 2] - x0w, y0 = pts[i * 2 + 1] - y0w, x1 = pts[i * 2 + 2] - x0w, y1 = pts[i * 2 + 3] - y0w;
         const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = Math.ceil(l);
         for (let q = 0; q < n; q++) {
-          const ff = q / n, sj = s + ff / (RN - 1);
-          const off = jo * (0.9 + sj * 2.8) + Math.sin(sj * 9 + seed + (q * 0.1)) * 1.1 * sj;
-          const tipFade = sj / len;
-          if ((tipFade > 0.5 && ((q + j + i) % 3 === 0)) || (tipFade > 0.8 && ((q + j) % 2 === 0))) continue;                                   // translucent toward the end
-          let ci = tipFade < 0.15 ? 0 : tipFade < 0.38 ? 1 : tipFade < 0.62 ? 2 : tipFade < 0.85 ? 3 : 4;
-          if (Math.abs(jo) > M * 0.35 && ci > 0) ci -= 1;                                            // the outer strands a shade darker
+          const ff = q / n, sj = s + ff / (RN - 1), off = jo * (0.7 + sj * 2.6) + Math.sin(sj * 9 + seed) * 1.1 * sj, tip = sj / len;
+          if ((tip > 0.5 && ((q + j + i) % 3 === 0)) || (tip > 0.8 && ((q + j) % 2 === 0))) continue;
+          let ci = tip < 0.15 ? 0 : tip < 0.38 ? 1 : tip < 0.62 ? 2 : tip < 0.85 ? 3 : 4;
+          if (Math.abs(jo) > M * 0.35 && ci > 0) ci -= 1;
           if (glowing) ci = Math.min(5, ci + 1);
-          put(x0 + dx * ff + nx * off, y0 + dy * ff + ny * off, fl ? WHITE : STR[ci]);
+          const px = x0 + dx * ff + nx * off, py = y0 + dy * ff + ny * off;
+          // under the water a dark shape; where it has come up, its colours (dithered across the line)
+          const up = PAL.bayer(Math.round(px), Math.round(py)) + 0.5 < surf;
+          put(px, py, fl ? WHITE : up ? STR[ci] : SIL[(i * 3 + j + k) % 11 === 0 ? 4 : Math.min(2, ci)]);
         }
       }
     }
   }
   const PTS = Array.from({ length: NR }, () => new Float32Array(RN * 2));
   E.DRAW.lionsmane = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = e.x - ox, y = e.y - oy, st = e.state, u = e.st || 0;
-    const clench = st === "windBloom" ? sm(u / 0.8) : st === "bloom" ? 1 - sm(u / 0.3) : Math.max(0, Math.sin(e.pulse || 0)) * 0.35;
+    const x = e.x - ox, y = e.y - oy, st = e.state, u = e.st || 0, dt = Math.min(0.05, Math.max(0, t - (e._dt === undefined ? t : e._dt))); e._dt = t;
     const glowing = st === "windSweep" || st === "windBloom" || st === "surge";
-    if (g) { L0.glow(g, x, y - 10, 90, "255,150,80", 0.32 + clench * 0.2); L0.glow(g, x, y - 16, 40, "255,220,150", 0.35); }
-    ctx.fillStyle = "rgba(30,10,20,0.35)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y + 4), 30, 9, 0, 0, TAU); ctx.fill();
+    // it surfaces to strike: its mane comes up out of the water, colour and all; then sinks back to a shadow
+    const want = st === "windSweep" || st === "sweep" || st === "bloom" || st === "surge" || st === "windBloom" ? 1 : 0;
+    e._surf = (e._surf || 0) + (want - (e._surf || 0)) * Math.min(1, dt * (want ? 7 : 3.5)); if (Math.abs(e._surf - want) < 0.04) e._surf = want;
+    const surf = e._surf, Bl = bellOf(e, t);
+    simMane(e, t, dt || 1 / 60);
+    if (g) { L0.glow(g, x, y - 30, 80, surf > 0.3 ? "255,150,80" : "90,190,230", 0.18 + surf * 0.3); }
     // the telegraph on the water: the arc of a sweep; the ring of a bloom
     if (st === "windSweep") { const a0 = (e.aim || 0) - (e.sw || 1) * 1.3; for (let k = 0; k < 40; k++) { if ((k + ((t * 20) | 0)) % 3) continue; const a = a0 + (e.sw || 1) * 2.6 * (k / 39); ctx.fillStyle = "#ffd28a"; ctx.fillRect(Math.round(x + Math.cos(a) * RL), Math.round(y + Math.sin(a) * RL * 0.62), 2, 1); } }
     if (st === "windBloom") { const R = RL * 1.1 * sm(u / 0.8); for (let k = 0; k < 64; k++) { if ((k + ((t * 24) | 0)) % 2) continue; const a = (k / 64) * TAU; ctx.fillStyle = "#ffd28a"; ctx.fillRect(Math.round(x + Math.cos(a) * R), Math.round(y - 6 + Math.sin(a) * R * 0.7), 2, 1); } }
     const M = buf(e), D = M.d;
-    // under a tight frame budget the last frame's painting is shown again (the governor's beat)
-    if (!fl && M.ok && K.perf.reuse(e)) { ctx.drawImage(M.cv, Math.round(x - BX), Math.round(y - BY)); drawAfter(e, ctx, x, y, ox, oy, t, g, st, BHh0(clench)); return; }
-    M.ok = 1;
-    // clear what was painted last time (its box), and keep a box of what is painted now
     if (M.box) { const [a0, b0, a1, b1] = M.box; for (let yy = b0; yy <= b1; yy++) D.fill(0, yy * BW + a0, yy * BW + a1 + 1); }
     let bx0 = BW, by0 = BH0, bx1 = -1, by1 = -1;
-    const SM = M.sm; let strand = 0;
-    const put = (px, py, c) => { px = Math.round(px); py = Math.round(py); if (px >= 0 && py >= 0 && px < BW && py < BH0) { D[py * BW + px] = c; SM[py * BW + px] = strand; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } };
-    const x0w = e.x - BX, y0w = e.y - BY;           // world to buffer
-    const front = [], back = [];
-    for (let k = 0; k < NR; k++) { ribbon(e, k, t, PTS[k]); (PTS[k][RN * 2 - 1] > e.y - 8 ? front : back).push(k); }
-    strand = 1; for (const k of back) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl); strand = 0;
-    // the oral arms: four frilled curtains under the bell, cream and rose
+    const put = (px, py, c) => { px = Math.round(px); py = Math.round(py); if (px >= 0 && py >= 0 && px < BW && py < BH0) { D[py * BW + px] = c; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } };
+    const x0w = e.x - BX, y0w = e.y - BY;
+    const back = [], front = [];
+    for (let k = 0; k < NR; k++) { const a = ((k + 0.5) / NR) * TAU + (e.va || 0) * 0.3; (Math.sin(a) < 0 ? back : front).push(k); }
+    for (const k of back) drawLock(put, e._ch[k].p, x0w, y0w, k, surf, fl, glowing);
+    // the bell. A giant jelly's bell is a soft dome, wider than tall, thick and clear at the crown, thin at the
+    // margin, which is scalloped into eight lobes; under it the oral arms hang in folded curtains. It pulses:
+    // the margin pulls in and the dome rises (a push of water), then it relaxes slowly back out.
+    const cx = BX, cy = BY - 30 - Bl.c * 3, BRc = Bl.BRc, RY = BRc * 0.62, dome = 14 + Bl.c * 6;
+    const col = (full, dark) => (fl ? WHITE : PAL.bayer(cx, cy) + 0.5 < surf * 0.6 ? pk(full) : pk(dark));
+    // the oral arms (behind the front of the rim): folded curtains, rose and cream, swaying
     for (let a = 0; a < 5; a++) {
-      const ax = BX - 16 + a * 8, top = BY - 16;
-      for (let s2 = 0; s2 < 26; s2++) { const wv = Math.sin(t * 3 - s2 * 0.3 + a * 1.3) * (1 + s2 * 0.1), w = 4 - s2 * 0.11 + Math.sin(s2 * 1.4 + a) * 0.9, cw = Math.ceil(w); for (let o = -cw; o <= cw; o++) { const edge = Math.abs(o) >= cw - 0.5; if (edge && (s2 + a) % 3 === 0) continue; put(ax + wv + o, top + s2 * 0.75, fl ? WHITE : edge ? ARM[0] : (s2 * 2 + o + a) % 5 === 0 ? ARM[1] : ARM[2]); } }
+      const ax = cx - 14 + a * 7, top = cy + 4;
+      for (let s2 = 0; s2 < 30; s2++) { const wv = Math.sin(t * 2.2 - s2 * 0.25 + a * 1.3) * (1 + s2 * 0.12), w = 3.6 - s2 * 0.09 + Math.sin(s2 * 1.4 + a) * 0.8, cw = Math.ceil(w); for (let o = -cw; o <= cw; o++) { const edge = Math.abs(o) >= cw - 0.5; if (edge && (s2 + a) % 3 === 0) continue; put(ax + wv + o, top + s2 * 0.8, fl ? WHITE : surf > 0.5 ? pk(edge ? [168, 52, 64] : (s2 + o + a) % 5 === 0 ? [255, 214, 196] : [226, 132, 126]) : (edge ? SIL[1] : SIL[2])); } }
     }
-    // the bell: eight scalloped lobes, crimson at the margin through orange to gold at the crown, radial
-    // canals, the folds at its heart, a rim of light
-    const BR = 30 * (1 - clench * 0.18), BHh = 22 * (1 + clench * 0.12), cy = BY - 24 - (st === "surge" ? 3 : 0);
-    for (let yy = Math.floor(-BHh); yy <= BHh * 0.5; yy++) for (let xx = Math.floor(-BR - 2); xx <= BR + 2; xx++) {
-      const a = Math.atan2(yy / 0.6, xx), lobe = 1 + 0.07 * Math.cos(a * 8 + Math.sin(t * 2) * 0.2), q = Math.hypot(xx / (BR * lobe), yy / (BHh * lobe * 0.95));
-      if (q > 1.02 || (yy > BHh * 0.36 && q > 0.82)) continue;
-      const rim = q > 0.9, nz = Math.sqrt(Math.max(0, 1 - q * q)), lit = (-xx / BR) * 0.35 + (-yy / BHh) * 0.45 + nz * 0.5;
-      let col = rim ? [255, 214, 150] : q > 0.72 ? [176, 38, 40] : q > 0.5 ? [214, 78, 46] : q > 0.28 ? [238, 128, 58] : [252, 186, 96];
-      if (!rim && Math.abs(Math.sin(a * 8)) < 0.12 && q > 0.25) col = [150, 30, 36];
-      if (!rim && q < 0.34 && Math.abs(Math.sin(a * 4 + q * 9)) < 0.3) col = [255, 236, 190];
-      if (lit > 0.7 && !rim) col = [255, 238, 200];
-      if (lit < 0 && !rim) col = [col[0] * 0.78, col[1] * 0.78, col[2] * 0.78];
-      put(BX + xx, cy + yy, fl ? WHITE : pk(col));
+    // the dome: seen from above and in front, its top a broad ellipse, its near side falling to the rim
+    for (let yy = Math.floor(-RY - dome); yy <= RY + 3; yy++) for (let xx = Math.floor(-BRc - 2); xx <= BRc + 2; xx++) {
+      const a = Math.atan2(yy / 0.62, xx), lobe = 1 + 0.06 * Math.cos(a * 8 + t * 0.6) - (Math.abs(Math.sin(a * 4)) < 0.06 ? 0.05 : 0);
+      const rr = Math.hypot(xx / (BRc * lobe), (yy + dome * 0.4) / (RY * lobe));
+      if (rr > 1) continue;
+      const h = Math.sqrt(Math.max(0, 1 - rr * rr)), py = yy - h * dome * 0.6;          // the dome rises toward its crown
+      const rim = rr > 0.88, lit = (-xx / BRc) * 0.4 + (-yy / RY) * 0.4 + h * 0.5;
+      let full = rim ? [214, 70, 52] : rr > 0.7 ? [196, 58, 44] : rr > 0.48 ? [228, 110, 56] : rr > 0.25 ? [244, 160, 80] : [252, 206, 130];
+      if (!rim && Math.abs(Math.sin(a * 8)) < 0.1 && rr > 0.3) full = [160, 38, 36];                 // the radial canals
+      if (!rim && rr < 0.3 && Math.abs(Math.sin(a * 4 + rr * 10)) < 0.25) full = [255, 236, 196];       // the folds at its heart
+      if (lit > 0.78 && !rim) full = [255, 244, 222];                                                 // the wet shine
+      if (rim && Math.abs(Math.sin(a * 4)) < 0.12) full = [110, 20, 26];                              // where the lobes part, a dark notch
+      let dark = rr > 0.92 ? [70, 130, 160] : lit > 0.6 ? [26, 44, 70] : rr > 0.6 ? [12, 22, 40] : [18, 32, 54];   // the silhouette, its rim catching light
+      if (rim && Math.sin(a * 2 + t * 1.2) > 0.6) dark = [110, 190, 210];
+      put(cx + xx, cy + py, fl ? WHITE : PAL.bayer(cx + xx, Math.round(cy + py)) + 0.5 < surf ? pk(full) : pk(dark));
+      // fill the dome's side down to the rim, so it is solid from the crown to the margin
+      if (yy > 0) for (let k2 = 1; k2 <= h * dome * 0.6 + 1; k2++) put(cx + xx, cy + py + k2, fl ? WHITE : PAL.bayer(cx + xx, Math.round(cy + py + k2)) + 0.5 < surf ? pk(rim ? [176, 40, 40] : [214, 84, 50]) : pk([10, 18, 34]));
     }
-    strand = 1; for (const k of front) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl); strand = 0;
-    // a dark edge round the whole of it, so it reads against the bright water
+    void col;
+    for (const k of front) drawLock(put, e._ch[k].p, x0w, y0w, k, surf, fl, glowing);
     bx0 = Math.max(1, bx0 - 1); by0 = Math.max(1, by0 - 1); bx1 = Math.min(BW - 2, bx1 + 1); by1 = Math.min(BH0 - 2, by1 + 1);
-    const add = []; for (let py = by0; py <= by1; py++) for (let px = bx0; px <= bx1; px++) { const i = py * BW + px; if (D[i]) continue; if ((D[i - 1] && !SM[i - 1]) || (D[i + 1] && !SM[i + 1]) || (D[i - BW] && !SM[i - BW]) || (D[i + BW] && !SM[i + BW])) add.push(i); }
-    const EDGE = pk([40, 6, 16]); for (const i of add) D[i] = EDGE;
     const old = M.box, ux0 = old ? Math.min(old[0], bx0) : bx0, uy0 = old ? Math.min(old[1], by0) : by0, ux1 = old ? Math.max(old[2], bx1) : bx1, uy1 = old ? Math.max(old[3], by1) : by1;
     M.box = [bx0, by0, bx1, by1];
     if (ux1 >= ux0) M.cx.putImageData(M.img, 0, 0, ux0, uy0, ux1 - ux0 + 1, uy1 - uy0 + 1);
-    ctx.drawImage(M.cv, Math.round(x - BX), Math.round(y - BY));
-    drawAfter(e, ctx, x, y, ox, oy, t, g, st, BHh);
+    // under the water it is a shade in the water (the pool shows through it a little); up, it is solid
+    ctx.globalAlpha = 0.9 + surf * 0.1; ctx.drawImage(M.cv, Math.round(x - BX), Math.round(y - BY)); ctx.globalAlpha = 1;
+    // pulses of light running down the strands (faint under the water)
+    for (let k = 0; k < NR; k++) { const P2 = e._ch[k].p; for (let p = 0; p < 2; p++) { const s2 = ((t * 0.45 + p * 0.5 + k * 0.13) % 1), i = Math.min(RN - 2, Math.floor(s2 * (RN - 1))); ctx.globalAlpha = 0.35 + surf * 0.65; ctx.fillStyle = surf > 0.5 ? "#fff6dc" : "#a8e8f4"; ctx.fillRect(Math.round(P2[i * 2] - ox), Math.round(P2[i * 2 + 1] - oy), 1, 1); } }
+    ctx.globalAlpha = 1;
+    if (st === "spent") for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; ctx.fillStyle = "#fff4d8"; ctx.fillRect(Math.round(x + Math.cos(a) * 14), Math.round(cy - BY + y - dome - 8 + Math.sin(a) * 3), 2, 2); }
+    if (st === "windSweep" || st === "windBloom") telegraph(ctx, x, y - 30 - dome - RY - 14, t);
   };
-  const BHh0 = (clench) => 22 * (1 + clench * 0.12);
-  // drawn over the buffer each frame: the pulses of light, the glows, the marks of its state
-  function drawAfter(e, ctx, x, y, ox, oy, t, g, st, BHh) {
-    // the pulses of light running down the ribbons
-    for (let k = 0; k < NR; k++) ribbon(e, k, t, PTS[k]);
-    for (let k = 0; k < NR; k++) for (let p = 0; p < 2; p++) { const s2 = ((t * 0.55 + p * 0.5 + k * 0.13) % 1), i = Math.min(RN - 2, Math.floor(s2 * (RN - 1))), px = PTS[k][i * 2] - ox, py = PTS[k][i * 2 + 1] - oy; ctx.fillStyle = "#fff6dc"; ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 1); ctx.fillRect(Math.round(px), Math.round(py) - 1, 1, 3); }
-    if (g) for (let k = 0; k < NR; k += 2) L0.glow(g, PTS[k][RN] - ox, PTS[k][RN + 1] - oy, 30, "255,140,70", 0.22);
-    const cyw = y - 24 - (st === "surge" ? 3 : 0);
-    if (st === "spent") for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; ctx.fillStyle = "#fff4d8"; ctx.fillRect(Math.round(x + Math.cos(a) * 14), Math.round(cyw - BHh - 4 + Math.sin(a) * 3), 2, 2); }
-    if (st === "windSweep" || st === "windBloom") telegraph(ctx, x, cyw - BHh - 12, t);
-  }
   E.NET.lionsmane = {
     ser: (q, o) => { o.va = r2(q.va); o.pu = r2(q.pulse); o.am = r2(q.aim); o.sw = q.sw; },
     app: (e, o) => { e.va = o.va; e.pulse = o.pu; e.aim = o.am; e.sw = o.sw; if (!e.R) e.R = 26; },

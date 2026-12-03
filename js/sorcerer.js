@@ -21,17 +21,17 @@
   const V = () => PAL.R.bio_violet, css = PAL.css;
   const smoke = (x, y, n) => { for (let k = 0; k < n; k++) Combat.addPart({ x: x + rnd(-10, 10), y: y - rnd(2, 40), vx: rnd(-40, 40), vy: rnd(-50, 0), g: -10, life: rnd(0.5, 0.9), col: k % 3 ? "#1a1420" : "#4c2c92", size: 2, kind: "smoke" }); };
   const okSpot = (x, y) => !Level.solidAt(x, y) && Level.walkable(x, y) && !Level.solidAt(x - 8, y) && !Level.solidAt(x + 8, y) && !Level.solidAt(x, y - 8) && !Level.solidAt(x, y + 8);
-  ST.anaana = { hp: 1500, r: 9, mat: "flesh", kb: 0, boss: true, big: 18, name: "ʻANĀʻANĀ, SORCERER OF THE HEART", colors: [css(PAL.R.bio_violet[4]), css(PAL.R.bone[4]), css(PAL.R.obsidian[1])] };
+  ST.anaana = { hp: 1300, r: 9, mat: "flesh", kb: 0, boss: true, big: 18, name: "ʻANĀʻANĀ, SORCERER OF THE HEART", colors: [css(PAL.R.bio_violet[4]), css(PAL.R.bone[4]), css(PAL.R.obsidian[1])] };
   ST.anaanashade = { hp: 40, r: 9, mat: "flesh", kb: 120, barY: 60, colors: [css(PAL.R.bio_violet[4]), css(PAL.R.obsidian[2]), css(PAL.R.bio_violet[6])] };
   E.SETUP.anaana = (e) => { e.cd = 1.2; e.sumCd = 4; e.phase = 1; e.z = 0; e.spin = 0; e.hitSet = {}; e.home = { x: e.x, y: e.y }; e.acts = 0; e.clonesUp = 0; e.prayed = 0; };
   E.SETUP.anaanashade = (e) => { e.cd = rnd(1.4, 2.4); e.z = 0; e.spin = 0; e.hitSet = {}; e.life = 14; e.shade = 1; };
-  const summoned = (L) => L.enemies.filter((q) => !q.dead && q.tribe === 971 && q.type === "dart");
+  const summoned = (L) => L.enemies.filter((q) => !q.dead && q.tribe === 971 && q.type === "brute");
   // LIFE-DRAIN: every wound he or his shades deal feeds him. He heals a fixed amount per point of damage
   // (DRAIN hp each). His health is scaled by the number of heroes (x2 with two, x3 with three), and with more
   // heroes there are more of you to hit, about n times as often; a fixed amount per wound keeps the share of
   // his bar he drinks back the same however many of you there are (n times the wounds, each worth 1/n of
   // the bar). Alone, a 2-point hit gives back about 2.7% of his health. He drinks nothing while spent.
-  const DRAIN = 20, DRAIN_FROM = { staff: 1, hex: 1, curse: 1, bonespikes: 1, soul: 1, shade: 1, spikes: 1, skull: 1 };
+  const DRAIN = 20, DRAIN_FROM = { staff: 1, hex: 1, curse: 1, bonespikes: 1, soul: 1, shade: 1, spikes: 1, skull: 1, bloodrain: 1, bloodlance: 1, bloodtide: 1, bloodbolt: 1 };
   E.onHurt = E.onHurt || [];
   E.onHurt.push((q, d, src) => {
     const L = Level.cur; if (!L || !DRAIN_FROM[src]) return;
@@ -81,14 +81,18 @@
       if (e.cd > 0) return;
       e.acts++;
       if (!shade && e.phase >= 3 && !e.prayed) { e.prayed = 1; e.state = "vanish"; e.st = 0; e.next = "prayer"; sfx(api, "blink"); smoke(e.x, e.y, 18); return; }
-      if (!shade && e.sumCd <= 0 && summoned(L).length < (e.phase >= 3 ? 4 : 3)) { e.state = "summon"; e.st = 0; sfx(api, "chant"); return; }
+      if (!shade && e.sumCd <= 0 && summoned(L).length < (e.phase >= 2 ? 2 : 1)) { e.state = "summon"; e.st = 0; sfx(api, "chant"); return; }
       if (!shade && e.phase >= 2 && !e.clonesUp && L.enemies.filter((q) => q.type === "aka" && !q.dead && q.tribe === 973).length === 0) { e.state = "split"; e.st = 0; sfx(api, "chant"); return; }
       const r = Math.random();
       if (d < 64 && r < 0.65) { e.state = "c0"; e.st = 0; e.aim = toP; sfx(api, "inhale"); }
       else if (r < 0.3 || d > 220) { e.state = "vanish"; e.st = 0; e.next = "strike"; sfx(api, "blink"); smoke(e.x, e.y, 16); }
-      else if (r < 0.46) { e.state = "windSpikes"; e.st = 0; e.aim = toP; sfx(api, "stoneGrind"); }
-      else if (r < 0.64) { e.state = "windSkulls"; e.st = 0; sfx(api, "skullCast"); }
-      else if (r < 0.8 && e.phase >= 2) { e.state = "twirl"; e.st = 0; sfx(api, "skullCast"); }
+      else if (r < 0.42) { e.state = "windRain"; e.st = 0; sfx(api, "chant"); }
+      else if (r < 0.54) { e.state = "windLances"; e.st = 0; sfx(api, "inhale"); }
+      else if (r < 0.62) { e.state = "windSpikes"; e.st = 0; e.aim = toP; sfx(api, "stoneGrind"); }
+      else if (r < 0.72) { e.state = "windSkulls"; e.st = 0; sfx(api, "skullCast"); }
+      else if (r < 0.82 && e.phase >= 2) { e.state = "windTide"; e.st = 0; sfx(api, "broodRoar"); }
+      else if (r < 0.9 && e.phase >= 3) { e.state = "moon"; e.st = 0; e.moonA = 0; sfx(api, "broodRoar"); }
+      else if (e.phase >= 2) { e.state = "twirl"; e.st = 0; sfx(api, "skullCast"); }
       else { e.state = "windHex"; e.st = 0; e.hexN = 0; sfx(api, "chant"); }
     }
     // ---- the staff combo: wind, sweep, backhand, thrust, slam
@@ -143,12 +147,47 @@
       if (u > 0.3 + e.hexN * 0.38 && e.hexN < n) { for (const q of E.alive || []) L.fx.push({ kind: "hex", x: q.x + (q.vx || 0) * 0.3, y: q.y + (q.vy || 0) * 0.3, t: 0, dur: 1.05, R: 30, dmg: 2 }); e.hexN++; sfx(api, "wardUp"); }
       if (u > 0.3 + n * 0.38 + 0.3) { e.state = "stalk"; e.st = 0; e.cd = rnd(1, 1.5); }
     }
-    // ---- the summoning: tiki darters of his tribe, pulled up out of the floor in a column of violet smoke
+    // ---- BLOOD RAIN: he raises the staff and the air over you darkens red; drops of blood come down all round
+    // you, each one shown first as a shrinking ring on the ground (keep moving: they fall where you are)
+    else if (st === "windRain") {
+      if (!e.rained && u > 0.5) {
+        e.rained = 1; const n = e.phase >= 2 ? 26 : 18;
+        for (const q of E.alive || []) for (let k = 0; k < n; k++) { const lead = 0.2 + k * 0.05, a = rnd(0, TAU), r = k < 3 ? rnd(0, 10) : rnd(10, 90); L.fx.push({ kind: "bloodrain", x: q.x + (q.vx || 0) * lead + Math.cos(a) * r, y: q.y + (q.vy || 0) * lead + Math.sin(a) * r * 0.7, t: -k * 0.07, dur: 0.95, R: 13, dmg: 1 }); }
+      }
+      if (u > 0.5 + (e.phase >= 2 ? 26 : 18) * 0.07 + 0.3) { e.state = "stalk"; e.st = 0; e.rained = 0; e.cd = rnd(0.7, 1.1); }
+    }
+    // ---- CRIMSON LANCES: spears of blood form in a ring round you, aim, and all come in at once (get out of the
+    // ring through the gap between two, or dodge through them as they meet)
+    else if (st === "windLances") {
+      if (!e.lanced && u > 0.35) {
+        e.lanced = 1; const n = e.phase >= 2 ? 10 : 8;
+        for (const q of E.alive || []) { const a0 = rnd(0, TAU); for (let k = 0; k < n; k++) { const a = a0 + (k / n) * TAU, R = 104; L.fx.push({ kind: "bloodlance", x: q.x + Math.cos(a) * R, y: q.y - 6 + Math.sin(a) * R * 0.75, x2: q.x, y2: q.y - 6, t: -k * 0.03, dur: 1.15, dmg: 2 }); } }
+      }
+      if (u > 1.7) { e.state = "stalk"; e.st = 0; e.lanced = 0; e.cd = rnd(0.8, 1.2); }
+    }
+    // ---- BLOOD TIDE: a wall of blood rises at the edge of the court and rolls across it; one gap in it
+    else if (st === "windTide") {
+      if (!e.tided && u > 0.7) {
+        e.tided = 1; const R0 = L.arena && L.arena.rect, a = Math.random() < 0.5 ? 0 : Math.PI / 2, dir = Math.random() < 0.5 ? 1 : -1;
+        const cx = R0 ? ((R0[0] + R0[2] + 1) / 2) * 32 : P.x, cy = R0 ? ((R0[1] + R0[3] + 1) / 2) * 32 : P.y, half = R0 ? (a === 0 ? (R0[2] - R0[0] + 1) * 16 : (R0[3] - R0[1] + 1) * 16) : 300;
+        const sx = cx - Math.cos(a) * half * dir, sy = cy - Math.sin(a) * half * dir;
+        L.fx.push({ kind: "bloodtide", x: sx, y: sy, x2: Math.cos(a) * dir, y2: Math.sin(a) * dir, R: half * 2.2, gap: rnd(-0.3, 0.3), t: 0, dur: (half * 2) / 150 + 0.6, dmg: 2 });
+      }
+      if (u > 1.4) { e.state = "stalk"; e.st = 0; e.tided = 0; e.cd = rnd(0.9, 1.3); }
+    }
+    // ---- BLOOD MOON (the last stage): a red moon swells over him and pours out blood in turning spirals
+    else if (st === "moon") {
+      e.z = Math.min(16, e.z + dt * 30); e.untouchable = false; e.moonA = (e.moonA || 0) + dt * 1.7;
+      e.emitT = (e.emitT || 0) - dt;
+      if (u > 0.8 && u < 3.8 && e.emitT <= 0) { e.emitT = 0.09; for (let k = 0; k < 4; k++) { const a = e.moonA + (k / 4) * TAU; L.shots.push({ kind: "bloodbolt", x: e.x, y: e.y - 60, vx: Math.cos(a) * 118, vy: Math.sin(a) * 118 * 0.8, t: 0, life: 3, r: 6, dmg: 1 }); } }
+      if (u > 4.2) { e.state = "stalk"; e.st = 0; e.cd = rnd(0.8, 1.2); }
+    }
+    // ---- the summoning: a clubsman of his tribe (Makini), pulled up out of the floor in a column of red smoke
     else if (st === "summon") {
       if (u > 0.9 && !e.summoned) {
         e.summoned = 1;
-        const n = e.phase >= 3 ? 3 : summoned(L).length ? 1 : 2;
-        for (let k = 0; k < n; k++) { let spot = null; for (let tries = 0; tries < 20 && !spot; tries++) { const a = rnd(0, TAU), r = rnd(70, 130), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.75; if (okSpot(x, y)) spot = [x, y]; } if (!spot) continue; const q = Enemies.spawn("dart", spot[0], spot[1], 971, L); if (q) { q.enter = "burst"; q.introT = 0.9; q.alerted = true; smoke(spot[0], spot[1] + 20, 14); L.fx.push({ kind: "hexring", x: spot[0], y: spot[1], t: 0, dur: 0.5, R: 30, harmless: 1 }); L.enemies.push(q); if (L.arena && L.arena.live) L.arena.live.push(q); for (let j = 0; j < 10; j++) Combat.addPart({ x: spot[0] + rnd(-10, 10), y: spot[1], vx: rnd(-60, 60), vy: rnd(-90, -30), g: 300, life: 0.6, col: k % 2 ? "#a674e6" : "#887e78", size: 2, kind: "debris" }); } }
+        const n = 1;
+        for (let k = 0; k < n; k++) { let spot = null; for (let tries = 0; tries < 20 && !spot; tries++) { const a = rnd(0, TAU), r = rnd(70, 130), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.75; if (okSpot(x, y)) spot = [x, y]; } if (!spot) continue; const q = Enemies.spawn("brute", spot[0], spot[1], 971, L); if (q) { q.enter = "burst"; q.introT = 0.9; q.alerted = true; smoke(spot[0], spot[1] + 20, 14); L.fx.push({ kind: "hexring", x: spot[0], y: spot[1], t: 0, dur: 0.5, R: 30, harmless: 1 }); L.enemies.push(q); if (L.arena && L.arena.live) L.arena.live.push(q); for (let j = 0; j < 10; j++) Combat.addPart({ x: spot[0] + rnd(-10, 10), y: spot[1], vx: rnd(-60, 60), vy: rnd(-90, -30), g: 300, life: 0.6, col: k % 2 ? "#a674e6" : "#887e78", size: 2, kind: "debris" }); } }
         Combat.shake = Math.min(1, Combat.shake + 0.3); sfx(api, "stoneWake");
       }
       if (u > 1.3) { e.state = "stalk"; e.st = 0; e.summoned = 0; e.sumCd = e.phase >= 3 ? 10 : 13; e.cd = 0.8; }
@@ -214,6 +253,71 @@
     const M = ["..###..", ".#####.", "#######", "#o##o##", "#######", ".#.#.#.", "..###.."];
     for (let r = 0; r < 7; r++) for (let q = 0; q < 7; q++) { const ch = M[r][q]; if (ch === ".") continue; ctx.fillStyle = css(ch === "o" ? Vv[6] : r < 2 ? BO[5] : q > 4 ? BO[3] : BO[4]); ctx.fillRect(X - 3 + q, Y - 3 + r, 1, 1); }
     ctx.fillStyle = css(PAL.INK); ctx.fillRect(X - 4, Y - 1, 1, 3); ctx.fillRect(X + 4, Y - 1, 1, 3);
+  };
+  // ---- blood magic. Its colours: black-red, crimson, scarlet, a pink-white wet glint
+  const BL = ["#2a0006", "#5e0410", "#9a0c1c", "#d0202e", "#ff5a5a", "#ffd0cc"];
+  function splash(ctx, X, Y, R2, u, seed) {
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU + seed, r = R2 * (0.3 + u * 0.9) * (0.6 + 0.4 * K.hash2(k, 2, seed * 9)), h = Math.sin(Math.min(1, u * 1.6) * Math.PI) * 6 * K.hash2(k, 4, seed); ctx.fillStyle = k % 3 ? BL[3] : BL[4]; ctx.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r * 0.55 - h), k % 4 ? 1 : 2, k % 4 ? 1 : 2); }
+  }
+  function pool(ctx, X, Y, R2, f) {
+    ctx.globalAlpha = f;
+    for (let yy = -R2; yy <= R2; yy++) for (let xx = -R2 * 1.3; xx <= R2 * 1.3; xx++) { const q = (xx / (R2 * 1.3)) ** 2 + (yy / R2) ** 2; if (q > 1 || K.hash2(Math.round(xx), Math.round(yy), 5) > 1.1 - q) continue; ctx.fillStyle = q < 0.3 ? BL[2] : q < 0.7 ? BL[1] : BL[0]; ctx.fillRect(Math.round(X + xx), Math.round(Y + yy * 0.5), 1, 1); }
+    ctx.globalAlpha = 1;
+  }
+  E.FX.bloodrain = {
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.55 || r.t > 0.68) return; if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < r.R && q._api.hurt(r.dmg || 1, r.x, r.y, "bloodrain")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy) {
+      if (r.t < 0) return;
+      const X = Math.round(r.x - ox), Y = Math.round(r.y - oy), sd = (r.x * 7 + r.y) % 6;
+      if (r.t < 0.6) {
+        // the ring tightening where it will fall, and the drop coming down out of the dark
+        const u = r.t / 0.6, rad = r.R * (1.6 - u * 0.6);
+        for (let k = 0; k < 20; k++) { const a = (k / 20) * TAU + u * 2; ctx.fillStyle = k % 2 ? BL[3] : BL[1]; ctx.fillRect(Math.round(X + Math.cos(a) * rad), Math.round(Y + Math.sin(a) * rad * 0.55), 1, 1); }
+        const dy = (1 - u) * 120; ctx.fillStyle = BL[0]; ctx.fillRect(X - 1, Math.round(Y - dy) - 1, 3, 5); ctx.fillStyle = BL[3]; ctx.fillRect(X, Math.round(Y - dy), 1, 3); ctx.fillStyle = BL[5]; ctx.fillRect(X, Math.round(Y - dy), 1, 1);
+        return;
+      }
+      const v = (r.t - 0.6) / (r.dur - 0.6); pool(ctx, X, Y, 6 + v * 3, 1 - v * 0.7); splash(ctx, X, Y, r.R, v, sd);
+    },
+    glow(g, r, ox, oy) { if (r.t > 0.55 && r.t < 0.75) E.lib.glow(g, r.x - ox, r.y - oy, 22, "255,40,50", 0.4); },
+  };
+  E.FX.bloodlance = {
+    // a spear of blood: forms (hanging, quivering, a dotted line to its target), then flies to it
+    pos(r) { const u = Math.max(0, Math.min(1, (r.t - 0.7) / 0.22)); return [r.x + (r.x2 - r.x) * u * u, r.y + (r.y2 - r.y) * u * u, u]; },
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.72 || r.t > 0.95) return; const [px, py] = E.FX.bloodlance.pos(r); if (Math.hypot(q.x - px, q.y - 6 - py) < 11 && q._api.hurt(r.dmg || 2, px, py, "bloodlance")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      if (r.t < 0) return;
+      const [px, py, u] = E.FX.bloodlance.pos(r), a = Math.atan2(r.y2 - r.y, r.x2 - r.x), ca = Math.cos(a), sa = Math.sin(a), X = px - ox, Y = py - oy, form = Math.min(1, r.t / 0.35);
+      if (r.t < 0.72) for (let s2 = 8; s2 < Math.hypot(r.x2 - r.x, r.y2 - r.y); s2 += 5) if (((s2 / 5) | 0) % 2 === ((t * 14) | 0) % 2) { ctx.fillStyle = "rgba(208,32,46,0.6)"; ctx.fillRect(Math.round(r.x - ox + ca * s2), Math.round(r.y - oy + sa * s2), 1, 1); }
+      if (r.t > 0.95) { pool(ctx, Math.round(r.x2 - ox), Math.round(r.y2 - oy + 6), 5, Math.max(0, 1 - (r.t - 0.95) / 0.2)); return; }
+      const L2 = 16 * form, quiver = u === 0 ? Math.sin(t * 40 + r.x) * 0.8 : 0;
+      for (let s2 = -L2; s2 <= 4; s2++) {
+        const w = s2 > 0 ? (4 - s2) * 0.5 : 1.4 * (1 + s2 / L2) + 0.4, bx = X + ca * s2 - sa * quiver, by = Y + sa * s2 + ca * quiver;
+        for (let o2 = -Math.ceil(w); o2 <= Math.ceil(w); o2++) { ctx.fillStyle = Math.abs(o2) >= w ? BL[0] : o2 === 0 ? (s2 > -4 ? BL[5] : BL[4]) : BL[3]; ctx.fillRect(Math.round(bx - sa * o2), Math.round(by + ca * o2), 1, 1); }
+      }
+      if (u > 0) for (let k = 1; k < 5; k++) { ctx.fillStyle = BL[2]; ctx.fillRect(Math.round(X - ca * (L2 + k * 4)), Math.round(Y - sa * (L2 + k * 4)), 1, 1); }
+    },
+    glow(g, r, ox, oy) { if (r.t > 0 && r.t < 0.95) { const [px, py] = E.FX.bloodlance.pos(r); E.lib.glow(g, px - ox, py - oy, 14, "255,40,50", 0.35); } },
+  };
+  E.FX.bloodtide = {
+    // a wall of blood rolling across the court (x2,y2: the way it rolls; R: its length; gap: where the hole is)
+    geo(r) { const ax = r.x2, ay = r.y2, d = Math.max(0, r.t - 0.5) * 150; return { cx: r.x + ax * d, cy: r.y + ay * d, nx: -ay, ny: ax }; },
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.5) return; const G = E.FX.bloodtide.geo(r), dx = q.x - G.cx, dy = q.y - G.cy, along = dx * G.nx + dy * G.ny, across = dx * r.x2 + dy * r.y2; if (Math.abs(across) < 10 && Math.abs(along) < r.R / 2 && Math.abs(along - r.gap * r.R) > 26 && q._api.hurt(r.dmg || 2, G.cx, G.cy, "bloodtide")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      const G = E.FX.bloodtide.geo(r), rise = Math.min(1, r.t / 0.5);
+      for (let s2 = -r.R / 2; s2 < r.R / 2; s2 += 1) {
+        if (Math.abs(s2 - r.gap * r.R) < 26) continue;
+        const bx = G.cx + G.nx * s2 - ox, by = G.cy + G.ny * s2 - oy, h = rise * (14 + Math.sin(s2 * 0.2 + t * 10) * 3 + Math.sin(s2 * 0.07 - t * 4) * 4);
+        for (let yy = 0; yy < h; yy++) { ctx.fillStyle = yy < 2 ? BL[4] : yy < h * 0.4 ? BL[3] : yy < h * 0.8 ? BL[2] : BL[1]; ctx.fillRect(Math.round(bx), Math.round(by - yy), 1, 1); }
+        if ((s2 | 0) % 7 === 0) { ctx.fillStyle = BL[5]; ctx.fillRect(Math.round(bx), Math.round(by - h - 1 - ((t * 20 + s2) % 4)), 1, 1); }
+        ctx.fillStyle = BL[0]; ctx.fillRect(Math.round(bx - r.x2 * 4), Math.round(by - r.y2 * 4), 1, 1);
+      }
+    },
+    glow(g, r, ox, oy) { const G = E.FX.bloodtide.geo(r); E.lib.glow(g, G.cx - ox, G.cy - oy, 120, "255,30,40", 0.25); },
+  };
+  E.SHOT_DRAW.bloodbolt = (ctx, s, x, y) => {
+    const X = Math.round(x), Y = Math.round(y), a = Math.atan2(s.vy || 0, s.vx || 1), ca = Math.cos(a), sa = Math.sin(a);
+    for (let k = 1; k < 5; k++) { ctx.fillStyle = k < 3 ? BL[2] : BL[1]; ctx.fillRect(Math.round(X - ca * k * 2), Math.round(Y - sa * k * 2), 2, 2); }
+    ctx.fillStyle = BL[0]; ctx.fillRect(X - 2, Y - 2, 5, 5); ctx.fillStyle = BL[3]; ctx.fillRect(X - 1, Y - 1, 3, 3); ctx.fillStyle = BL[5]; ctx.fillRect(X - 1, Y - 1, 1, 1);
   };
   E.FX.hexring = {
     hit(r, q, t, key) { if (r.harmless) return; r.hits = r.hits || {}; const rad = (r.t / r.dur) * r.R; if (!r.hits[key] && r.t > 0.05 && Math.abs(Math.hypot(q.x - r.x, (q.y - 6 - r.y) / 0.7) - rad) < 8 && q._api.hurt(r.dmg || 1, r.x, r.y, "hex")) r.hits[key] = 1; },

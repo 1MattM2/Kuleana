@@ -353,7 +353,12 @@
     const fEdge = edgeField(tm, 17), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : terr[y * W + x]);
     const salt = kind === "pass" ? 3 : kind === "heiau" ? 5 : 7;
     R.sunAt = kind === "heart" && R3.heartSun ? (x, y) => R3.heartSun(def, x, y) : null;
+ // a level kind of its own (js/geyser.js, js/catacomb.js): R3.KIND[kind] = { floor, wall, void, overlay, light,
+    // lights, prepare } paints it
+    const KH = R3.KIND && R3.KIND[kind];
+    if (KH && KH.prepare) KH.prepare(R, def, at, W, H, tm);
     R.floorAt = (t, x, y) => {
+      if (KH && KH.floor) return KH.floor(R, t, x, y, at);
       if (kind === "temple" && R3.templeFloor && !Level.T_.isWet(t)) return R3.templeFloor(def, t, x, y, at);
       if (t === 18) return glyphTile(x, y, (kind === "halls" && K.fbm(x / 90 + 4, y / 90, 2) > 0.48) || kind === "glowcave", false);
       if (t >= 11 && t <= 13) return poolBase(x, y);
@@ -449,7 +454,7 @@
     };
     // ---- the halls are dark: only the braziers, the glowing pools and the brood's own light show the way.
     // A light map (8px cells) from every light source; the floor is painted dim and lit up near them.
-    const indoor = kind === "halls" || kind === "heart" || kind === "glowcave" || kind === "temple";
+    const indoor = kind === "halls" || kind === "heart" || kind === "glowcave" || kind === "temple" || !!(KH && KH.lights);
     if (indoor) {
       const LW = Math.ceil(W / 8), LH = Math.ceil(H / 8), lm = new Float32Array(LW * LH), tint = new Float32Array(LW * LH);
       const addLight = (px, py, R2, I, teal) => {
@@ -460,6 +465,7 @@
         }
       };
       const warm = kind === "heart";
+      if (KH && KH.lights) KH.lights(addLight, def, tm, T);
       if (kind === "temple") for (const p of def.props) {
         if (p.k === "bigtorch") addLight(p.x * T, p.y * T - 30, 300, 1.2);
         else if (p.k === "walltorch") addLight(p.x * T, p.y * T + 10, 210, 1.0);
@@ -511,6 +517,7 @@
       return c;
     };
     R.wallAt = (x, y, i, d) => {
+      if (KH && KH.wall) return KH.wall(R, x, y, d, FACE, at);
       if (kind === "glowcave" && R3.caveWall) { const [L1, T1] = d <= FACE && at(x, y + d) !== 0 ? R.lightAt(x, y + d) : [0, 0]; return R3.caveWall(x, y, d, FACE, at, L1, T1, R.rockTex, R.brood); }
       if (kind === "temple" && R3.templeWall) {
         if (d <= FACE && at(x, y + d) !== 0) { const [L1, T1] = R.lightAt(x, y + d); return R3.templeLight(R3.templeWall(x, y, d, FACE, at, at(x, y + d)), L1, T1, x, y); }
@@ -556,6 +563,7 @@
       return c;
     };
     R.voidAt = (x, y, i, k) => {
+      if (KH && KH.void) return KH.void(R, x, y, k, at);
       if (kind === "temple") {
         // a pit into the dark under the temple: its lip of dressed stone, then nothing
         if (k > 22) return 0;
@@ -598,6 +606,7 @@
       return out;
     };
     R.overlay = (c, t, x, y, i) => {
+      if (KH && KH.overlay) return KH.overlay(R, c, t, x, y, at);
       if (kind === "temple") { const [L1, T1] = R.lightAt(x, y); return R3.templeLight(c, L1, T1, x, y); }
       if (kind === "heart") { const [L1, T1] = R.lightAt(x, y); return lightUp(c, L1, T1, x, y); }
       if (kind === "glowcave" && R3.caveFloor) { if (Level.T_.isWet(t)) return c; const [L1, T1] = R.lightAt(x, y); return R3.caveFloor(c, t, x, y, L1, T1, R.rockTex, R.brood, at); }
@@ -953,10 +962,12 @@
       ctx.drawImage(poolCv, 0, 0, w, h, x0 - ox, y0 - oy, w, h);
     }
   }
+  R3.KIND = R3.KIND || {};
   R3.drawGround = function (ctx, L, ox, oy, LW, LH, t) {
     if (L.def.ruins === "heart" && R3.heartGround && L.r3) R3.heartGround(ctx, L, ox, oy, LW, LH, t);
     if (L.def.ruins === "halls") drawPools(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
     if (L.def.ruins === "glowcave" && R3.glowPools) R3.glowPools(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
+    const KG = R3.KIND && R3.KIND[L.def.ruins]; if (KG && KG.ground && L.r3) KG.ground(ctx, L, Math.floor(ox), Math.floor(oy), LW, LH, t);
     const Lf = L.r3life; if (!Lf) return;
     // shadows of the ropes and pennants overhead, and of the ʻio wheeling high above
     ctx.fillStyle = "rgba(14,10,20,0.16)";
@@ -972,6 +983,7 @@
   // over everything: the ropes of pennants, sand trickling off the cliffs, dust devils, the ʻio
   R3.drawAir = function (ctx, L, ox, oy, t, LW, LH) {
     if (Enemies.drawWards) Enemies.drawWards(ctx, L, ox, oy, t, null);
+    const KA = R3.KIND && R3.KIND[L.def.ruins]; if (KA && KA.air) KA.air(ctx, L, ox, oy, t, LW, LH);
     const Lf = L.r3life; if (!Lf) return;
     const KP = PAL.R.kapa, KO = PAL.R.koa, Wd = R3.wind(t), wind = Wd.w, cols = [KP[2], KP[3], PAL.R.obsidian[1], PAL.R.sun[3], KP[1]];
     for (const rp of L.def.ropes || []) {

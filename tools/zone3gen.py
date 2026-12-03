@@ -263,8 +263,8 @@ arenas = [
          seals=[[26.6, 47.2, 27.4, 51.8], [17.6, 46.6, 21.4, 47.2]],
          waves=[[E('firedancer', 8, 49, tribe=47), E('spear', 12, 49, tribe=47), E('spear', 20, 49.6, tribe=47), E('dart', 4, 50.6, tribe=47), E('kahuna', 6, 48.4, tribe=47)],
                 [E('brute', 12, 49.6, tribe=48), E('sentinel', 22, 49, enter='wake'), E('kahuna', 5, 50, tribe=48), E('firedancer', 17, 50, tribe=48)]]),
-    dict(title='KIʻI HULI-NUI', sub='The guardian of the heiau', rect=[16, 18, 44, 37], unlocks='heart', reward='armor:koabark',
-         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('hulinui', 30, 25, enter='wake')]]),
+    dict(title='ʻANĀʻANĀ', sub='The sorcerer of the summit', rect=[16, 18, 44, 37], unlocks='heart', reward='armor:koabark',
+         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('anaana', 30, 27, enter='blink')]]),
 ]
 OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='valley', cliff=150, wallFace=64, ivy=0.45, amb='ruins_heiau',
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sun={'x': 30.5, 'y': 28.2}, sun2={'x': 7.5, 'y': 49.5},
@@ -519,8 +519,8 @@ arenas = [
          seals=[[73.6, 38, 74.4, 44.9], [80, 56.6, 86.9, 57.4]],
          waves=[[E('puaa', 80, 32), E('puaa', 88, 52), E('spear', 77, 41, tribe=65), E('spear', 90, 43, tribe=65)],
                 [E('puaa', 84, 44), E('brute', 78, 51, tribe=66), E('kahuna', 90, 33, tribe=66), E('dart', 77, 32, tribe=66), E('dart', 91, 50, tribe=66)]]),
-    dict(title='ʻANĀʻANĀ', sub='The death prayer', rect=[4, 54, 46, 79], final=1, reward='rescue:tinker', unlocks='grotto', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
-         seals=[[46.6, 66, 47.4, 72.9]], waves=[[E('anaana', 25, 63, enter='blink')]]),
+    dict(title='KIʻI HULI-NUI', sub='The guardian of the heart', rect=[4, 54, 46, 79], final=1, reward='rescue:photog', unlocks='grotto', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
+         seals=[[46.6, 66, 47.4, 72.9]], waves=[[E('hulinui', 25, 65, enter='wake')]]),
 ]
 OUT['heart'] = dict(title='THE HEART OF THE HEIAU', sub='Where the old flames still burn', zone=3, level=3, hpMul=1.7, ruins='temple', bg='abyss', cliff=60, wallFace=64, ivy=0, amb='ruins_heart', indoor=0,
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sunTiles=[[25, 66]], sun={'x': 25.5, 'y': 66.5},

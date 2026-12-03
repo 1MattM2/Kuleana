@@ -199,6 +199,8 @@
       if (!q._api) { const h0 = q.isRemote ? (d, sx, sy, src) => api.hurtRemote(q, d, sx, sy, src) : api.hurt; q._api = { hurt: (d, sx, sy, src) => { const ok = h0(d, sx, sy, src); if (ok && E.onHurt) for (const f of E.onHurt) f(q, d, src); return ok; }, sfx: api.sfx }; }
     }
     const alive = players.filter((q) => !q.dead); E.alive = alive; E.players = players;
+    // a level's own moods (the geyser basin's eruptions): run by the host, sent to the guests
+    if (E.levelTicks) for (const f of E.levelTicks) f(dt, t, L, api, P);
     const pick = (e) => {
       if (alive.length < 2) return alive[0] || P;
       let near = alive[0]; for (const q of alive) if (dist(e, q) < dist(e, near)) near = q;
@@ -259,8 +261,8 @@
       return o;
     });
     const sh = L.shots.map((q) => ({ kind: q.kind, x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy), h: q.h !== undefined ? r1(q.h) : undefined, vh: q.vh !== undefined ? r1(q.vh) : undefined, t: r2(q.t), sz: q.sz, pop: q.pop }));
-    const fx = L.fx.map((r) => (r.kind === "beam" ? { kind: "beam", a: r.a.id, b: r.b.id, t: r2(r.t), dur: r.dur } : { kind: r.kind, x: r1(r.x), y: r1(r.y), t: r2(r.t), dur: r.dur, R: r.R, x2: r.x2 !== undefined ? r1(r.x2) : undefined, y2: r.y2 !== undefined ? r1(r.y2) : undefined, dmg: r.dmg }));
-    return { e, sh, fx };
+    const fx = L.fx.map((r) => (r.kind === "beam" ? { kind: "beam", a: r.a.id, b: r.b.id, t: r2(r.t), dur: r.dur } : { kind: r.kind, x: r1(r.x), y: r1(r.y), t: r2(r.t), dur: r.dur, R: r.R, x2: r.x2 !== undefined ? r1(r.x2) : undefined, y2: r.y2 !== undefined ? r1(r.y2) : undefined, dmg: r.dmg, gap: r.gap, owner: r.owner, bd: r.bd }));
+    return { e, sh, fx, lv: L.netState || null };
   };
   E.applySnap = function (L, S) {
     const byId = L.proxies || (L.proxies = new Map()), seen = new Set();
@@ -277,6 +279,7 @@
     }
     for (const e of L.enemies) if (!e.dead && !seen.has(e.id)) { e.dead = true; E.death(e); }
     L.shots = S.sh;
+    if (E.levelApply && S.lv) for (const f of E.levelApply) f(L, S.lv);
     L.fx = S.fx.map((r) => (r.kind === "beam" ? { ...r, a: byId.get(r.a), b: byId.get(r.b) } : r)).filter((r) => r.kind !== "beam" || (r.a && r.b));
   };
   // between snapshots the guest glides everything along so it never stutters

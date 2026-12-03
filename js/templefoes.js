@@ -388,7 +388,7 @@
     // the staff's hand-hold: the darkest band a third of the way down it
     const grip = [W.w / 2, Math.round(W.h * 0.52)];
     const frames = L0.rotFrames(W.img, 0, 0, W.w, W.h, grip[0], grip[1], 64);
-    return (DOC = { S, W, frames, grip, len: grip[1], hand: [S.w - 3, Math.round(S.h * 0.46)] });
+    return (DOC = { S, W, frames, grip, len: grip[1], hand: [42, 40] });
   }
   // the staff's angle (facing right; -PI/2 = upright) and its lift, for each of his states
   function staffPose(e, t) {
@@ -403,6 +403,8 @@
       case "windSpikes": return { a: -Math.PI / 2, lift: 10 + Math.sin(t * 20), sx: 0.97, sy: 1.06, glow: 1 };
       case "plant": return { a: -Math.PI / 2, lift: -10, sx: 1.06, sy: 0.94, glow: 0.6 };
       case "twirl": case "release": return { a: e.spin || 0, lift: 14, sx: 1, sy: 1.04, glow: 1, spin: 1 };
+      case "windRain": case "windLances": case "windTide": return { a: -Math.PI / 2 + Math.sin(t * 14) * 0.08, lift: 16, sx: 0.95, sy: 1.1, glow: 1, blood: 1 };
+      case "moon": return { a: -Math.PI / 2, lift: 18, glow: 1, blood: 1 };
       case "windHex": case "summon": case "split": case "windSkulls": return { a: -Math.PI / 2 + Math.sin(t * 10) * 0.12, lift: 14, sx: 0.96, sy: 1.08, glow: 1 };
       case "skulls": return { a: -Math.PI / 2 + 0.3, lift: 10, glow: 1 };
       case "prayer": return { a: -Math.PI / 2 + Math.sin(t * 2) * 0.2, lift: 16, glow: 1 };
@@ -440,7 +442,14 @@
       ctx.globalAlpha = 1;
       if (g) L0.glow(g, tipx, tipy, 24, "190,140,255", 0.35);
     }
-    if (e.state === "c0" || e.state === "c4" || e.state === "strikeWind" || e.state === "windSpikes" || e.state === "twirl" || e.state === "windHex" || e.state === "summon" || e.state === "windSkulls") telegraph(ctx, x, y - z - S.h - 12, t);
+    if (e.state === "c0" || e.state === "c4" || e.state === "strikeWind" || e.state === "windSpikes" || e.state === "twirl" || e.state === "windHex" || e.state === "summon" || e.state === "windSkulls" || e.state === "windRain" || e.state === "windLances" || e.state === "windTide") telegraph(ctx, x, y - z - S.h - 12, t);
+    // blood magic: the staff's stone turns red, blood beads off it; the moon of the last stage over him
+    if (P.blood) { for (let j = 0; j < 5; j++) { const ph = (t * 1.3 + j / 5) % 1; ctx.fillStyle = j % 2 ? "#d0202e" : "#ff5a5a"; ctx.fillRect(Math.round(tipx + Math.sin(j * 2.1) * 4), Math.round(tipy + ph * 26), 1, 2); } if (g) L0.glow(g, tipx, tipy, 30, "255,40,50", 0.5); }
+    if (e.state === "moon") {
+      const mx = x, my = y - z - S.h - 30, mr = 13 + Math.sin(t * 6) * 1.5, k = Math.min(1, (e.st || 0) / 0.8);
+      for (let yy = -mr; yy <= mr; yy++) for (let xx = -mr; xx <= mr; xx++) { const q = Math.hypot(xx, yy) / mr; if (q > k) continue; const lit = (-xx - yy) / mr; ctx.fillStyle = q > 0.9 ? "#5e0410" : lit > 0.6 ? "#ff8a80" : lit > 0.1 ? "#d0202e" : "#9a0c1c"; if (K.hash2(Math.round(xx + 20), Math.round(yy + 20), 4) > 0.86 && q < 0.8) ctx.fillStyle = "#5e0410"; ctx.fillRect(Math.round(mx + xx), Math.round(my + yy), 1, 1); }
+      if (g) { L0.glow(g, mx, my, 70, "255,30,40", 0.6 * k); L0.glow(g, mx, my, 28, "255,160,150", 0.4 * k); }
+    }
     if (e.state === "strikeWind") { ctx.strokeStyle = "rgba(214,170,246,0.9)"; ctx.beginPath(); ctx.ellipse(Math.round(x) + 0.5, Math.round(y) + 0.5, 28 - e.st * 30, 10 - e.st * 10, 0, 0, TAU); ctx.stroke(); }
     if (e.state === "spent") for (let j = 0; j < 3; j++) { const aa = t * 6 + j * 2.1; ctx.fillStyle = "#f6e2ff"; ctx.fillRect(Math.round(x + Math.cos(aa) * 10), Math.round(y - S.h + 4 + Math.sin(aa) * 3), 2, 2); }
     if (e.drainT && Combat.clock - e.drainT < 0.4 && g) L0.glow(g, x, y - z - 30, 30, "240,90,140", 0.5 * (1 - (Combat.clock - e.drainT) / 0.4));

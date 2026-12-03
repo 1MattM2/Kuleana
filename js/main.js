@@ -393,7 +393,7 @@
   // rewards for clearing a level: a weapon, a suit of armour ("armor:id"), or someone rescued ("rescue:who")
   function grant(id) {
     if (id.startsWith("armor:")) { const k = id.slice(6), A2 = Gear.ARMOR[k]; if (Gear.gainArmor(k)) banner = { title: A2.name.toUpperCase(), sub: "New armour, worn. Change it in Settings > Gear", t0: time + 2.5 }; }
-    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "tinker" ? { title: "KAʻIMI IS FREE", sub: "The keeper of the machine is setting up her workshop on your island", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
+    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "tinker" ? { title: "KAʻIMI IS FREE", sub: "The keeper of the machine is setting up her workshop on your island", t0: time + 5 } : who === "photog" ? { title: "KAWIKA IS FREE", sub: "The explorer is making the Star Cave his darkroom", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
     else { const w = Combat.weapons.find((q) => q.id === id); if (Combat.gain(id) && w) banner = { title: w.name.toUpperCase(), sub: "A new weapon is yours", t0: time + 2.5 }; }
   }
   Level.onUnlock = () => { if (window.Net && Net.isHost()) Net.send({ t: "sync", un: [...Level.unlocked] }); };
