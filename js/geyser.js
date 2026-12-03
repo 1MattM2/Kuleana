@@ -45,13 +45,14 @@
   const MATS = [[236, 210, 96], [232, 168, 62], [214, 118, 48], [168, 80, 42], [120, 60, 40]];
   function crustAt(R, x, y) {
     // plates: the nearest of a scatter of points, the line between two plates cracked dark
-    const cs = 26, gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, id = 0;
+    const cs = 38, gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, id = 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + H2(gx + i, gy + j, 3)) * cs, cy = (gy + j + H2(gx + i, gy + j, 4)) * cs, d = Math.hypot(x - cx, y - cy); if (d < d1) { d2 = d1; d1 = d; id = H2(gx + i, gy + j, 5); } else if (d < d2) d2 = d; }
     const edge = d2 - d1;
-    let k = id < 0.3 ? 1 : id < 0.75 ? 0 : 2;
-    if (edge < 1.2) k = 4; else if (edge < 2.6) k = 3;
-    if (K.noise(x / 9 + 4, y / 9) > 0.7 && edge > 2.6) k = Math.max(0, k - 1);
-    let c = SINTER[k];
+    // a plate's tone varies across it (grain and a soft shading toward its cracks); the cracks are fine lines
+    const grain = K.noise(x / 5 + id * 30, y / 5) * 0.5 + K.noise(x / 1.7, y / 1.7) * 0.25 + B(x, y) * 0.3;
+    let k = (id < 0.3 ? 1 : id < 0.75 ? 0 : 1) + (grain > 0.62 ? 1 : 0);
+    if (edge < 0.8) k = 4; else if (edge < 1.7) k = 3; else if (edge < 3.2 && B(x, y) + 0.5 < 0.5) k = Math.max(k, 2);
+    let c = SINTER[Math.min(4, k)];
     // the mats: rings round the water, running off in fingers
     const o = R.gOut(x, y);
     if (o < 90) {

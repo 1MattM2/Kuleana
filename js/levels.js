@@ -855,6 +855,7 @@
     for (let k = 0; k < (W * H) / 140; k++) {
       const x = (r() * W) | 0, y = (r() * H) | 0, t = terr[y * W + x];
       if (t !== GRASS && t !== SOIL) continue;
+      if (t === SOIL && (def.ruins === "glowcave" || def.ruins === "geyser" || def.ruins === "catacomb")) continue;   // (no meadow sprigs underground)
       const kind = r();
       if (t === GRASS && kind < 0.55) { const n = 2 + ((r() * 3) | 0); for (let b = 0; b < n; b++) { const bx = x + b * 2 - n, h = 2 + ((r() * 3) | 0); put(bx, y, GR[0], GRASS); for (let j = 1; j <= h; j++) put(bx + (j > 1 && r() < 0.5 ? 1 : 0), y - j, j === h ? GR[5] : j === h - 1 ? GR[4] : GR[2], GRASS); } }
       else if (t === GRASS && kind < 0.72) { put(x, y, GR[4], GRASS); put(x + 1, y, GR[4], GRASS); put(x, y - 1, GR[4], GRASS); put(x, y + 1, GR[1], GRASS); }
@@ -1023,7 +1024,7 @@
     const np = Level.players || 1;
     // later zones are tougher: def.hpMul raises every creature's health (bosses scale with the heroes)
     Enemies.hpScale = (np >= 3 ? COOP.hp3 : np === 2 ? COOP.hp : 1) * (def.hpMul || 1); Enemies.bossScale = (1 + 0.85 * (np - 1)) * (def.bossMul || 1);   // +85% a hero: co-op bosses go a little quicker
-    if (!Level.netGuest) for (const e of coopRoster(withCover(def.enemies || []), b)) { const en = Enemies.spawn(e.e, e.x * T, e.y * T, e.tribe || 0, L); if (en) { if (e.nest) en.nest = 1; L.enemies.push(en); } }
+    if (!Level.netGuest) for (const e of coopRoster(withCover(def.enemies || []), b)) { const en = Enemies.spawn(e.e, e.x * T, e.y * T, e.tribe || 0, L); if (en) { if (e.nest) en.nest = 1; if (e.block) en.blocker = 1; L.enemies.push(en); } }
     L.solids = [];
     for (const p of L.props) if (p.solids) L.solids.push(...p.solids);
     if (def.sea && !Level.netGuest) { const r = K.rng(name.length * 41 + 7); for (let k = 0, n = 0; k < 600 && n < 3; k++) { const x = r() * b.W, y = r() * b.H, i = (y | 0) * b.W + (x | 0); if (b.terr[i] !== SAND || !b.water || b.water.landDist[i] > 12 || b.water.landDist[i] < 3) continue; L.pickups.push({ x, y, t0: 0, beach: 1, shell: Gear.randomShell(r() < 0.85 ? 0 : 1) }); n++; } }
@@ -1153,6 +1154,9 @@
     if (cx < 0 || cy < 0 || cx >= L.CW || cy >= L.CH || L.solid[cy * L.CW + cx]) return true;
     for (const b of L.solids) if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return true;
     for (const s of L.seals) if (x > s[0] && x < s[2] && y > s[1] && y < s[3]) return true;
+    // creatures that stand in the way until broken (the pods walling the Infested Throat)
+    if (L._blkT !== Combat.clock) { L._blkT = Combat.clock; L._blk = L.enemies.filter((e) => e.blocker && !e.dead); }
+    for (const e of L._blk) { const dx = (x - e.x) / (e.r + 8), dy = (y - e.y + 2) / ((e.r + 8) * 0.75); if (dx * dx + dy * dy < 1) return true; }
     return false;
   };
   Level.sight = function (x0, y0, x1, y1) {
@@ -1248,7 +1252,7 @@
           Level.heroes = heroes; finishArena(a, L, t, api);
           rewards(heroes, P0, L, t);
         } else {
-          a.live = coopRoster(withCover(a.waves[a.wave]), L).map((s) => { const [sx2, sy2] = arenaSpot(a, L, s.e, s.x, s.y, heroes), e = Enemies.spawn(s.e, sx2, sy2, s.tribe || 0, L); e.enter = s.enter || "leap"; e.introT = 0.9; e.alerted = true; L.enemies.push(e); return e; }).filter(Boolean);
+          a.live = coopRoster(withCover(a.waves[a.wave]), L).map((s) => { const [sx2, sy2] = s.block ? [s.x * T, s.y * T] : arenaSpot(a, L, s.e, s.x, s.y, heroes), e = Enemies.spawn(s.e, sx2, sy2, s.tribe || 0, L); if (s.block) { e.blocker = 1; e.enter = "burst"; e.introT = 0.3; } else { e.enter = s.enter || "leap"; e.introT = 0.9; } e.alerted = true; L.enemies.push(e); return e; }).filter(Boolean);
           a.next = t + 1.2;
           if (a.wave > 0) api.sfx("warcry");
         }

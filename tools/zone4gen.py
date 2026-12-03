@@ -69,7 +69,8 @@ blob(g, 88, 51, 13.5, 10, '.', ph=0.9); blob(g, 97.5, 56, 4, 3.4, '.', ph=1.7); 
 stroke(g, [(78, 54), (63, 54)], 2.0, '.')
 blob(g, 48, 52, 14, 9, '.', ph=2.7)
 blob(g, 48, 53, 9.6, 5.6, '_', over='.'); blob(g, 48, 53, 8.6, 4.8, '-'); blob(g, 48, 53.2, 7.2, 3.8, '~')
-stroke(g, [(35, 56), (29, 60), (26, 62)], 2.0, '.')
+# the way out: THE INFESTED THROAT, a passage walled with the brood's pods (break a way through)
+stroke(g, [(35, 56.5), (28, 58.5), (20, 59.5), (13, 61), (11, 64), (11, 66)], 2.9, '.')
 spawn = {'x': 8.5, 'y': 3.5}
 props = [
     P('crystals', 6, 10), P('crystals', 21.6, 8), P('growth', 9, 16.4), P('crystals', 23, 16.2),
@@ -79,9 +80,10 @@ props = [
     P('growth', 80, 46), P('growth', 98, 50), P('cocoon', 84, 45.6), P('cocoon', 95, 47.4), P('crystals', 99.5, 57.4), P('growth', 87, 58),
     P('growth', 92, 44.6), P('growth', 78, 54), P('cocoon', 80, 57.4), P('cocoon', 97, 54.6), P('cocoon', 90.5, 59.6), P('growth', 97.4, 58.4), P('cocoon', 76, 50),
     P('crystals', 36, 47), P('crystals', 60, 47), P('crystals', 36, 59), P('crystals', 60, 59), P('growth', 48, 44.6), P('cocoon', 40, 45), P('cocoon', 56, 45.2),
-    P('gate', 8.5, 2.6), P('gate', 26.5, 62.6),
+    P('gate', 8.5, 2.6), P('gate', 11, 64.4),
+    P('growth', 25, 57.4), P('growth', 18, 61.6), P('cocoon', 22, 56.8), P('cocoon', 15, 63), P('growth', 29, 60.6),
 ]
-nests = [(9, 16.4), (32, 24), (62, 22.6), (85, 22.4), (80, 46), (98, 50), (87, 58), (48, 44.6), (89, 51), (92, 44.6), (78, 54), (97.4, 58.4), (83, 56), (95, 53)]
+nests = [(24, 58.6), (18, 60.4), (14, 62.6), (9, 16.4), (32, 24), (62, 22.6), (85, 22.4), (80, 46), (98, 50), (87, 58), (48, 44.6), (89, 51), (92, 44.6), (78, 54), (97.4, 58.4), (83, 56), (95, 53)]
 enemies = [
     E('mite', 13, 11), E('mite', 15, 12.4), E('nest', 9.4, 16.6),
     E('kanapi', 26, 15),
@@ -99,8 +101,8 @@ arenas = [
          seals=[[58.6, 24, 59.4, 28.9], [85.1, 37.6, 88.9, 38.4]],
          waves=[[E('lionsmane', 68, 33), E('mite', 60, 31), E('mite', 86, 31), E('mite', 73, 22), E('tshark', 80, 31)],
                 [E('lionsmane', 79, 33), E('kanapi', 63, 26, enter='burst'), E('kanapi', 84, 28, enter='burst'), E('nest', 73, 40), E('mite', 61, 36), E('mite', 85, 36)]]),
-    dict(title='THE MOTHER POOL', sub='The oldest water', rect=[34, 43, 63, 62], final=1,
-         seals=[[62.6, 52, 63.4, 55.9], [34.1, 56.6, 36.9, 57.4]],
+    dict(title='THE MOTHER POOL', sub='The oldest water', rect=[34, 43, 63, 62], final=1, unlocks='basin',
+         seals=[[62.6, 52, 63.4, 55.9], [33.4, 54.4, 34.4, 58.9]],
          waves=[[E('lionsmane', 45, 53), E('tshark', 52, 53), E('mite', 38, 47), E('mite', 58, 47)],
                 [E('kanapi', 40, 50, enter='burst'), E('kanapi', 56, 56, enter='burst'), E('nest', 37, 54), E('nest', 59, 51), E('mite', 44, 47), E('mite', 52, 59)],
                 [E('lionsmane', 42, 53), E('lionsmane', 54, 53), E('tshark', 48, 53), E('kanapi', 48, 46, enter='burst')]]),
@@ -110,9 +112,89 @@ g = [['-' if ch == '~' else ch for ch in row] for row in g]
 for y in range(H):
     for x in range(W):
         if (x < 1 or x > W - 3 or y > H - 2 or (y < 1 and not 4 <= x <= 10)) and g[y][x] != '#': g[y][x] = '#'
+# the throat's pods, in staggered rows from wall to wall
+# (a band two pods deep across the passage, close enough that nothing gets between them)
+pods = []
+for i, cx in enumerate((19.0, 20.4, 21.8)):
+    cy = 54.0 + (0.45 if i % 2 else 0)
+    while cy < 64:
+        if any(g[int(cy + dy)][int(cx)] == '.' for dy in (-0.6, 0, 0.6)): pods.append(E('nest', cx, round(cy, 2), block=1))
+        cy += 0.85
+arenas.append(dict(title='THE INFESTED THROAT', sub='Break a way through', rect=[9, 54, 32, 65], seals=[[32.6, 55, 33.4, 60.9]], waves=[pods]))
 OUT['grotto'] = dict(title='THE STARWATER CAVES', sub='Where the glow begins', zone=4, level=1, hpMul=1.85, ruins='glowcave', bg='abyss', cliff=60, wallFace=96, ivy=0, amb='ruins_halls', indoor=0,
                      map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, nests=nests,
-                     gates=[dict(x=8.5, y=2.8, to='sanctum'), dict(x=26.5, y=62.8, to='sanctum')])
+                     gates=[dict(x=8.5, y=2.8, to='sanctum'), dict(x=11, y=64.6, to='sanctum')])
+
+# ======================================================================= Level 2: The Geyser Basin
+# A hydrothermal basin in the dark under the islands, like Yellowstone's: springs of prismatic water, sinter
+# crust, geysers, steam vents, mud pots. The basin breathes: calm, then a rumble, then it erupts (the geysers
+# scald, the brood burns red and frenzied, spirit-wisps swell and pour from the vents), then calm again.
+#   A  the Steam Terraces: the way down, white sinter terraces and small springs
+#   B  THE BOILING FIELD: geysers in a row across a broad field (arena)
+#   C  THE PRISMATIC SPRING: the great spring, its rim walkable, thermal sharks in its heart (arena)
+#   D  the Mud Hollows: mud pots, and the brood's pods everywhere
+#   E  THE MOTHER'S DEN: Kanapī-Nui (the boss)
+W, H = 112, 80
+g = grid(W, H)
+# A
+stroke(g, [(9, 0), (10, 6), (14, 10)], 2.4, '.')
+blob(g, 16, 13, 10, 6.5, '.', ph=0.3)
+for (x, y, rx, ry) in [(12, 15, 2.6, 1.6), (20, 11.5, 2.2, 1.4)]: blob(g, x, y, rx, ry, '_', over='.')
+# B: the Boiling Field
+stroke(g, [(24, 14), (32, 18)], 3, '.')
+blob(g, 46, 20, 16, 9, '.', ph=1.1)
+for (x, y) in [(38, 16), (46, 15), (54, 17)]: blob(g, x, y + 7, 2.2, 1.4, '_', over='.')
+# C: the Prismatic Spring
+stroke(g, [(60, 22), (66, 26)], 3, '.')
+blob(g, 80, 33, 17, 12, '.', ph=2.2)
+blob(g, 80, 34, 13, 8.6, '_', over='.'); blob(g, 80, 34, 11.5, 7.5, '-'); blob(g, 80, 34.3, 6.5, 4, '~')
+# D: the Mud Hollows
+stroke(g, [(90, 44), (88, 52)], 3, '.')
+blob(g, 84, 58, 13, 8, '.', ph=0.6); blob(g, 70, 60, 7, 5, '.', ph=1.9)
+# E: the Mother's Den
+stroke(g, [(64, 61), (54, 63)], 3, '.')
+blob(g, 38, 62, 17, 12, '.', ph=2.6)
+for (x, y, rx, ry) in [(30, 58, 3.2, 2), (47, 67, 3, 1.8)]: blob(g, x, y, rx, ry, '-', over='.'); blob(g, x, y, rx + 1.2, ry + 0.9, '_', over='.')
+stroke(g, [(26, 71), (22, 77), (21, 79)], 2.2, '.')
+for y in range(H):
+    for x in range(W):
+        if (x < 1 or x > W - 2 or (y > H - 2 and not 19 <= x <= 23) or (y < 1 and not 7 <= x <= 11)) and g[y][x] != '#': g[y][x] = '#'
+spawn = {'x': 9.5, 'y': 2.5}
+props = [
+    P('gate', 9.5, 1.6), P('gate', 21, 79.2),
+    # A: terraces and a vent
+    P('terrace', 18, 9.6), P('terrace', 11, 18.4), P('fumarole', 22, 15.6), P('crystals', 7.6, 10),
+    # B: the row of geysers, vents between them, a mud pot
+    P('geyser', 38, 18.2), P('geyser', 46, 17.4), P('geyser', 54, 18.6), P('fumarole', 42, 25), P('fumarole', 51, 25.4), P('mudpot', 35, 25), P('terrace', 57, 26.4),
+    # C: round the spring
+    P('fumarole', 68, 28), P('fumarole', 92, 40), P('geyser', 70, 44), P('terrace', 93, 27), P('mudpot', 88, 44.6),
+    # D: mud pots among the pods
+    P('mudpot', 80, 56), P('mudpot', 88, 62), P('mudpot', 70, 61), P('fumarole', 92, 55), P('growth', 78, 62.4), P('growth', 90, 57),
+    P('cocoon', 76, 54.6), P('cocoon', 94, 60.6),
+    # E: the den
+    P('geyser', 28, 66.4), P('geyser', 50, 56.6), P('fumarole', 34, 54), P('fumarole', 44, 71), P('mudpot', 24, 60), P('crystals', 52, 70),
+]
+nests = [(78, 62.4), (90, 57), (84, 55), (73, 58.6)]
+enemies = [
+    E('glowwisp', 15, 12), E('mite', 18, 15), E('mite', 14, 14),
+    E('tshark', 82, 34), E('glowwisp', 66, 26),
+    E('nest', 78, 62.6), E('nest', 90.4, 57.2), E('nest', 84.4, 55.4), E('nest', 73, 58.8), E('kanapi', 86, 60), E('mite', 82, 58), E('mite', 79, 59), E('glowwisp', 70, 60),
+]
+arenas = [
+    dict(title='THE BOILING FIELD', sub='Mind the geysers', rect=[30, 11, 62, 29],
+         seals=[[29.4, 15, 30.4, 20.9], [61.6, 21, 62.4, 26.9]],
+         waves=[[E('glowwisp', 40, 14), E('glowwisp', 52, 14), E('mite', 36, 22), E('mite', 56, 22), E('kanapi', 46, 26, enter='burst')],
+                [E('glowwisp', 46, 22), E('kanapi', 38, 24, enter='burst'), E('kanapi', 54, 24, enter='burst'), E('mite', 42, 14), E('mite', 50, 14)]]),
+    dict(title='THE PRISMATIC SPRING', sub='Thermal sharks in the hot water', rect=[63, 21, 97, 46],
+         seals=[[63.4, 24, 64.4, 28.9], [86.6, 46.6, 91.4, 47.4]],
+         waves=[[E('tshark', 78, 34), E('tshark', 84, 33), E('glowwisp', 68, 30), E('glowwisp', 92, 36), E('mite', 74, 44)],
+                [E('tshark', 80, 34), E('glowwisp', 70, 40), E('glowwisp', 90, 30), E('kanapi', 68, 36, enter='burst'), E('kanapi', 92, 40, enter='burst'), E('mite', 80, 25)]]),
+    dict(title='KANAPĪ-NUI', sub='The mother of the brood', rect=[21, 50, 56, 74], final=1, unlocks='catacombs',
+         seals=[[55.6, 60, 56.4, 65.9], [20.1, 74.6, 23.9, 75.4]], waves=[[E('kanapinui', 38, 62, enter='burst')]]),
+]
+OUT['basin'] = dict(title='THE GEYSER BASIN', sub='Where the deep breathes', zone=4, level=2, hpMul=1.95, ruins='geyser', geyser=1, bg='abyss', cliff=60, wallFace=96, ivy=0, amb='ruins_halls', indoor=0,
+                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, nests=nests,
+                    gates=[dict(x=9.5, y=1.8, to='sanctum'), dict(x=21, y=78.4, to='sanctum')])
 
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
@@ -121,7 +203,7 @@ lines = ['// Zone 4: the Glowing Deep. Generated by tools/zone4gen.py (see its n
          '//   1. The Starwater Caves: obsidian caves under the island chain, pools of glowing water, the brood.',
          '(function () {', '  const D = Level.DEFS;']
 for k, v in OUT.items(): lines.append(f'  D.{k} = {js_obj(v)};')
-lines.append('  Level.ZONES[3] = { name: "THE GLOWING DEEP", lon: 6.1, lat: 0.25, levels: ["grotto"] };')
+lines.append('  Level.ZONES[3] = { name: "THE GLOWING DEEP", lon: 6.1, lat: 0.25, levels: ' + json.dumps([k for k in ['grotto', 'basin', 'catacombs'] if k in OUT]) + ' };')
 lines.append('})();')
 open(os.path.join(ROOT, 'js', 'zone4.js'), 'w').write('\n'.join(lines) + '\n')
 for k, v in OUT.items():

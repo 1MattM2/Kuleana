@@ -543,6 +543,9 @@
     e.moving = false; e.kids = e.kids.filter((k) => !k.dead);
     if (!e.alerted) return;
     const hive = e.type === "broodhive";
+    // a pod walling a passage: softer (half its health), and only now and then does a mite crawl out of it
+    if (e.blocker && !e.halved) { e.halved = 1; e.max = Math.round(e.max * 0.5); e.hp = Math.min(e.hp, e.max); }
+    if (e.blocker) { e.hatch -= dt; if (e.hatch <= 0 && e.kids.length < 1 && d < 220) { e.hatch = rnd(6, 9); const a = rnd(0, TAU), m = E.spawn("mite", e.x + Math.cos(a) * 18, e.y + 10, e.tribe || 0, L); if (m) { m.alerted = true; m.enter = "burst"; m.introT = 0.35; L.enemies.push(m); e.kids.push(m); } } return; }
     e.hatch -= dt;
     // it breathes; mites keep trickling out of it while there's room (a hive, faster and more of them)
     if (e.hatch <= 0 && e.kids.length < (hive ? 6 : 4) && d < (hive ? 380 : 320)) {
@@ -586,7 +589,7 @@
   E.ON_DEATH.nest = (e) => {
     // it bursts, and two mites come out of the wreck (on the host: a guest is told by the host)
     const L = Level.cur;
-    if (L && !(window.Net && Net.active() && !Net.isHost())) for (let k = 0; k < 2; k++) { const a = rnd(0, TAU), m = E.spawn("mite", e.x + Math.cos(a) * 10, e.y + 4 + Math.sin(a) * 6, e.tribe || 0, L); if (m) { m.alerted = true; m.enter = "burst"; m.introT = 0.3; L.enemies.push(m); if (L.arena && L.arena.live && L.arena.live.indexOf(e) >= 0) L.arena.live.push(m); } } for (let k = 0; k < 30; k++) { const a = Math.random() * TAU; Combat.addPart({ x: e.x, y: e.y - 10, vx: Math.cos(a) * rnd(30, 110), vy: Math.sin(a) * rnd(20, 80) - 40, g: 240, life: rnd(0.5, 1), col: k % 2 ? css(R().bio_violet[4]) : css(R().bio_teal[6]), size: 2, kind: "debris" }); } for (const k of e.kids || []) if (!k.dead) k.alerted = true; };
+    if (L && !(window.Net && Net.active() && !Net.isHost())) for (let k = 0; k < (e.blocker ? 1 : 2); k++) { const a = rnd(0, TAU), m = E.spawn("mite", e.x + Math.cos(a) * 10, e.y + 4 + Math.sin(a) * 6, e.tribe || 0, L); if (m) { m.alerted = true; m.enter = "burst"; m.introT = 0.3; L.enemies.push(m); if (L.arena && L.arena.live && L.arena.live.indexOf(e) >= 0) L.arena.live.push(m); } } for (let k = 0; k < 30; k++) { const a = Math.random() * TAU; Combat.addPart({ x: e.x, y: e.y - 10, vx: Math.cos(a) * rnd(30, 110), vy: Math.sin(a) * rnd(20, 80) - 40, g: 240, life: rnd(0.5, 1), col: k % 2 ? css(R().bio_violet[4]) : css(R().bio_teal[6]), size: 2, kind: "debris" }); } for (const k of e.kids || []) if (!k.dead) k.alerted = true; };
   E.ON_DEATH.mite = (e) => { for (let k = 0; k < 8; k++) { const a = Math.random() * TAU; Combat.addPart({ x: e.x, y: e.y - 4, vx: Math.cos(a) * rnd(20, 60), vy: Math.sin(a) * rnd(20, 60) - 20, g: 160, life: 0.5, col: css(R().bio_teal[6]), size: 1, kind: "ember", glow: true }); } };
   E.DRAW.broodhive = (...a) => E.DRAW.nest(...a);
   E.DRAW.nest = (e, ctx, ox, oy, t, g, introY, fl) => {
@@ -626,7 +629,7 @@
     if (crouch) telegraph(ctx, x, y - 14, t);
   };
   E.NET.mite = { ser: (q, o) => { o.z = r1(q.z || 0); o.va = r2(q.va); o.lp = r1(q.legPh); o.lt = q.state === "latched" ? q.lt : -1; }, app: (e, o) => { e.z = o.z; e.va = o.va; e.legPh = o.lp; e.lt = o.lt; e.latched = o.lt >= 0; } };
-  E.NET.nest = { ser: () => {}, app: () => {} };
+  E.NET.nest = { ser: (q, o) => { if (q.blocker) o.bk = 1; }, app: (e, o) => { e.blocker = !!o.bk; } };
   E.NET.broodhive = E.NET.nest;
   E.lib4 = { painterOn, lightOf, hitAny, faceFoot, rampI, keyOf, freeNear };
 })();

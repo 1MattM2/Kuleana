@@ -41,6 +41,16 @@
       c = n > 0.6 ? pk(44, 44, 72) : n > 0.47 ? pk(32, 33, 58) : n > 0.36 ? pk(24, 25, 46) : pk(17, 18, 36);
       c = mixc(c, rc & 255, (rc >>> 8) & 255, (rc >>> 16) & 255, 0.12);
       if (K.noise(x * 0.3 + 7, y * 0.3) > 0.82) c = pk(58, 58, 88);
+      // the second ground: drifts of black sand, ground from the obsidian walls: fine, dark, rippled by the
+      // seep of water across it, glints of glass in it; its edge broken up against the basalt
+      const sandF = K.fbm(x / 150 + 11, y / 150 + 3, 3) + (B(x, y) * 0.06);
+      if (sandF > 0.56) {
+        const rip = Math.sin(x * 0.12 + y * 0.31 + K.noise(x / 40, y / 40) * 4) > 0.55;
+        c = rip ? pk(30, 28, 40) : H2(x, y, 31) > 0.5 ? pk(20, 19, 30) : pk(24, 23, 35);
+        if (H2(x, y, 33) > 0.992) c = pk(150, 190, 220);                                   // a glint of glass
+        else if (H2(x >> 1, y >> 1, 34) > 0.985) c = pk(70, 80, 110);
+        if (sandF < 0.6 && B(x, y) + 0.5 < (0.6 - sandF) * 25) c = mixc(c, 44, 44, 72, 0.5);   // the drift's edge
+      }
       // the water's edge: darker, wet, and glowing algae in the cracks
       let wet = 9; for (let r = 1; r <= 6 && wet === 9; r += 1) if (Level.T_.isWet(at(x + r, y)) || Level.T_.isWet(at(x - r, y)) || Level.T_.isWet(at(x, y + r)) || Level.T_.isWet(at(x, y - r))) wet = r;
       if (wet < 9) { c = mixc(c, 40, 130, 168, 0.32 * (1 - wet / 9)); if (H2(x >> 1, y >> 1, 5) > 0.985) c = pk(70, 200, 210); }
