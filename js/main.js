@@ -1866,6 +1866,8 @@
     hctx.clearRect(0, 0, VW, VH);
     drawHearts(hctx);
     drawCombatHUD(hctx);
+    // (indoors too: the talk of whoever lives here, Kaʻimi or the smith)
+    const box = drawDialogBox(hctx);
     sctx.imageSmoothingEnabled = false;
     drawMate(ox, oy, t);
     if (!player.dead && Combat.behindHero(player)) Combat.drawWeapon(actx, ox, oy, player, scene === "cave");
@@ -1874,7 +1876,7 @@
     sctx.drawImage(layerB, -sx, -sy, LW * SCALE, LH * SCALE);
     composeFx(ox, oy, sx, sy);
     sctx.drawImage(hud, 0, 0, VW * SCALE, VH * SCALE);
-    drawTexts(t, null);
+    drawTexts(t, box);
     drawCombatTexts(SCALE);
   }
 
