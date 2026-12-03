@@ -1,6 +1,6 @@
 // The Glowing Deep (Zone 4): the caves' art, and the lion's mane jellyfish.
 //   - walls of obsidian cave rock, painted as the Star Cave's are (dark, blue-black, the faces catching the
-//     pools' glow), with the brood's growth spreading over them near its nests;
+//     pools' glow), bare rock (no moss, no growth);
 //   - floors of wet basalt (broad tones, wet glints, glowing algae near the water); the old obsidian tiles
 //     with their glowing inlay where someone built down here long ago;
 //   - the pools painted live like the Star Cave's water: brush strokes laid along a turning current (a
@@ -15,8 +15,11 @@
   const lightIt = (c, L1, T1, x, y) => { const l = Math.min(1.05, 0.42 + L1 * 0.7) + B(x, y) * 0.05; let o = shade(c, l); if (T1 > 0.1) o = mixc(o, 40, 150, 170, Math.min(0.3, T1 * 0.35)); return o; };
 
   // ---- the rock
-  R3.caveWall = (x, y, d, FACE, at, L1, T1, rock, brood) => {
-    const rc = rock[(x & 31) | ((y & 31) << 5)];
+  // the rock texture has moss in it (the island's caves are damp and green); down here there is none: any
+  // green pixel is taken back to bare rock of the same brightness
+  const unmoss = (v) => { const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255; if (g <= r + 6 || g <= b) return v; const l = r * 0.3 + g * 0.59 + b * 0.11; return pk(l * 0.86 | 0, l * 0.84 | 0, Math.min(255, l * 1.12) | 0); };
+  R3.caveWall = (x, y, d, FACE, at, L1, T1, rock) => {
+    const rc = unmoss(rock[(x & 31) | ((y & 31) << 5)]);
     if (d <= FACE && at(x, y + d) !== 0) {
       // a face: the island's cave rock, deep blue-black, cracked, a lit lip at the top and dark at the foot
       if (d <= 1) return pk(6, 5, 14);
@@ -24,7 +27,6 @@
       if ((x * 13 + (x >> 2) * 7) % 6 === 0) c = mixc(c, 6, 6, 16, 0.5);
       const top = FACE - d;
       if (top < 2) c = pk(46, 46, 84); else if (top < 4) c = pk(34, 34, 66);
-      const bv = brood && brood(x, y); if (bv) c = bv;
       // a vein of the glow in the rock here and there
       if (Math.abs(K.noise(x / 9 + 3, y / 14) - 0.5) < 0.012 && top > 6) c = pk(60, 170, 190);
       return lightIt(c, L1 + 0.15, T1 + 0.2, x, y);
@@ -35,7 +37,7 @@
   R3.caveFloor = (c, t, x, y, L1, T1, rock, brood, at) => {
     if (t !== 18) {
       // wet basalt: broad tones dithered together, a little of the rock for grain, wet glints
-      const rc = rock[(x & 31) | ((y & 31) << 5)], n = K.fbm(x / 26 + 3, y / 26, 3) + ((x ^ y) & 1 ? 0.03 : -0.03);
+      const rc = unmoss(rock[(x & 31) | ((y & 31) << 5)]), n = K.fbm(x / 26 + 3, y / 26, 3) + ((x ^ y) & 1 ? 0.03 : -0.03);
       c = n > 0.6 ? pk(44, 44, 72) : n > 0.47 ? pk(32, 33, 58) : n > 0.36 ? pk(24, 25, 46) : pk(17, 18, 36);
       c = mixc(c, rc & 255, (rc >>> 8) & 255, (rc >>> 16) & 255, 0.12);
       if (K.noise(x * 0.3 + 7, y * 0.3) > 0.82) c = pk(58, 58, 88);

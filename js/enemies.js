@@ -851,6 +851,7 @@
   };
   E.drawGlow = function (g, ox, oy, L) {
     for (const s of L.shots) if (s.kind === "mote") glow(g, s.x - ox, s.y - oy, 10, "255,170,70", 0.6);
+    for (const r of L.fx) if (E.FX[r.kind] && E.FX[r.kind].glow) E.FX[r.kind].glow(g, r, ox, oy, Combat.clock);
     for (const r of L.fx) if (r.kind === "beam" && r.t > 0.7 && !r.a.dead && !r.b.dead) { g.strokeStyle = "rgba(255,210,120,0.5)"; g.lineWidth = 12; g.beginPath(); g.moveTo(r.a.x - ox, r.a.y - oy); g.lineTo(r.b.x - ox, r.b.y - oy); g.stroke(); }
   };
   E.death = function (e) {
@@ -862,6 +863,6 @@
   // ------------------------------------------------------------------ extension points (js/enemies2.js)
   E.STATS = STATS; E.AI = AI;
   E.SETUP = {}; E.DRAW = {}; E.NET = {}; E.ON_DEATH = {}; E.FX = {}; E.SHOT_DRAW = {}; E.SHOT_TICK = {}; E.SHOT_END = {};
-  E.lib = { Surface, begin, mark, flush, tryMove, hitPlayer, telegraph, tinted, flipped, glow, rnd, dist, angDiff, bez, winding, TAU, css, R, P8, WHITE, sfx, landed,
+  E.lib = { rotFrames, Surface, begin, mark, flush, tryMove, hitPlayer, telegraph, tinted, flipped, glow, rnd, dist, angDiff, bez, winding, TAU, css, R, P8, WHITE, sfx, landed,
     tiki: () => TIKI, assets: () => A, drawGecko, drawWisp, drawTiki };
 })();
