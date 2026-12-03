@@ -224,7 +224,7 @@ fill(g, 24, 75, 30, 79, ' '); fill(g, 23, 76, 31, 78, 'H')
 fill(g, 2, 47, 16, 51, 'f'); fill(g, 4, 48, 10, 50, 'o'); stair(18, 20, 45, 46)
 spawn = {'x': 30, 'y': 92.6}
 props = [
-    P('gate', 30, 93.6), P('kii', 21.4, 90.4, v=1), P('kii', 38.6, 90.4, v=1), P('brazier', 24.6, 89.4), P('brazier', 35.4, 89.4), P('scrub', 17, 92), P('scrub', 43, 92.4),
+    P('gate', 30, 93.6), P('gate', 30, 18.0), P('kii', 21.4, 90.4, v=1), P('kii', 38.6, 90.4, v=1), P('brazier', 24.6, 89.4), P('brazier', 35.4, 89.4), P('scrub', 17, 92), P('scrub', 43, 92.4),
     # tier 0
     P('rubble', 27.6, 81.6, s=2), P('rubble', 32.4, 82.4, s=1), P('rubble', 30, 84.6, s=0), P('banner', 7, 83), P('banner', 53, 83), P('kii', 14, 82.6), P('kii', 45.4, 82.6, v=2), P('stele', 38, 82.6), P('scrub', 20, 85.6), P('remains', 36, 85.4),
     # tier 1
@@ -263,8 +263,8 @@ arenas = [
          seals=[[26.6, 47.2, 27.4, 51.8], [17.6, 46.6, 21.4, 47.2]],
          waves=[[E('firedancer', 8, 49, tribe=47), E('spear', 12, 49, tribe=47), E('spear', 20, 49.6, tribe=47), E('dart', 4, 50.6, tribe=47), E('kahuna', 6, 48.4, tribe=47)],
                 [E('brute', 12, 49.6, tribe=48), E('sentinel', 22, 49, enter='wake'), E('kahuna', 5, 50, tribe=48), E('firedancer', 17, 50, tribe=48)]]),
-    dict(title='ʻIO-NUI', rect=[16, 18, 44, 37], unlocks='heart', reward='armor:koabark',
-         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('ionui', 30, 24, enter='swoop')]]),
+    dict(title='KIʻI HULI-NUI', sub='The guardian of the heiau', rect=[16, 18, 44, 37], unlocks='heart', reward='armor:koabark',
+         seals=[[27.6, 37.6, 32.4, 38.4]], waves=[[E('hulinui', 30, 25, enter='wake')]]),
 ]
 OUT['heiau'] = dict(title='THE GREAT HEIAU', sub='A temple the size of a mountain', zone=3, level=2, hpMul=1.6, ruins='heiau', bg='valley', cliff=150, wallFace=64, ivy=0.45, amb='ruins_heiau',
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sun={'x': 30.5, 'y': 28.2}, sun2={'x': 7.5, 'y': 49.5},
@@ -382,7 +382,7 @@ fill(g, 8, 55, 15, 68, ' '); fill(g, 53, 55, 60, 68, ' ')
 spawn = {'x': 9.5, 'y': 6.4}
 cols = lambda xs, y: [P('column', x, y) for x in xs]
 props = [
-    P('gate', 9.5, 5.4), P('brazier', 4.6, 6.6), P('brazier', 18.6, 6.6), P('kii', 5, 14.4, v=0), P('kii', 18.4, 14.4, v=0), P('kii', 11.8, 14.6, v=1), P('candles', 7, 13.6), P('candles', 16, 13.6),
+    P('gate', 9.5, 5.4), P('gate', 34.5, 71.2), P('brazier', 4.6, 6.6), P('brazier', 18.6, 6.6), P('kii', 5, 14.4, v=0), P('kii', 18.4, 14.4, v=0), P('kii', 11.8, 14.6, v=1), P('candles', 7, 13.6), P('candles', 16, 13.6),
     P('brazier', 28, 5.4), P('brazier', 55, 5.4), P('brazier', 28, 23.4), P('brazier', 55, 23.4), P('counterweight', 34, 6.2), P('counterweight', 49, 6.4, ph=1.7), P('gearpost', 29.4, 13.4), P('gearpost', 54, 13.4),
     P('rack', 64, 5.6), P('pahu', 83, 6.4), P('pahu', 82, 9), P('brazier', 63, 19), P('brazier', 83, 19), P('remains', 68, 18.4), P('candles', 74, 7.4), P('idol', 73, 6.2),
     *cols([48, 54, 60, 66, 72, 78], 31.6), *cols([48, 54, 60, 66, 72, 78], 39.2), P('brazier', 45, 31), P('brazier', 83, 31), P('candles', 60, 35.4),

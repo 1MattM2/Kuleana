@@ -129,7 +129,7 @@
     ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["iole"], ["huila"], ["lewa"], ["aka"], ["rats", "A pack of rats", ["iole", "iole", "iole", "iole", "iole"]],
     ["kanapi"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi"]], ["lionsmane"],
   ];
-  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["ionui"], ["anaana"]];
+  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"]];
   const CHALLENGERS = [
     { id: "makani", name: "Makani the merchant", weapon: "pahoa", desc: "Quick as a minnow: flurries of stabs, always slipping aside.", who: "vendor" },
     { id: "kamaka", name: "Kamaka the smith", weapon: "newa", desc: "Slow and strong: a guard you can't go through, and blows that shake the floor.", who: "smith" },

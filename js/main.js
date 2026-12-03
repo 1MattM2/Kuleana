@@ -2175,7 +2175,12 @@
     // camera follows the hero exactly (sub-pixel); see render() for how it stays crisp
     const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : scene === "workshop" ? Workshop.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : scene === "workshop" ? Workshop.H : World.H;
     cam.fx = K.clamp(player.x - VW / 2, 0, Math.max(0, SW - VW - 1));
-    cam.fy = K.clamp(player.y - 12 - VH / 2, 0, Math.max(0, SH - VH - 1));
+    // a tall boss above the hero (STATS.frameTop: how far above its feet it reaches): the camera eases up to
+    // keep it in view, never so far the hero leaves the bottom of the screen
+    let lift = 0;
+    if (scene === "level" && Level.cur) for (const e of Level.cur.enemies) { const S = Enemies.STATS[e.type]; if (e.dead || !S || !S.frameTop || Math.abs(e.x - player.x) > VW * 0.7 || e.y > player.y + 40 || player.y - e.y > 340) continue; lift = Math.max(lift, Math.min(VH / 2 - 40, (player.y - 12 - VH / 2) - (e.y - S.frameTop - 16))); }
+    cam.lift = (cam.lift || 0) + (Math.max(0, lift) - (cam.lift || 0)) * Math.min(1, dt * 3);
+    cam.fy = K.clamp(player.y - 12 - VH / 2 - cam.lift, 0, Math.max(0, SH - VH - 1));
     const shk = Combat.shake * Combat.shake * 5;
     if (shk > 0.05) { cam.fx += (K.noise(time * 37, 1) - 0.5) * 2 * shk; cam.fy += (K.noise(time * 37, 9) - 0.5) * 2 * shk; cam.fx = Math.max(0, cam.fx); cam.fy = Math.max(0, cam.fy); }
     cam.x = Math.floor(cam.fx); cam.y = Math.floor(cam.fy);

@@ -16,11 +16,11 @@
     pueo: "cliff",
     sentinel: "stone", kahuna: "stone", mooalii: "stone", moo: "sand",
     kanapi: "halls", lantern: "halls", nest: "halls", mite: "halls", kanapinui: "halls",
-    kahuli: "stone", ionui: "cliff", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", anaana: "heart", lionsmane: "water",
+    kahuli: "stone", hulinui: "stone", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", anaana: "heart", lionsmane: "water",
   };
   // how each one moves on its stage
   const SWIM = { shark: 1, bigshark: 1, tshark: 1, ray: 1, giantray: 1 };
-  const STILL = { vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1, nest: 1, lantern: 1, sentinel: 1, ionui: 1, lionsmane: 1 };
+  const STILL = { vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1, nest: 1, lantern: 1, sentinel: 1, hulinui: 1, lionsmane: 1 };
   const SMALL = [160, 110], BIG = [320, 220];
 
   let cv = null, cx = null, sel = null, e = null, L = null, raf = 0, last = 0, bgC = null, bgKey = "";

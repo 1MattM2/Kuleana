@@ -29,7 +29,41 @@
   ST.anaanashade = { hp: 40, r: 9, mat: "flesh", kb: 120, barY: 60, colors: [css(PAL.R.bio_violet[4]), css(PAL.R.obsidian[2]), css(PAL.R.bio_violet[6])] };
   E.SETUP.anaana = (e) => { e.cd = 1.2; e.sumCd = 4; e.phase = 1; e.z = 0; e.spin = 0; e.hitSet = {}; e.home = { x: e.x, y: e.y }; e.acts = 0; e.clonesUp = 0; e.prayed = 0; };
   E.SETUP.anaanashade = (e) => { e.cd = rnd(1.4, 2.4); e.z = 0; e.spin = 0; e.hitSet = {}; e.life = 14; e.shade = 1; };
-  const summoned = (L) => L.enemies.filter((q) => !q.dead && q.tribe === 971 && q.type === "sentinel");
+  const summoned = (L) => L.enemies.filter((q) => !q.dead && q.tribe === 971 && q.type === "dart");
+  // LIFE-DRAIN: every wound he or his shades deal feeds him. He heals a fixed amount per point of damage
+  // (DRAIN hp each). His health is scaled by the number of heroes (x2 with two, x3 with three), and with more
+  // heroes there are more of you to hit, about n times as often; a fixed amount per wound keeps the share of
+  // his bar he drinks back the same however many of you there are (n times the wounds, each worth 1/n of
+  // the bar). Alone, a 2-point hit gives back about 2.7% of his health. He drinks nothing while spent.
+  const DRAIN = 20, DRAIN_FROM = { staff: 1, hex: 1, curse: 1, bonespikes: 1, soul: 1, shade: 1, spikes: 1 };
+  E.onHurt = E.onHurt || [];
+  E.onHurt.push((q, d, src) => {
+    const L = Level.cur; if (!L || !DRAIN_FROM[src]) return;
+    const b = L.enemies.find((o) => o.type === "anaana" && !o.dead && o.state !== "spent" && o.introT <= 0); if (!b) return;
+    const gain = Math.min(b.max - b.hp, DRAIN * d); if (gain <= 0) return;
+    b.hp += gain; b.drainT = Combat.clock;
+    L.fx.push({ kind: "drain", x: q.x, y: q.y - 10, to: b.id, t: 0, dur: 0.9, n: 6 + d * 3 });
+  });
+  E.FX.drain = {
+    // the wound's life drawn out of you and across to him: a string of red-violet motes curving through
+    // the air, each with a dark core and a bright head, gathering into him
+    draw(ctx, r, ox, oy, t) {
+      const b = (Level.cur.enemies || []).find((o) => o.id === r.to); if (!b) return;
+      const bx = b.x, by = b.y - 40 - (b.z || 0), c = css, HB = PAL.R.hibiscus, BV = PAL.R.bio_violet;
+      for (let k = 0; k < r.n; k++) {
+        const u = Math.min(1, Math.max(0, (r.t - k * 0.035) / 0.6)); if (u <= 0 || u >= 1) continue;
+        const ee = u * u * (3 - 2 * u), bend = Math.sin(k * 2.1) * 40 * Math.sin(Math.PI * u);
+        const mx = r.x - ox + (bx - r.x) * ee + bend * 0.6, my = r.y - oy + (by - r.y) * ee - Math.sin(Math.PI * u) * 34 + bend * 0.3;
+        ctx.fillStyle = c(PAL.INK); ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3);
+        ctx.fillStyle = c(k % 2 ? HB[3] : BV[5]); ctx.fillRect(Math.round(mx) - 1, Math.round(my), 3, 1); ctx.fillRect(Math.round(mx), Math.round(my) - 1, 1, 3);
+        ctx.fillStyle = "#ffe8f4"; ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
+        const px = r.x - ox + (bx - r.x) * Math.max(0, ee - 0.06), py = r.y - oy + (by - r.y) * Math.max(0, ee - 0.06) - Math.sin(Math.PI * Math.max(0, u - 0.06)) * 34;
+        ctx.fillStyle = c(HB[1]); ctx.fillRect(Math.round(px + bend * 0.6), Math.round(py + bend * 0.3), 1, 1);
+      }
+      if (r.t > 0.55 && r.t < 0.85) { const k = (r.t - 0.55) / 0.3; for (let j = 0; j < 10; j++) { const a = j * 0.63 + t * 4, rr = 14 * (1 - k); ctx.fillStyle = c(j % 2 ? HB[4] : BV[6]); ctx.fillRect(Math.round(bx - ox + Math.cos(a) * rr), Math.round(by - oy + Math.sin(a) * rr * 0.8), 1, 1); } }
+    },
+    glow(g, r, ox, oy) { const b = (Level.cur.enemies || []).find((o) => o.id === r.to); if (b && r.t > 0.5 && r.t < 0.9) L0.glow(g, b.x - ox, b.y - 40 - (b.z || 0) - oy, 30, "240,90,140", 0.4 * (1 - Math.abs(r.t - 0.7) * 5)); },
+  };
   function blinkTo(e, P, behind) {
     for (let k = 0; k < 24; k++) {
       const a = behind ? Math.atan2(P.vy || 0.01, P.vx || (P.face || 1)) + Math.PI + rnd(-0.7, 0.7) : rnd(0, TAU), r = behind ? rnd(30, 44) : rnd(100, 170);
@@ -51,7 +85,7 @@
       if (e.cd > 0) return;
       e.acts++;
       if (!shade && e.phase >= 3 && !e.prayed) { e.prayed = 1; e.state = "vanish"; e.st = 0; e.next = "prayer"; sfx(api, "blink"); smoke(e.x, e.y, 18); return; }
-      if (!shade && e.sumCd <= 0 && summoned(L).length < (e.phase >= 3 ? 3 : 2)) { e.state = "summon"; e.st = 0; sfx(api, "chant"); return; }
+      if (!shade && e.sumCd <= 0 && summoned(L).length < (e.phase >= 3 ? 4 : 3)) { e.state = "summon"; e.st = 0; sfx(api, "chant"); return; }
       if (!shade && e.phase >= 2 && !e.clonesUp && L.enemies.filter((q) => q.type === "anaanashade" && !q.dead).length === 0) { e.state = "split"; e.st = 0; sfx(api, "chant"); return; }
       const r = Math.random();
       if (d < 64 && r < 0.65) { e.state = "c0"; e.st = 0; e.aim = toP; sfx(api, "inhale"); }
@@ -112,15 +146,15 @@
       if (u > 0.3 + e.hexN * 0.38 && e.hexN < n) { for (const q of E.alive || []) L.fx.push({ kind: "hex", x: q.x + (q.vx || 0) * 0.3, y: q.y + (q.vy || 0) * 0.3, t: 0, dur: 1.05, R: 30, dmg: 2 }); e.hexN++; sfx(api, "wardUp"); }
       if (u > 0.3 + n * 0.38 + 0.3) { e.state = "stalk"; e.st = 0; e.cd = rnd(1, 1.5); }
     }
-    // ---- the summoning: clockwork kiʻi out of the floor
+    // ---- the summoning: tiki darters of his tribe, pulled up out of the floor in a column of violet smoke
     else if (st === "summon") {
       if (u > 0.9 && !e.summoned) {
         e.summoned = 1;
-        const n = e.phase >= 3 ? 2 : summoned(L).length ? 1 : 2;
-        for (let k = 0; k < n; k++) { let spot = null; for (let tries = 0; tries < 20 && !spot; tries++) { const a = rnd(0, TAU), r = rnd(70, 130), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.75; if (okSpot(x, y)) spot = [x, y]; } if (!spot) continue; const q = Enemies.spawn("sentinel", spot[0], spot[1], 971, L); if (q) { q.enter = "wake"; q.alerted = true; L.enemies.push(q); if (L.arena && L.arena.live) L.arena.live.push(q); for (let j = 0; j < 10; j++) Combat.addPart({ x: spot[0] + rnd(-10, 10), y: spot[1], vx: rnd(-60, 60), vy: rnd(-90, -30), g: 300, life: 0.6, col: k % 2 ? "#a674e6" : "#887e78", size: 2, kind: "debris" }); } }
+        const n = e.phase >= 3 ? 3 : summoned(L).length ? 1 : 2;
+        for (let k = 0; k < n; k++) { let spot = null; for (let tries = 0; tries < 20 && !spot; tries++) { const a = rnd(0, TAU), r = rnd(70, 130), x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * 0.75; if (okSpot(x, y)) spot = [x, y]; } if (!spot) continue; const q = Enemies.spawn("dart", spot[0], spot[1], 971, L); if (q) { q.enter = "burst"; q.introT = 0.9; q.alerted = true; smoke(spot[0], spot[1] + 20, 14); L.fx.push({ kind: "hexring", x: spot[0], y: spot[1], t: 0, dur: 0.5, R: 30, harmless: 1 }); L.enemies.push(q); if (L.arena && L.arena.live) L.arena.live.push(q); for (let j = 0; j < 10; j++) Combat.addPart({ x: spot[0] + rnd(-10, 10), y: spot[1], vx: rnd(-60, 60), vy: rnd(-90, -30), g: 300, life: 0.6, col: k % 2 ? "#a674e6" : "#887e78", size: 2, kind: "debris" }); } }
         Combat.shake = Math.min(1, Combat.shake + 0.3); sfx(api, "stoneWake");
       }
-      if (u > 1.3) { e.state = "stalk"; e.st = 0; e.summoned = 0; e.sumCd = e.phase >= 3 ? 11 : 15; e.cd = 0.8; }
+      if (u > 1.3) { e.state = "stalk"; e.st = 0; e.summoned = 0; e.sumCd = e.phase >= 3 ? 10 : 13; e.cd = 0.8; }
     }
     // ---- the shades
     else if (st === "split") {
@@ -159,7 +193,7 @@
 
   // ---- his sorcery on the floor
   E.FX.hexring = {
-    hit(r, q, t, key) { r.hits = r.hits || {}; const rad = (r.t / r.dur) * r.R; if (!r.hits[key] && r.t > 0.05 && Math.abs(Math.hypot(q.x - r.x, (q.y - 6 - r.y) / 0.7) - rad) < 8 && q._api.hurt(r.dmg || 1, r.x, r.y, "hex")) r.hits[key] = 1; },
+    hit(r, q, t, key) { if (r.harmless) return; r.hits = r.hits || {}; const rad = (r.t / r.dur) * r.R; if (!r.hits[key] && r.t > 0.05 && Math.abs(Math.hypot(q.x - r.x, (q.y - 6 - r.y) / 0.7) - rad) < 8 && q._api.hurt(r.dmg || 1, r.x, r.y, "hex")) r.hits[key] = 1; },
     draw(ctx, r, ox, oy, t) {
       const u = r.t / r.dur, rad = u * r.R, n = Math.max(30, (rad * 1.4) | 0), C = V();
       ctx.globalAlpha = 1 - u * u;

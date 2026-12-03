@@ -195,7 +195,8 @@
     for (const q of players) {
       q.vx = (q.x - (q._ex ?? q.x)) / Math.max(dt, 1e-3); q.vy = (q.y - (q._ey ?? q.y)) / Math.max(dt, 1e-3); q._ex = q.x; q._ey = q.y;
       if (!q.isRemote) q.attacking = Combat.busy;
-      if (!q._api) q._api = { hurt: q.isRemote ? (d, sx, sy, src) => api.hurtRemote(q, d, sx, sy, src) : api.hurt, sfx: api.sfx };
+      // (E.onHurt: listeners told of every wound a hero takes from a creature, e.g. the sorcerer's life-drain)
+      if (!q._api) { const h0 = q.isRemote ? (d, sx, sy, src) => api.hurtRemote(q, d, sx, sy, src) : api.hurt; q._api = { hurt: (d, sx, sy, src) => { const ok = h0(d, sx, sy, src); if (ok && E.onHurt) for (const f of E.onHurt) f(q, d, src); return ok; }, sfx: api.sfx }; }
     }
     const alive = players.filter((q) => !q.dead); E.alive = alive; E.players = players;
     const pick = (e) => {

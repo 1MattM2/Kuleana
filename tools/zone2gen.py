@@ -172,6 +172,7 @@ p += props_on(g, [('coralmix', 5), ('brain', 3), ('sponge', 3), ('seagrass', 3)]
 p += props_on(g, [('coral', 1)], 110, 23, [], 1.6, cells='-', ring=0)
 p += props_on(g, [('seastack', 1)], 6, 24, [(112, 26, 21), (38, 70, 12), (70, 78, 11), (60, 44, 13), (96, 58, 11)], 7, cells='-~', ring=1)
 p += [{'k': 'gate', 'x': 14, 'y': 75.2}, {'k': 'tiki', 'x': 10.6, 'y': 76.4}, {'k': 'tiki', 'x': 17.4, 'y': 76.4}]
+p += [{'k': 'gate', 'x': 106, 'y': 11.8}]                                              # the way on, on the great atoll's north rim
 OUT['reef'] = dict(map=[''.join(r) for r in g], props=p, spawn=dict(x=14, y=82), fish=5, pebbles=0.6,
   enemies=[E('ray', 26, 76), E('crab', 21, 82), E('shark', 30, 82), E('ray', 52, 74), E('shark', 54, 66), E('crab', 47, 60, tribe=31), E('crab', 50, 62, tribe=31), E('spitcrab', 52, 58, tribe=31),
            E('ray', 76, 64), E('ray', 84, 70), E('shark', 82, 50), E('ray', 74, 36), E('shark', 86, 40), E('crab', 92, 46, tribe=32), E('spitcrab', 96, 44, tribe=32), E('crab', 94, 48, tribe=32),
@@ -192,7 +193,7 @@ OUT['reef'] = dict(map=[''.join(r) for r in g], props=p, spawn=dict(x=14, y=82),
                 [E('bigshark', 96, 62), E('shark', 91, 58), E('ray', 101, 58), E('spitcrab', 96, 52, enter='scurry')]]),
     dict(title="PĀPAʻI-LOA", sub="The giant spider crab", rect=[95, 13, 129, 39], unlocks='vents', reward='armor:lauhala',
          waves=[[E('spidercrab', 112, 25, enter='scurry')]])],
-  gates=[dict(x=14, y=76.4, to='sanctum')])
+  gates=[dict(x=14, y=76.4, to='sanctum'), dict(x=106, y=13.0, to='sanctum')])
 
 # ======================================================================= Level 3: The Thermal Cliffs
 W, H = 232, 58; g = grid(W, H)

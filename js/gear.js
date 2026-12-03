@@ -31,7 +31,7 @@
   Gear.ELEMENT_OF = { firedancer: "fire", firegecko: "fire", wisp: "fire", hive: "fire", vine: "life", hydra: "life", snake: "life", gecko: "earth", runner: "earth",
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "fire", ray: "storm", giantray: "storm", pueo: "earth", spear: "tribal", dart: "tribal", brute: "tribal",
     sentinel: "tribal", kahuna: "tribal", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", mite: "glow", kanapinui: "glow",
-    kahuli: "life", ionui: "storm", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", anaana: "blood", anaanashade: "blood", lionsmane: "glow" };
+    kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "tribal", aka: "blood", anaana: "blood", anaanashade: "blood", lionsmane: "glow" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -234,7 +234,7 @@
     sentinel: ["Kiʻi Huli, the clockwork statue", "tribal", "One of the temple's stone kiʻi, until you come close: then the stone splits open on brass gears, four legs unfold and its head rises on a neck. It scuttles in jerks, scythes with obsidian blades, slams, and sends stone spikes at you. Its stone halves turn blows from the front; after a slam its core is open."],
     kahuna: ["Tiki kahuna", "tribal", "The tribe's old priest in white kapa, with a kāhili of yellow feathers. Wards a fighter with light, calls down pillars of sun where you stand, spins up storms of burning feathers, sweeps a lance of light across the ground, and blinks away if you close in. Take him first."],
     kahuli: ["Kāhuli, the giant tree snail", "life", "A tree snail the size of a boar, its shell banded like a jewel. Crawls the cliffs and temple faces, spits slime that slows you, then lets go and comes rolling, ricocheting off the walls. After a roll it lies upside down, dizzy: hit it then."],
-    ionui: ["ʻIo-nui, hawk of the summit", "storm", "The great hawk of the heiau. On the court it hops, pecks, and beats the wind at you. In the air it is out of reach: watch its shadow. It dives talons first, throws flight feathers, drops stones; wounded, it screams up whirlwinds, then chains its dives. Boss."],
+    hulinui: ["Kiʻi Huli-nui, guardian of the heiau", "earth", "The clockwork in the temple's statues, grown into the temple's guardian: the temple's own face on a ratcheting neck, eight jointed legs, and arms of lazy-tongs that shoot out across the court in zigzags. It sweeps them round, stamps lines of spikes out of the stone, and spits rolling saw-gears. After a stamp it stands open, venting: strike then. Below half the stone falls off it, its face splits on a brass face of many eyes, and six forking arms bloom out in a turning star."],
     iole: ["ʻIole, the rats in the walls", "earth", "They come in packs along the walls, dart in to bite and run, and scatter when one falls."],
     huila: ["Huila, the machine's wheel", "earth", "A stone wheel rimmed in brass and toothed with obsidian. It spins up throwing sparks and rolls, ricocheting off the walls; after a few bounces it falls flat and is open."],
     lewa: ["Kiʻi Lewa, the hanging image", "tribal", "A carved puppet on strings from the dark. Dragged about in jerks, it whirls its obsidian blades and is yanked up and dropped on you. Cut it low and its strings go: it comes crawling."],
