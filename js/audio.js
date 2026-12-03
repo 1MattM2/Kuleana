@@ -924,15 +924,15 @@
       set(rustleG.gain, 0.004 + 0.02 * s * s, 0.3); set(bugG.gain, heiau ? 0.004 : 0.008, 1);
     }
     const now = ac.currentTime;
-    // the Turning Heart: the old machine's escapement ticking somewhere in the walls, never quite stopping
-    if (heart && !Amb.muted && now > (Amb.tickT || 0)) { bus(); knock(now + 0.02, 0.05 + 0.02 * Math.random()); Amb.tickT = now + 0.62 + (Math.random() < 0.1 ? 0.3 : 0); }
+    // the Heart: the torches crackling, never quite still
+    if (heart && !Amb.muted && now > (Amb.tickT || 0)) { bus(); noiseLayer(white, "bandpass", now + 0.02, 0.015, rnd(1800, 3400), 1800, 4, 0.001, 0.03 + Math.random() * 0.03, rnd(-0.6, 0.6)); Amb.tickT = now + 0.08 + Math.random() * 0.35; }
     if (now < nextAtmo || Amb.muted) return;
     bus(); const r = Math.random(), t0 = now + 0.02, pan = rnd(-0.9, 0.9);
     if (heart) {
-      if (r < 0.3) grind(t0, rnd(1.2, 2.2), 0.12);                                                                  // a great gear turning over, far down
-      else if (r < 0.5) { for (let k = 0; k < 5 + ((Math.random() * 5) | 0); k++) knock(t0 + k * rnd(0.07, 0.11), 0.05); }   // a chain running out
-      else if (r < 0.62) { for (let k = 0; k < 3; k++) shout(t0 + k * 0.9, 0.8, 92 + k * 6, 0.05, pan); }          // his chant, somewhere in the dark
-      else if (r < 0.76) { for (let k = 0; k < 6 + ((Math.random() * 8) | 0); k++) noiseLayer(white, "bandpass", t0 + k * rnd(0.02, 0.06), 0.02, rnd(2600, 4600), 2400, 5, 0.001, 0.04, pan); }   // rats in the walls
+      if (r < 0.26) { for (let k = 0; k < 4; k++) knock(t0 + k * 0.42 + (k === 3 ? 0.2 : 0), 0.06); }               // a drum, far off in the temple
+      else if (r < 0.46) { for (let k = 0; k < 3; k++) shout(t0 + k * 0.9, 0.8, 92 + k * 6, 0.05, pan); }          // the chant, somewhere in the dark
+      else if (r < 0.62) noiseLayer(brownB, "bandpass", t0, rnd(1.6, 2.6), 110, 70, 4, 0.6, 0.22, pan, true);      // a great fire roaring up
+      else if (r < 0.76) { const f = 160 + Math.random() * 60; tone(t0, f, f * 0.94, 2.4, 0.03, pan, "sine"); }    // a moan through the passages (the spirits)
       else noiseLayer(pinkB, "bandpass", t0, rnd(2.5, 4), 240, 320, 6, 1.2, 0.1, pan, true);                   // the dark breathing through a passage
       nextAtmo = now + 1.0 + Math.random() * 2.4; return;
     }

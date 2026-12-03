@@ -126,7 +126,7 @@
     ["gecko"], ["runner"], ["snake"], ["firegecko"], ["wisp"], ["vine"],
     ["spear", "Tiki spearman"], ["dart", "Tiki darter"], ["firedancer", "Tiki fire-dancer"], ["brute", "Makini, the champion"], ["party", "A tiki war party", ["spear", "spear", "dart", "dart", "brute", "firedancer"]],
     ["crab"], ["spitcrab"], ["shark"], ["bigshark"], ["tshark"], ["ray"], ["pueo"],
-    ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["iole"], ["huila"], ["lewa"], ["aka"], ["rats", "A pack of rats", ["iole", "iole", "iole", "iole", "iole"]],
+    ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["aka", "Aka, the spirit"], ["puaa"],
     ["kanapi"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi"]], ["lionsmane"],
   ];
   const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"]];

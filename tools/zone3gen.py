@@ -415,10 +415,116 @@ arenas = [
     dict(title='ʻANĀʻANĀ', rect=[6, 52, 62, 71], final=1, reward='rescue:tinker', unlocks='grotto', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
          seals=[[20.1, 50.6, 23.9, 51.4]], waves=[[E('anaana', 34, 58, enter='blink')]]),
 ]
-OUT['heart'] = dict(title='THE TURNING HEART', sub="The heiau's old machine still turns", zone=3, level=3, hpMul=1.7, ruins='heart', bg='abyss', cliff=60, wallFace=56, ivy=0.05, amb='ruins_heart', indoor=0,
+OUT['gearheart'] = dict(title='THE TURNING HEART', sub="The heiau's old machine still turns", zone=3, level=0, hpMul=1.7, ruins='heart', bg='abyss', cliff=60, wallFace=56, ivy=0.05, amb='ruins_heart', indoor=0,
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, ropes=ropes, sun={'x': 34.5, 'y': 61.5},
                     shafts=[dict(x=11.5, y=5, ang=0.35, w=2.4, len=8), dict(x=41.5, y=4, ang=0.4, w=3, len=14), dict(x=64, y=30, ang=0.35, w=2, len=8), dict(x=34.5, y=52, ang=0.3, w=3.4, len=14)],
                     gates=[dict(x=9.5, y=5.6, to='sanctum'), dict(x=34.5, y=70.4, to='sanctum')])
+
+# ======================================================================= Level 3: The Heart (the inner temple)
+# Inside the heiau, the oldest part of it: an ancient, primal temple of the first people, carved deep and lit
+# only by fire. Black stone and the old orange stone of the inner rooms lie side by side. The sorcerer
+# ʻAnāʻanā keeps it now; the tribe serve him, the spirits of the dark move between the fires, and his iron
+# boars are penned in the old courts. Wide corridors run between the rooms under great torches.
+#   A  the Vestibule (down the stair from the summit door): black stone, two great torches
+#   B  the Corridor of Fires: a wide way of black stone, a runner of the old orange stone down its middle
+#   C  THE HALL OF KIʻI: a great orange hall lined with carved images and shrines (arena)
+#   D  THE DARK BETWEEN: a black gallery of square piers, hardly lit: the spirits' place (arena)
+#   E  THE PENS OF PUAʻA-HAO: the old courts where the iron boars are kept, broken walls and rubble (arena)
+#   F  the Court of the ʻAnuʻu: the oracle tower, the offering stand, the golden altar
+#   G  the Throne of ʻAnāʻanā: a hall of fire between two pits, the sun stone at its heart (the boss)
+W, H = 96, 82
+g = grid(W, H, '#')
+room = lambda x0, y0, x1, y1, ch='f': fill(g, x0, y0, x1, y1, ch)
+# A
+room(4, 4, 19, 14); fill(g, 10, 1, 13, 3, 'S'); room(9, 5, 14, 13, 'g')
+# B: the corridor of fires, six wide, an orange runner down it
+room(19, 6, 34, 11); room(19, 8, 34, 9, 'g')
+# C: the Hall of Kiʻi
+room(34, 3, 62, 24); room(36, 5, 60, 22, 'g')
+# C -> D
+room(45, 24, 51, 32); room(47, 24, 49, 32, 'g')
+# D: the Dark Between: black, a grid of piers
+room(28, 32, 66, 50)
+for px in (32, 39, 46, 53, 60):
+    for py in (36, 43):
+        if not (px == 46 and py == 36): fill(g, px, py, px + 2, py + 2, '#')
+# D -> E
+room(66, 38, 74, 44)
+# E: the Pens: orange courts, broken walls standing in them
+room(74, 28, 93, 56, 'g'); room(74, 28, 93, 29); room(74, 55, 93, 56)
+for (x0, y0, x1, y1) in [(78, 34, 82, 35), (86, 40, 87, 46), (79, 48, 84, 49)]: fill(g, x0, y0, x1, y1, '#')
+# E -> F
+room(80, 56, 86, 62)
+# F: the Court of the ʻAnuʻu
+room(58, 62, 93, 78); room(62, 65, 89, 75, 'g')
+# F -> G
+room(46, 66, 58, 72); room(46, 68, 58, 69, 'g')
+# G: the Throne: a hall of fire between two pits, the orange floor round the sun stone
+room(4, 54, 46, 79); room(14, 58, 36, 75, 'g')
+fill(g, 6, 57, 10, 76, ' '); fill(g, 40, 57, 44, 76, ' ')
+room(23, 79, 27, 81)
+spawn = {'x': 11.5, 'y': 5.4}
+# where a wall's foot is (the floor just under a wall tile), for torches on the walls
+def wall_foot(x, y):
+    yy = int(y)
+    while yy > 0 and g[yy][int(x)] != '#': yy -= 1
+    return yy + 1
+WT = lambda x, y: P('walltorch', x + 0.5, wall_foot(x, y) + 0.05)
+props = [
+    P('gate', 11.5, 4.4), P('gate', 25, 81.2),
+    # A
+    P('bigtorch', 6, 7), P('bigtorch', 17.6, 7), P('ttotem', 5.5, 13.4), P('ttotem', 18, 13.4),
+    # B
+    WT(22, 7), WT(28, 7), WT(33, 7), P('tpedestal', 24, 11.6), P('tpillar', 31, 11.6),
+    # C: a row of kiʻi along the north wall, shrines, great torches, pillars down the hall
+    P('anuu', 40, 6.6), P('lele', 55.5, 6.8), *[P('ttotem', x, 6.2) for x in (44, 47.5, 51)], P('taltar', 47.8, 9.6),
+    P('bigtorch', 37, 5.6), P('bigtorch', 59.5, 5.6), P('bigtorch', 37, 22), P('bigtorch', 59.5, 22),
+    *[P('tcolumn', x, 13) for x in (41, 55)], *[P('tcolumn', x, 19) for x in (41, 55)], P('tpillar', 48, 17),
+    WT(38, 4), WT(58, 4), P('candles', 44.5, 9), P('candles', 51.5, 9),
+    # C -> D
+    WT(46, 25), P('remains', 50, 30),
+    # D: hardly lit: two small lights at its far ends; ruins in the dark
+    WT(30, 33), WT(64, 33), P('truin', 35, 49), P('tpillar', 57, 49.2), P('remains', 44, 47), P('remains', 62, 40),
+    # E: the pens
+    P('bigtorch', 76, 31), P('bigtorch', 91.5, 31), P('bigtorch', 76, 53.5), P('bigtorch', 91.5, 53.5),
+    P('truin', 80, 37.8), P('truin', 89, 47.6), P('rack', 77.5, 44), P('remains', 84, 42), P('tpedestal', 90, 38), P('pahu', 82, 52.5),
+    # F: the court of the ʻanuʻu
+    P('anuu', 75.5, 66.2), P('lele', 68, 66.4), P('lele', 83, 66.4), P('taltar', 75.6, 70.4), *[P('ttotem', x, 74.8) for x in (66, 70, 81, 85)],
+    P('bigtorch', 60, 64), P('bigtorch', 91.5, 64), P('bigtorch', 60, 77.5), P('bigtorch', 91.5, 77.5), WT(70, 62), WT(81, 62),
+    # F -> G
+    WT(50, 66), WT(55, 66),
+    # G: the throne
+    *[P('bigtorch', x, y) for (x, y) in ((13, 57), (37, 57), (13, 77), (37, 77))], P('taltar', 25, 59.4), P('ttotem', 20, 58.4), P('ttotem', 30, 58.4),
+    P('cage', 32.5, 60.6), P('candles', 18, 61), P('candles', 32, 61.5), WT(16, 54), WT(34, 54), *[P('tcolumn', x, 66) for x in (12, 38)],
+]
+carv = [dict(k='relief', x=12, y=4, w=3), dict(k='relief', x=26, y=6, w=3), dict(k='relief', x=48, y=3, w=4), dict(k='niche', x=36.5, y=3, w=2), dict(k='niche', x=59.5, y=3, w=2),
+        dict(k='relief', x=40, y=32, w=4), dict(k='relief', x=56, y=32, w=4), dict(k='niche', x=83, y=28, w=2), dict(k='relief', x=76, y=62, w=4), dict(k='relief', x=86, y=62, w=3),
+        dict(k='relief', x=25, y=54, w=5), dict(k='niche', x=8, y=54, w=2), dict(k='niche', x=42, y=54, w=2)]
+enemies = [
+    E('spear', 7, 11, tribe=60), E('spear', 16, 11, tribe=60), E('dart', 12, 12.5, tribe=60),
+    E('aka', 27, 10),
+    E('kahuna', 70, 70, tribe=61), E('spear', 66, 72, tribe=61), E('spear', 86, 72, tribe=61), E('dart', 76, 74, tribe=61), E('aka', 90, 76), E('puaa', 52, 69),
+]
+arenas = [
+    dict(title='THE HALL OF KIʻI', sub='The images watch', rect=[34, 3, 62, 24],
+         seals=[[33.4, 6, 34.4, 11.9], [45, 24.6, 51.9, 25.4]],
+         waves=[[E('spear', 40, 12, tribe=62), E('spear', 56, 12, tribe=62), E('dart', 42, 20, tribe=62), E('dart', 54, 20, tribe=62), E('kahuna', 48, 8, tribe=62)],
+                [E('brute', 48, 14, tribe=63), E('puaa', 40, 18), E('kahuna', 56, 8, tribe=63), E('spear', 44, 20, tribe=63), E('firedancer', 52, 20, tribe=63)]]),
+    dict(title='THE DARK BETWEEN', sub='Keep to the torches', rect=[28, 32, 66, 50],
+         seals=[[45, 31.6, 51.9, 32.4], [66.6, 38, 67.4, 44.9]],
+         waves=[[E('aka', 31, 40), E('aka', 47, 48), E('aka', 63, 40)],
+                [E('aka', 36, 47), E('aka', 58, 34), E('dart', 47, 41, tribe=64), E('dart', 55, 46, tribe=64), E('firedancer', 40, 41, tribe=64)],
+                [E('aka', 31, 47), E('aka', 63, 47), E('aka', 47, 34), E('puaa', 47, 41)]]),
+    dict(title='THE PENS OF PUAʻA-HAO', sub='The iron boars', rect=[74, 28, 93, 56],
+         seals=[[73.6, 38, 74.4, 44.9], [80, 56.6, 86.9, 57.4]],
+         waves=[[E('puaa', 80, 32), E('puaa', 88, 52), E('spear', 77, 41, tribe=65), E('spear', 90, 43, tribe=65)],
+                [E('puaa', 84, 44), E('brute', 78, 51, tribe=66), E('kahuna', 90, 33, tribe=66), E('dart', 77, 32, tribe=66), E('dart', 91, 50, tribe=66)]]),
+    dict(title='ʻANĀʻANĀ', sub='The death prayer', rect=[4, 54, 46, 79], final=1, reward='rescue:tinker', unlocks='grotto', zoneDone='ZONE 3 CLEARED', zoneSub='The Ancient Ruins are at peace',
+         seals=[[46.6, 66, 47.4, 72.9]], waves=[[E('anaana', 25, 63, enter='blink')]]),
+]
+OUT['heart'] = dict(title='THE HEART OF THE HEIAU', sub='Where the old flames still burn', zone=3, level=3, hpMul=1.7, ruins='temple', bg='abyss', cliff=60, wallFace=64, ivy=0, amb='ruins_heart', indoor=0,
+                    map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, carvings=carv, sunTiles=[[25, 66]], sun={'x': 25.5, 'y': 66.5},
+                    gates=[dict(x=11.5, y=4.6, to='sanctum'), dict(x=25, y=80.4, to='sanctum')])
 
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))

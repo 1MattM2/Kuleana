@@ -192,7 +192,7 @@
   const SCENES = [voyage, procession, seaGods, kuRaised];
 
   // ---- a story panel in the cliff: w x h, its foot on the floor; R (the level's ruins) for the rock texture
-  FR.panel = function (w, h, seed, rockAt) {
+  FR.panel = function (w, h, seed, ramp) {
     const rnd = K.rng(seed * 31 + 7), scene = SCENES[seed % SCENES.length];
     const px0 = 4, py0 = Math.max(4, h - Math.min(h - 8, Math.round(w * 0.62)) - 10), px1 = w - 5, py1 = h - 8, B = 6;
     const W = px1 - px0 - B * 2, H = py1 - py0 - B * 2, f = scene(W, H, rnd);
@@ -213,7 +213,7 @@
       if (r) return r;
       return { h: 0.35 + K.noise(x * 0.2, y * 0.2) * 0.04, m: 0 };
     };
-    const cv = FR.relief(w, h, field, { seed: seed + 11, weather: { lichen: 0.25, cracks: 2 + (seed % 2), chips: 0.06 } });
+    const cv = FR.relief(w, h, field, { ramp, seed: seed + 11, weather: { lichen: ramp ? 0 : 0.25, cracks: 2 + (seed % 2), chips: 0.06 } });
     // roots and vines hanging over the top, a fallen chunk of the broken corner at the foot
     const c = cv.getContext("2d"), FE = PAL.R.fern, KO = PAL.R.koa;
     const r2 = K.rng(seed + 5);
@@ -230,7 +230,7 @@
   };
 
   // ---- a niche with a seated ancestor carved in its back wall
-  FR.niche = function (w, h, seed) {
+  FR.niche = function (w, h, seed, ramp) {
     const nw = 34, nh = 70, x0 = Math.round(w / 2 - nw / 2), y0 = h - nh, cx = w / 2;
     const field = (x, y) => {
       const lx = x - x0, ly = y - y0, ar = ly < nw / 2 ? Math.hypot(lx - nw / 2 + 0.5, ly - nw / 2) : Math.abs(lx - nw / 2 + 0.5) > nw / 2 ? 99 : 0;
@@ -245,7 +245,7 @@
       // the back wall: deep, darker toward the top of the arch
       return { h: 0.15, m: 6 };
     };
-    const cv = FR.relief(w, h, field, { seed: seed + 23, weather: { lichen: 0.2, cracks: 1, chips: 0.05, grime: 0.7 } });
+    const cv = FR.relief(w, h, field, { ramp, seed: seed + 23, weather: { lichen: ramp ? 0 : 0.2, cracks: 1, chips: 0.05, grime: 0.7 } });
     const c = cv.getContext("2d");
     // a lei of flowers draped at its feet, a stone lamp with a little flame mark (the glow is the level's)
     for (let k = 0; k < 13; k++) { const a = (k / 12) * Math.PI, lx = cx + Math.cos(a) * 11, ly = h - 6 + Math.sin(a) * 3; c.fillStyle = PAL.css(k % 3 === 0 ? PAL.R.sun[4] : PAL.R.hibiscus[k % 2 ? 2 : 3]); c.fillRect(Math.round(lx), Math.round(ly), 2, 1); }

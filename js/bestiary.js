@@ -16,7 +16,7 @@
     pueo: "cliff",
     sentinel: "stone", kahuna: "stone", mooalii: "stone", moo: "sand",
     kanapi: "halls", lantern: "halls", nest: "halls", mite: "halls", kanapinui: "halls",
-    kahuli: "stone", hulinui: "stone", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", anaana: "heart", lionsmane: "water",
+    kahuli: "stone", hulinui: "stone", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", puaa: "heart", anaana: "heart", lionsmane: "water",
   };
   // how each one moves on its stage
   const SWIM = { shark: 1, bigshark: 1, tshark: 1, ray: 1, giantray: 1 };

@@ -1,20 +1,16 @@
-// ʻANĀʻANĀ, SORCERER OF THE HEART: the boss of the Turning Heart (Zone 3, level 3).
-// A kahuna ʻanāʻanā is a sorcerer of the death prayer. This one has taken the heiau's machine for his own
-// and made the clockwork kiʻi his servants. He is a man, a little taller than you: wiry, his body painted
-// white with his own skeleton, a boar's skull on his head and its tusks over his face, a cloak of black
-// feathers that streams behind him, bones knotted in his long hair. His staff is twisted kauila wood
-// topped with a carved head in a cage of ribs, a violet fire burning inside it. He is quick, and he fights
-// with the staff as much as with prayers:
-//   - COMBOS: three blows of the staff (a sweep, a backhand, a thrust) and a slam that sends a ring of hex
-//     along the floor;
-//   - he is gone in black smoke and back behind you, the staff already coming down;
-//   - he plants the staff and lines of bone spikes split the floor out from him;
-//   - he twirls the staff and lets go spiral arms of soul-fire;
-//   - he draws hex circles under you, one after another, that burst;
-//   - he raises the clockwork kiʻi up out of the floor to fight for him (two at a time, then three);
-//   - below 60%: he splits into shades of himself (one strike scatters a shade; only he is real);
-//   - below 30%: THE DEATH PRAYER: he rises over the dial, three beams of curse turn round him across the
-//     floor while hexes open under you; when it ends he falls, spent, and is open.
+// ʻANĀʻANĀ, SORCERER OF THE HEART: the boss of the Heart (Zone 3, level 3).
+// A kahuna ʻanāʻanā is a sorcerer of the death prayer. This one keeps the old temple at the heart of the heiau:
+// masked in carved wood and black feathers, robed in kapa stamped with the old patterns, a necklace of skulls,
+// a staff of skulls with a blue stone (drawn from the user's art: js/templefoes.js). He fights with the staff
+// as much as with prayers, and every wound he deals feeds him (the life-drain, below). Three stages:
+//   I. THE CURSE (to two-thirds): staff combos (a sweep, a backhand, a thrust and a slam that sends a ring of
+//      hex along the floor); gone in black smoke and back behind you, the staff coming down; bone spikes
+//      split the floor from his planted staff; the skulls of his staff fly off it and hunt you; he calls up
+//      tiki darters of his tribe out of the floor.
+//   II. THE SHADOW RITE (to a third): faster; he calls spirits (the aka, with their death sickles) out of the
+//      dark to fight beside him; hex circles open under you one after another; soul-fire in spirals.
+//   III. THE DEATH PRAYER: he rises over the floor and three beams of curse turn round him while hexes open
+//      under you; when it ends he falls, spent, and is open. Then all of it, faster still.
 (function () {
   const E = window.Enemies, F = window.Folk, AI = E.AI, ST = E.STATS, L0 = E.lib, TAU = Math.PI * 2;
   const { rnd, tryMove, telegraph, angDiff } = L0;
@@ -35,7 +31,7 @@
   // heroes there are more of you to hit, about n times as often; a fixed amount per wound keeps the share of
   // his bar he drinks back the same however many of you there are (n times the wounds, each worth 1/n of
   // the bar). Alone, a 2-point hit gives back about 2.7% of his health. He drinks nothing while spent.
-  const DRAIN = 20, DRAIN_FROM = { staff: 1, hex: 1, curse: 1, bonespikes: 1, soul: 1, shade: 1, spikes: 1 };
+  const DRAIN = 20, DRAIN_FROM = { staff: 1, hex: 1, curse: 1, bonespikes: 1, soul: 1, shade: 1, spikes: 1, skull: 1 };
   E.onHurt = E.onHurt || [];
   E.onHurt.push((q, d, src) => {
     const L = Level.cur; if (!L || !DRAIN_FROM[src]) return;
@@ -86,12 +82,13 @@
       e.acts++;
       if (!shade && e.phase >= 3 && !e.prayed) { e.prayed = 1; e.state = "vanish"; e.st = 0; e.next = "prayer"; sfx(api, "blink"); smoke(e.x, e.y, 18); return; }
       if (!shade && e.sumCd <= 0 && summoned(L).length < (e.phase >= 3 ? 4 : 3)) { e.state = "summon"; e.st = 0; sfx(api, "chant"); return; }
-      if (!shade && e.phase >= 2 && !e.clonesUp && L.enemies.filter((q) => q.type === "anaanashade" && !q.dead).length === 0) { e.state = "split"; e.st = 0; sfx(api, "chant"); return; }
+      if (!shade && e.phase >= 2 && !e.clonesUp && L.enemies.filter((q) => q.type === "aka" && !q.dead && q.tribe === 973).length === 0) { e.state = "split"; e.st = 0; sfx(api, "chant"); return; }
       const r = Math.random();
       if (d < 64 && r < 0.65) { e.state = "c0"; e.st = 0; e.aim = toP; sfx(api, "inhale"); }
       else if (r < 0.3 || d > 220) { e.state = "vanish"; e.st = 0; e.next = "strike"; sfx(api, "blink"); smoke(e.x, e.y, 16); }
-      else if (r < 0.52) { e.state = "windSpikes"; e.st = 0; e.aim = toP; sfx(api, "stoneGrind"); }
-      else if (r < 0.76) { e.state = "twirl"; e.st = 0; sfx(api, "skullCast"); }
+      else if (r < 0.46) { e.state = "windSpikes"; e.st = 0; e.aim = toP; sfx(api, "stoneGrind"); }
+      else if (r < 0.64) { e.state = "windSkulls"; e.st = 0; sfx(api, "skullCast"); }
+      else if (r < 0.8 && e.phase >= 2) { e.state = "twirl"; e.st = 0; sfx(api, "skullCast"); }
       else { e.state = "windHex"; e.st = 0; e.hexN = 0; sfx(api, "chant"); }
     }
     // ---- the staff combo: wind, sweep, backhand, thrust, slam
@@ -156,7 +153,18 @@
       }
       if (u > 1.3) { e.state = "stalk"; e.st = 0; e.summoned = 0; e.sumCd = e.phase >= 3 ? 10 : 13; e.cd = 0.8; }
     }
-    // ---- the shades
+    // ---- the skulls of his staff, sent off it to hunt you
+    else if (st === "windSkulls") { if (u > 0.6) { const n = e.phase >= 2 ? 5 : 3; for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + (k - (n - 1) / 2) * 0.55; L.shots.push({ kind: "skull", x: e.x + e.face * 10, y: e.y - 40, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, t: 0, life: 3.4, r: 7, dmg: 1, spin: 0, delay: k * 0.12 }); } e.state = "skulls"; e.st = 0; sfx(api, "jellyRelease"); } }
+    else if (st === "skulls") { if (u > 0.5) { e.state = "stalk"; e.st = 0; e.cd = rnd(0.9, 1.4); } }
+    // ---- the shadow rite: spirits of the dark called to fight beside him
+    else if (st === "split" && !shade) {
+      if (u > 0.8) {
+        e.clonesUp = 1;
+        for (let k = 0; k < 2; k++) { const a = (k ? 1 : -1) * 1.3 + Math.atan2(P.y - e.y, P.x - e.x) + Math.PI, x = e.x + Math.cos(a) * 70, y = e.y + Math.sin(a) * 50; if (!okSpot(x, y)) continue; const q = Enemies.spawn("aka", x, y, 973, L); if (q) { q.alerted = true; q.enter = "scurry"; q.introT = 0.9; L.enemies.push(q); if (L.arena && L.arena.live) L.arena.live.push(q); smoke(x, y, 14); } }
+        e.state = "stalk"; e.st = 0; e.cd = 0.6; sfx(api, "blink");
+      }
+    }
+    // ---- the shades (no longer called: kept for a stashed fight)
     else if (st === "split") {
       if (u > 0.7) {
         e.clonesUp = 1;
@@ -179,9 +187,9 @@
   }
   AI.anaana = function (e, dt, t, P, L, api, d) {
     if (e.enter === "blink" && !e.came) { e.came = 1; smoke(e.x, e.y, 24); sfx(api, "blink"); }
-    const ph = e.hp / e.max < 0.3 ? 3 : e.hp / e.max < 0.6 ? 2 : 1;
-    if (ph > e.phase) { e.phase = ph; if (ph === 2) e.clonesUp = 0; }
-    if (e.clonesUp && L.enemies.filter((q) => q.type === "anaanashade" && !q.dead).length === 0) e.clonesUp = 0;
+    const ph = e.hp / e.max < 0.33 ? 3 : e.hp / e.max < 0.66 ? 2 : 1;
+    if (ph > e.phase) { e.phase = ph; if (ph === 2) e.clonesUp = 0; Combat.shake = Math.min(1, Combat.shake + 0.4); sfx(api, "broodRoar"); }
+    if (e.clonesUp && L.enemies.filter((q) => q.type === "aka" && q.tribe === 973 && !q.dead).length === 0) { e.clonesUp = 0; e.sumCd = Math.max(e.sumCd, 6); }
     brain(e, dt, t, P, L, api, d, false);
   };
   AI.anaanashade = function (e, dt, t, P, L, api, d) {
@@ -192,6 +200,21 @@
   E.ON_DEATH.anaanashade = (e) => smoke(e.x, e.y, 14);
 
   // ---- his sorcery on the floor
+  // a skull off his staff: it flies out, turns, and hunts the nearest hero, violet fire streaming off it
+  E.SHOT_TICK.skull = (s, L, dt) => {
+    s.spin += dt * 6; if (s.delay > 0) { s.delay -= dt; s.vx *= 0.9; s.vy *= 0.9; return false; }
+    const Q = (E.alive || []).reduce((b, q) => (!b || Math.hypot(q.x - s.x, q.y - s.y) < Math.hypot(b.x - s.x, b.y - s.y) ? q : b), null);
+    if (Q && s.t > 0.35) { const a = Math.atan2(Q.y - 10 - s.y, Q.x - s.x), cur = Math.atan2(s.vy, s.vx), sp = Math.min(150, Math.hypot(s.vx, s.vy) + dt * 60), na = cur + angDiff(a, cur) * Math.min(1, dt * 2.2); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; }
+    return false;
+  };
+  E.SHOT_DRAW.skull = (ctx, s, x, y, t) => {
+    const X = Math.round(x), Y = Math.round(y), BO = PAL.R.bone, Vv = V();
+    for (let k = 1; k < 7; k++) { const tx = X - (s.vx || 0) * 0.012 * k, ty = Y - (s.vy || 0) * 0.012 * k - Math.sin(t * 20 + k) * 0.8; ctx.globalAlpha = 0.6 - k * 0.08; ctx.fillStyle = css(k < 3 ? Vv[6] : Vv[4]); ctx.fillRect(Math.round(tx) - 1, Math.round(ty) - 1, k < 4 ? 3 : 2, k < 4 ? 3 : 2); }
+    ctx.globalAlpha = 1;
+    const M = ["..###..", ".#####.", "#######", "#o##o##", "#######", ".#.#.#.", "..###.."];
+    for (let r = 0; r < 7; r++) for (let q = 0; q < 7; q++) { const ch = M[r][q]; if (ch === ".") continue; ctx.fillStyle = css(ch === "o" ? Vv[6] : r < 2 ? BO[5] : q > 4 ? BO[3] : BO[4]); ctx.fillRect(X - 3 + q, Y - 3 + r, 1, 1); }
+    ctx.fillStyle = css(PAL.INK); ctx.fillRect(X - 4, Y - 1, 1, 3); ctx.fillRect(X + 4, Y - 1, 1, 3);
+  };
   E.FX.hexring = {
     hit(r, q, t, key) { if (r.harmless) return; r.hits = r.hits || {}; const rad = (r.t / r.dur) * r.R; if (!r.hits[key] && r.t > 0.05 && Math.abs(Math.hypot(q.x - r.x, (q.y - 6 - r.y) / 0.7) - rad) < 8 && q._api.hurt(r.dmg || 1, r.x, r.y, "hex")) r.hits[key] = 1; },
     draw(ctx, r, ox, oy, t) {

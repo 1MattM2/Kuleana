@@ -354,6 +354,7 @@
     const salt = kind === "pass" ? 3 : kind === "heiau" ? 5 : 7;
     R.sunAt = kind === "heart" && R3.heartSun ? (x, y) => R3.heartSun(def, x, y) : null;
     R.floorAt = (t, x, y) => {
+      if (kind === "temple" && R3.templeFloor && !Level.T_.isWet(t)) return R3.templeFloor(def, t, x, y, at);
       if (t === 18) return glyphTile(x, y, (kind === "halls" && K.fbm(x / 90 + 4, y / 90, 2) > 0.48) || kind === "glowcave", false);
       if (t >= 11 && t <= 13) return poolBase(x, y);
       // flagstones; at a court's ragged edge whole blocks are gone (sand or soil shows) and drifts lie over it
@@ -448,7 +449,7 @@
     };
     // ---- the halls are dark: only the braziers, the glowing pools and the brood's own light show the way.
     // A light map (8px cells) from every light source; the floor is painted dim and lit up near them.
-    const indoor = kind === "halls" || kind === "heart" || kind === "glowcave";
+    const indoor = kind === "halls" || kind === "heart" || kind === "glowcave" || kind === "temple";
     if (indoor) {
       const LW = Math.ceil(W / 8), LH = Math.ceil(H / 8), lm = new Float32Array(LW * LH), tint = new Float32Array(LW * LH);
       const addLight = (px, py, R2, I, teal) => {
@@ -459,6 +460,11 @@
         }
       };
       const warm = kind === "heart";
+      if (kind === "temple") for (const p of def.props) {
+        if (p.k === "bigtorch") addLight(p.x * T, p.y * T - 30, 300, 1.2);
+        else if (p.k === "walltorch") addLight(p.x * T, p.y * T + 10, 210, 1.0);
+        else if (p.k === "taltar") addLight(p.x * T, p.y * T - 10, 90, 0.5);
+      }
       for (const p of def.props) {
         if (p.k === "brazier") addLight(p.x * T, p.y * T - 10, warm ? 170 : 150, 1, warm);
         else if (p.k === "gate") addLight(p.x * T, p.y * T - 20, 170, 1.1);
@@ -506,6 +512,10 @@
     };
     R.wallAt = (x, y, i, d) => {
       if (kind === "glowcave" && R3.caveWall) { const [L1, T1] = d <= FACE && at(x, y + d) !== 0 ? R.lightAt(x, y + d) : [0, 0]; return R3.caveWall(x, y, d, FACE, at, L1, T1, R.rockTex, R.brood); }
+      if (kind === "temple" && R3.templeWall) {
+        if (d <= FACE && at(x, y + d) !== 0) { const [L1, T1] = R.lightAt(x, y + d); return R3.templeLight(R3.templeWall(x, y, d, FACE, at, at(x, y + d)), L1, T1, x, y); }
+        return R3.templeTop(x, y, at);
+      }
       if (kind === "heart") {
         if (d <= FACE && at(x, y + d) !== 0) { const [L1, T1] = R.lightAt(x, y + d); return lightUp(R3.heartFace ? R3.heartFace(x, y, d, FACE, ashlar, ROCK_LINE) : hallFace(x, y, d, FACE), L1, T1, x, y); }
         if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return S[1];
@@ -546,6 +556,13 @@
       return c;
     };
     R.voidAt = (x, y, i, k) => {
+      if (kind === "temple") {
+        // a pit into the dark under the temple: its lip of dressed stone, then nothing
+        if (k > 22) return 0;
+        let c = k < 2 ? S[3] : k < 4 ? S[1] : ashlar(x, y, 2);
+        c = shade(c, Math.max(0, 0.7 - k / 26));
+        const [L1, T1] = R.lightAt(x, y); return R3.templeLight(c, L1, T1, x, y);
+      }
       if (kind === "heart") {
         if (k > 26) return 0;
         let c = k < 2 ? S[5] : k < 4 ? S[3] : ashlar(x, y, 2 + (k > 14 ? 1 : 0));
@@ -581,6 +598,7 @@
       return out;
     };
     R.overlay = (c, t, x, y, i) => {
+      if (kind === "temple") { const [L1, T1] = R.lightAt(x, y); return R3.templeLight(c, L1, T1, x, y); }
       if (kind === "heart") { const [L1, T1] = R.lightAt(x, y); return lightUp(c, L1, T1, x, y); }
       if (kind === "glowcave" && R3.caveFloor) { if (Level.T_.isWet(t)) return c; const [L1, T1] = R.lightAt(x, y); return R3.caveFloor(c, t, x, y, L1, T1, R.rockTex, R.brood, at); }
       if (kind === "halls") {
@@ -614,11 +632,12 @@
       return c;
     };
     // the stairs are the island's carved stairs, recut in the ruins' stone
-    R.stairTint = kind === "halls" || kind === "heiau" || kind === "pass" || kind === "heart" ? (c) => { const l = lum(c); return S[l > 228 ? 6 : l > 196 ? 5 : l > 160 ? 4 : l > 120 ? 3 : l > 80 ? 2 : 1]; } : null;
+    R.stairTint = kind === "halls" || kind === "heiau" || kind === "pass" || kind === "heart" || kind === "temple" ? (c) => { const l = lum(c); return S[l > 228 ? 6 : l > 196 ? 5 : l > 160 ? 4 : l > 120 ? 3 : l > 80 ? 2 : 1]; } : null;
     // ---- carvings in the cliff faces
     for (const cv of def.carvings || []) {
       const w = Math.round(cv.w * T), h = FACE, x0 = Math.round(cv.x * T - w / 2), y0 = Math.round(cv.y * T - h), seed = (cv.x * 13 + cv.y * 7) | 0;
-      const img = cv.k === "mask" ? makeMask(w, h) : cv.k === "templedoor" ? makeTempleDoor(w, h, R) : cv.k === "facade" ? makeFacade(w, h, cv.sub, R) : cv.k === "niche" ? makeNiche(w, h, R, seed) : cv.k === "relief" ? makeRelief(w, h, R, seed) : cv.k === "cutstair" ? makeCutStair(w, h, R) : cv.k === "dwelling" ? makeDwelling(w, h, R, seed) : null;
+      const footT = at(Math.round(cv.x * T), Math.round(cv.y * T) + 4), tramp = kind === "temple" && R3.templeTiles ? (footT === 18 ? R3.templeTiles().ORANGE : PAL.R.obsidian) : null;
+      const img = tramp && cv.k === "relief" && window.Friezes ? Friezes.panel(w, h, seed, tramp) : tramp && cv.k === "niche" && window.Friezes ? Friezes.niche(w, h, seed, tramp) : cv.k === "mask" ? makeMask(w, h) : cv.k === "templedoor" ? makeTempleDoor(w, h, R) : cv.k === "facade" ? makeFacade(w, h, cv.sub, R) : cv.k === "niche" ? makeNiche(w, h, R, seed) : cv.k === "relief" ? makeRelief(w, h, R, seed) : cv.k === "cutstair" ? makeCutStair(w, h, R) : cv.k === "dwelling" ? makeDwelling(w, h, R, seed) : null;
       const im2 = img || (R3.extraDecal ? R3.extraDecal(cv.k, w, h, R, seed) : null);
       if (img && window.Sculpt && cv.k !== "mask" && !def.indoorArt) Sculpt.realize(img, { relief: cv.k === "templedoor" || cv.k === "facade" ? 0.7 : 0.55, lichen: def.ruins === "heiau" ? 0.4 : 0.22, pits: 0.03, grime: 0.45, cracks: 1 + (seed % 2), chips: 0.06, seed: seed + 3 });
       if (im2) R.decals.push({ img: im2, x: x0, y: y0, w, h, k: cv.k, sub: cv.sub });
