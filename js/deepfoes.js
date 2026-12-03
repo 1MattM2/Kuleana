@@ -21,23 +21,29 @@
   const wetAt = (x, y) => (Level.waterAt ? Level.waterAt(x, y) : 0);
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
   ST.lionsmane = { hp: 360, r: 26, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 16, barY: 60, colors: [css(PAL.R.hibiscus[2]), css(PAL.R.sun[4]), css(PAL.R.fire[3])] };
-  const NR = 8, RL = 104, RN = 26;     // ribbons, their length, samples along each
+  const NR = 7, RL = 112, RN = 24;     // ribbons, their length, samples along each
   E.SETUP.lionsmane = (e) => { e.va = rnd(0, TAU); e.pulse = 0; e.cd = rnd(1.5, 2.5); e.hitT = {}; e.R = 26; e.speed = 0; };
   // a ribbon's centre line: from its root on the bell's rim, trailing behind (or flung as the state says),
   // rippling on one wave shared by all of them (each a little behind the last)
   function ribbon(e, k, t, out) {
-    const st = e.state, u = e.st || 0, back = (e.va || 0) + Math.PI, spread = (k - (NR - 1) / 2) / NR, aim = e.aim || 0, sw = e.sw || 1;
-    let base = back + spread * 1.9, len = RL, amp = 7;
-    if (st === "windSweep") { const w = sm(u / 0.8); base = base + angDiff(aim - sw * 1.3, base) * w * 0.85 + spread * 0.5 * w; len = RL * (1 - 0.15 * w); }
-    else if (st === "sweep") { const w = sm(u / 0.55), a = aim - sw * 1.3 + sw * 2.6 * w; base = a + spread * 0.55; len = RL * 1.15; amp = 4; }
-    else if (st === "windBloom") { const w = sm(u / 0.8); len = RL * (1 - 0.65 * w); amp = 3; base = back + spread * 1.9 * (1 + w); }
-    else if (st === "bloom") { const w = sm(u / 0.25); base = (k / NR) * TAU + (e.va || 0); len = RL * (0.35 + 0.9 * w); amp = 3 + 6 * w; }
-    else if (st === "spent") { base = (k / NR) * TAU + (e.va || 0); len = RL * 0.9; amp = 9; }
-    else if (st === "surge") { len = RL * 1.2; amp = 4; }
-    const ca = Math.cos(base), sa = Math.sin(base), R = e.R || 26, r0x = e.x + ca * R * 0.8, r0y = e.y - 14 + sa * R * 0.45;
+    // a lock of the mane: it hangs from the bell's margin and trails behind as the bell moves (a jellyfish's
+    // tentacles fall and stream; they do not reach out). Flung out round it only in the bloom, swept as one
+    // mass in the sweep
+    const st = e.state, u = e.st || 0, back = (e.va || 0) + Math.PI, f = (k - (NR - 1) / 2) / ((NR - 1) / 2), aim = e.aim || 0, sw = e.sw || 1, R = e.R || 26;
+    let dx = Math.cos(back) * 0.55, dy = Math.sin(back) * 0.34 + 0.85, len = RL, amp = 5, spreadOut = 0.3;
+    if (st === "windSweep") { const w = sm(u / 0.8), a = aim - sw * 1.3; dx += (Math.cos(a) * 0.9 - dx) * w * 0.7; dy += (Math.sin(a) * 0.55 + 0.4 - dy) * w * 0.7; len = RL * (1 - 0.2 * w); }
+    else if (st === "sweep") { const w = sm(u / 0.55), a = aim - sw * 1.3 + sw * 2.6 * w + f * 0.25; dx = Math.cos(a) * 0.95; dy = Math.sin(a) * 0.58 + 0.3; len = RL * 1.15; amp = 3; }
+    else if (st === "windBloom") { const w = sm(u / 0.8); len = RL * (1 - 0.6 * w); amp = 2; spreadOut = 0.12 + 0.2 * w; }
+    else if (st === "bloom" || st === "spent") { const w = st === "bloom" ? sm(u / 0.25) : 1, a = (k / NR) * TAU + (e.va || 0); dx = Math.cos(a) * w + dx * (1 - w); dy = Math.sin(a) * 0.62 * w + dy * (1 - w); len = RL * (0.4 + 0.75 * w); amp = st === "spent" ? 7 : 3; }
+    else if (st === "surge") { len = RL * 1.25; amp = 3; dx = Math.cos(back) * 0.9; dy = Math.sin(back) * 0.5 + 0.45; }
+    const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+    // its root on the bell's lower margin, spread across it
+    const r0x = e.x + f * R * 0.86, r0y = e.y - 22 + Math.sqrt(Math.max(0, 1 - f * f)) * 9;
     for (let i = 0; i < RN; i++) {
-      const s = i / (RN - 1), along = s * len, wv = Math.sin(t * 2.6 - s * 5.5 + k * 0.7) * amp * s + Math.sin(t * 1.3 + k) * 3 * s * s;
-      out[i * 2] = r0x + ca * along - sa * wv; out[i * 2 + 1] = r0y + 14 * s + sa * along * 0.62 + ca * wv * 0.62;
+      const s = i / (RN - 1), along = s * len, wv = Math.sin(t * 2.2 - s * 4.8 + k * 0.5) * amp * s + Math.sin(t * 1.1 + k * 0.9) * 2.5 * s * s;
+      // the locks fan apart a little as they fall
+      const fan = f * spreadOut * along;
+      out[i * 2] = r0x + dx * along - dy * wv + fan; out[i * 2 + 1] = r0y + dy * along + dx * wv * 0.62;
     }
     return out;
   }
@@ -91,30 +97,30 @@
   const RIB = [[70, 14, 24], [128, 24, 30], [184, 50, 34], [226, 96, 48], [246, 160, 84], [255, 220, 150]].map(pk);
   const ARM = [pk([168, 52, 64]), pk([255, 214, 196]), pk([226, 132, 126])];
   const BW = 300, BH0 = 270, BX = 150, BY = 150;            // the buffer, and where the jelly's feet are in it
-  function buf(e) { if (e._mb) return e._mb; const [cv, cx] = K.canvas(BW, BH0), img = cx.createImageData(BW, BH0); return (e._mb = { cv, cx, img, d: new Uint32Array(img.data.buffer) }); }
+  function buf(e) { if (e._mb) return e._mb; const [cv, cx] = K.canvas(BW, BH0), img = cx.createImageData(BW, BH0); return (e._mb = { cv, cx, img, d: new Uint32Array(img.data.buffer), sm: new Uint8Array(BW * BH0) }); }
+  // a lock of the mane: a dozen fine strands (1px) hanging together, moving as one, each with its own small
+  // waver; deep red-orange at the bell, through amber, to pale and broken (translucent) at the ends
+  const STR = [[120, 20, 30], [176, 46, 36], [222, 92, 50], [244, 150, 90], [252, 206, 164], [255, 236, 214]].map(pk);
   function drawRibbon(put, pts, x0w, y0w, k, glowing, fl) {
-    // a bundle of tentacles: a tapering band, dark crimson at its edges, orange, a pale gold core, the fine
-    // strands showing along it
-    for (let i = 0; i < RN - 1; i++) {
-      const x0 = pts[i * 2] - x0w, y0 = pts[i * 2 + 1] - y0w, x1 = pts[i * 2 + 2] - x0w, y1 = pts[i * 2 + 3] - y0w, s = i / (RN - 1);
-      const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = Math.ceil(l);
-      for (let j = 0; j < n; j++) {
-        const f = j / n, cx = x0 + dx * f, cy = y0 + dy * f, sj = s + f / (RN - 1);
-        // wide at the root and frilled along its edges, the frill rippling
-        const w = 6.4 * (1 - sj * 0.8) + 0.6 + Math.sin(sj * 40 + k) * 0.7, cw = Math.ceil(w);
-        for (let o = -cw; o <= cw; o++) {
-          const a = Math.abs(o) / w; if (a > 1) continue;
-          if (a > 0.78 && ((i * 7 + j + (o > 0 ? 3 : 0) + k) % 4 === 0)) continue;
-          let ci = a > 0.8 ? 0 : a > 0.55 ? 1 : a > 0.3 ? 2 : 3;
-          if (((o + 9 + k) % 3 === 0) && a < 0.8 && ci > 1) ci -= 1;
+    const M = 6;
+    for (let j = 0; j < M; j++) {
+      const jo = j - (M - 1) / 2, seed = k * 13 + j * 7, len = 0.72 + ((seed * 37) % 29) / 100;     // the strands' lengths differ
+      for (let i = 0; i < RN - 1; i++) {
+        const s = i / (RN - 1); if (s > len) break;
+        const x0 = pts[i * 2] - x0w, y0 = pts[i * 2 + 1] - y0w, x1 = pts[i * 2 + 2] - x0w, y1 = pts[i * 2 + 3] - y0w;
+        const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = Math.ceil(l);
+        for (let q = 0; q < n; q++) {
+          const ff = q / n, sj = s + ff / (RN - 1);
+          const off = jo * (0.9 + sj * 2.8) + Math.sin(sj * 9 + seed + (q * 0.1)) * 1.1 * sj;
+          const tipFade = sj / len;
+          if ((tipFade > 0.5 && ((q + j + i) % 3 === 0)) || (tipFade > 0.8 && ((q + j) % 2 === 0))) continue;                                   // translucent toward the end
+          let ci = tipFade < 0.15 ? 0 : tipFade < 0.38 ? 1 : tipFade < 0.62 ? 2 : tipFade < 0.85 ? 3 : 4;
+          if (Math.abs(jo) > M * 0.35 && ci > 0) ci -= 1;                                            // the outer strands a shade darker
           if (glowing) ci = Math.min(5, ci + 1);
-          put(cx + nx * o, cy + ny * o, fl ? WHITE : RIB[ci]);
+          put(x0 + dx * ff + nx * off, y0 + dy * ff + ny * off, fl ? WHITE : STR[ci]);
         }
       }
     }
-    // fine filaments trailing off its end
-    const ex = pts[(RN - 1) * 2] - x0w, ey = pts[(RN - 1) * 2 + 1] - y0w, px = pts[(RN - 2) * 2] - x0w, py = pts[(RN - 2) * 2 + 1] - y0w, ux = ex - px, uy = ey - py, ul = Math.hypot(ux, uy) || 1;
-    for (let f = -1; f <= 1; f++) for (let s2 = 0; s2 < 20; s2++) put(ex + (ux / ul) * s2 + f * 2 + Math.sin(s2 * 0.5 + k + f) * 1.5, ey + (uy / ul) * s2 + f, fl ? WHITE : RIB[s2 < 10 ? 2 : 1]);
   }
   const PTS = Array.from({ length: NR }, () => new Float32Array(RN * 2));
   E.DRAW.lionsmane = (e, ctx, ox, oy, t, g, introY, fl) => {
@@ -133,11 +139,12 @@
     // clear what was painted last time (its box), and keep a box of what is painted now
     if (M.box) { const [a0, b0, a1, b1] = M.box; for (let yy = b0; yy <= b1; yy++) D.fill(0, yy * BW + a0, yy * BW + a1 + 1); }
     let bx0 = BW, by0 = BH0, bx1 = -1, by1 = -1;
-    const put = (px, py, c) => { px = Math.round(px); py = Math.round(py); if (px >= 0 && py >= 0 && px < BW && py < BH0) { D[py * BW + px] = c; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } };
+    const SM = M.sm; let strand = 0;
+    const put = (px, py, c) => { px = Math.round(px); py = Math.round(py); if (px >= 0 && py >= 0 && px < BW && py < BH0) { D[py * BW + px] = c; SM[py * BW + px] = strand; if (px < bx0) bx0 = px; if (px > bx1) bx1 = px; if (py < by0) by0 = py; if (py > by1) by1 = py; } };
     const x0w = e.x - BX, y0w = e.y - BY;           // world to buffer
     const front = [], back = [];
     for (let k = 0; k < NR; k++) { ribbon(e, k, t, PTS[k]); (PTS[k][RN * 2 - 1] > e.y - 8 ? front : back).push(k); }
-    for (const k of back) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl);
+    strand = 1; for (const k of back) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl); strand = 0;
     // the oral arms: four frilled curtains under the bell, cream and rose
     for (let a = 0; a < 5; a++) {
       const ax = BX - 16 + a * 8, top = BY - 16;
@@ -157,10 +164,10 @@
       if (lit < 0 && !rim) col = [col[0] * 0.78, col[1] * 0.78, col[2] * 0.78];
       put(BX + xx, cy + yy, fl ? WHITE : pk(col));
     }
-    for (const k of front) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl);
+    strand = 1; for (const k of front) drawRibbon(put, PTS[k], x0w, y0w, k, glowing, fl); strand = 0;
     // a dark edge round the whole of it, so it reads against the bright water
     bx0 = Math.max(1, bx0 - 1); by0 = Math.max(1, by0 - 1); bx1 = Math.min(BW - 2, bx1 + 1); by1 = Math.min(BH0 - 2, by1 + 1);
-    const add = []; for (let py = by0; py <= by1; py++) for (let px = bx0; px <= bx1; px++) { const i = py * BW + px; if (D[i]) continue; if (D[i - 1] || D[i + 1] || D[i - BW] || D[i + BW]) add.push(i); }
+    const add = []; for (let py = by0; py <= by1; py++) for (let px = bx0; px <= bx1; px++) { const i = py * BW + px; if (D[i]) continue; if ((D[i - 1] && !SM[i - 1]) || (D[i + 1] && !SM[i + 1]) || (D[i - BW] && !SM[i - BW]) || (D[i + BW] && !SM[i + BW])) add.push(i); }
     const EDGE = pk([40, 6, 16]); for (const i of add) D[i] = EDGE;
     const old = M.box, ux0 = old ? Math.min(old[0], bx0) : bx0, uy0 = old ? Math.min(old[1], by0) : by0, ux1 = old ? Math.max(old[2], bx1) : bx1, uy1 = old ? Math.max(old[3], by1) : by1;
     M.box = [bx0, by0, bx1, by1];
