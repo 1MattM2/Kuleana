@@ -522,10 +522,10 @@
   // ================================================================== the brood's nests and mites
   ST.nest = { hp: 90, r: 14, mat: "plant", kb: 0, noStun: true, barY: 34, colors: [css(R().bio_violet[3]), css(R().bio_teal[6]), css(R().bio_violet[5])] };
   // a hive: where the brood has built nest on nest into one great swelling mass (an infested place)
-  ST.hive = { hp: 320, r: 24, mat: "plant", kb: 0, noStun: true, big: 14, barY: 58, colors: [css(R().bio_violet[3]), css(R().bio_teal[6]), css(R().bio_violet[5])] };
+  ST.broodhive = { hp: 320, r: 24, mat: "plant", kb: 0, noStun: true, big: 14, barY: 58, colors: [css(R().bio_violet[3]), css(R().bio_teal[6]), css(R().bio_violet[5])] };
   ST.mite = { hp: 26, r: 6, mat: "flesh", kb: 140, barY: 14, colors: [css(R().bio_teal[6]), css(R().bio_violet[2]), css(R().sun[4])] };
   E.SETUP.nest = (e) => { e.hatch = rnd(1, 2.5); e.kids = []; e.S = Surface(60, 50); e.sacs = []; const r = K.rng(e.id * 7); for (let k = 0; k < 7; k++) e.sacs.push({ x: -14 + r() * 28, y: -18 + r() * 14, rx: 4 + r() * 4, ry: 4 + r() * 5, ph: r() * 6 }); e.sacs.sort((a, b) => a.y - b.y); };
-  E.SETUP.hive = (e) => { e.hatch = rnd(0.6, 1.4); e.kids = []; e.S = Surface(120, 96); e.sacs = []; const r = K.rng(e.id * 11); for (let k = 0; k < 18; k++) { const a = r() * TAU, d = Math.sqrt(r()); e.sacs.push({ x: Math.cos(a) * d * 34, y: -20 + Math.sin(a) * d * 22 - (1 - d) * 18, rx: 5 + r() * 6, ry: 5 + r() * 7, ph: r() * 6 }); } e.sacs.sort((a, b) => a.y - b.y); };
+  E.SETUP.broodhive = (e) => { e.hatch = rnd(0.6, 1.4); e.kids = []; e.S = Surface(120, 96); e.sacs = []; const r = K.rng(e.id * 11); for (let k = 0; k < 18; k++) { const a = r() * TAU, d = Math.sqrt(r()); e.sacs.push({ x: Math.cos(a) * d * 34, y: -20 + Math.sin(a) * d * 22 - (1 - d) * 18, rx: 5 + r() * 6, ry: 5 + r() * 7, ph: r() * 6 }); } e.sacs.sort((a, b) => a.y - b.y); };
   E.SETUP.mite = (e) => {
     e.cd = rnd(0.3, 0.8); e.z = 0; e.va = Math.random() * TAU; e.legPh = 0; e.hitSet = {};
     // struck while it is latched on: twice and it is knocked off
@@ -542,7 +542,7 @@
   AI.nest = function (e, dt, t, P, L, api, d, live) {
     e.moving = false; e.kids = e.kids.filter((k) => !k.dead);
     if (!e.alerted) return;
-    const hive = e.type === "hive";
+    const hive = e.type === "broodhive";
     e.hatch -= dt;
     // it breathes; mites keep trickling out of it while there's room (a hive, faster and more of them)
     if (e.hatch <= 0 && e.kids.length < (hive ? 6 : 4) && d < (hive ? 380 : 320)) {
@@ -552,7 +552,7 @@
     }
     if (e.state === "hatch" && e.st > 0.5) e.state = "idle";
   };
-  AI.hive = AI.nest;
+  AI.broodhive = AI.nest;
   AI.mite = function (e, dt, t, P, L, api, d) {
     const toP = Math.atan2(P.y - e.y, P.x - e.x);
     e.cd -= dt; e.moving = false;
@@ -582,15 +582,15 @@
       if (u >= 1) { e.z = 0; e.state = "skitter"; e.st = 0; e.cd = rnd(0.5, 0.9); e.zig = { t: 0.3, a: e.aim + Math.PI + rnd(-0.6, 0.6), wait: 0.1 }; }
     }
   };
-  E.ON_DEATH.hive = (e) => { E.ON_DEATH.nest(e); E.ON_DEATH.nest(Object.assign({}, e, { x: e.x + 12 })); };
+  E.ON_DEATH.broodhive = (e) => { E.ON_DEATH.nest(e); E.ON_DEATH.nest(Object.assign({}, e, { x: e.x + 12 })); };
   E.ON_DEATH.nest = (e) => {
     // it bursts, and two mites come out of the wreck (on the host: a guest is told by the host)
     const L = Level.cur;
     if (L && !(window.Net && Net.active() && !Net.isHost())) for (let k = 0; k < 2; k++) { const a = rnd(0, TAU), m = E.spawn("mite", e.x + Math.cos(a) * 10, e.y + 4 + Math.sin(a) * 6, e.tribe || 0, L); if (m) { m.alerted = true; m.enter = "burst"; m.introT = 0.3; L.enemies.push(m); if (L.arena && L.arena.live && L.arena.live.indexOf(e) >= 0) L.arena.live.push(m); } } for (let k = 0; k < 30; k++) { const a = Math.random() * TAU; Combat.addPart({ x: e.x, y: e.y - 10, vx: Math.cos(a) * rnd(30, 110), vy: Math.sin(a) * rnd(20, 80) - 40, g: 240, life: rnd(0.5, 1), col: k % 2 ? css(R().bio_violet[4]) : css(R().bio_teal[6]), size: 2, kind: "debris" }); } for (const k of e.kids || []) if (!k.dead) k.alerted = true; };
   E.ON_DEATH.mite = (e) => { for (let k = 0; k < 8; k++) { const a = Math.random() * TAU; Combat.addPart({ x: e.x, y: e.y - 4, vx: Math.cos(a) * rnd(20, 60), vy: Math.sin(a) * rnd(20, 60) - 20, g: 160, life: 0.5, col: css(R().bio_teal[6]), size: 1, kind: "ember", glow: true }); } };
-  E.DRAW.hive = (...a) => E.DRAW.nest(...a);
+  E.DRAW.broodhive = (...a) => E.DRAW.nest(...a);
   E.DRAW.nest = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const S = e.S, hive = e.type === "hive", cx = S.w / 2, cy = S.h - 6, x = Math.round(e.x - ox), y = Math.round(e.y - oy);
+    const S = e.S, hive = e.type === "broodhive", cx = S.w / 2, cy = S.h - 6, x = Math.round(e.x - ox), y = Math.round(e.y - oy);
     const reuse = !fl && !!S.p && K.perf.reuse(e);
     const alive = Math.max(1, Math.ceil(e.sacs.length * (e.hp / e.max)));
     paint: { if (reuse) break paint; begin(S);
@@ -627,6 +627,6 @@
   };
   E.NET.mite = { ser: (q, o) => { o.z = r1(q.z || 0); o.va = r2(q.va); o.lp = r1(q.legPh); o.lt = q.state === "latched" ? q.lt : -1; }, app: (e, o) => { e.z = o.z; e.va = o.va; e.legPh = o.lp; e.lt = o.lt; e.latched = o.lt >= 0; } };
   E.NET.nest = { ser: () => {}, app: () => {} };
-  E.NET.hive = E.NET.nest;
+  E.NET.broodhive = E.NET.nest;
   E.lib4 = { painterOn, lightOf, hitAny, faceFoot, rampI, keyOf, freeNear };
 })();

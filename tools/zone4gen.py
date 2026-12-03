@@ -86,7 +86,7 @@ enemies = [
     E('mite', 13, 11), E('mite', 15, 12.4), E('nest', 9.4, 16.6),
     E('kanapi', 26, 15),
     E('lionsmane', 70, 33), E('mite', 64, 22), E('mite', 82, 24),
-    E('kanapi', 88, 43), E('hive', 89, 51.6), E('nest', 80.4, 46.4), E('nest', 97.6, 50.4), E('nest', 92.4, 45), E('nest', 78.4, 54.4), E('nest', 83, 56.6), E('nest', 95.4, 55.2),
+    E('kanapi', 88, 43), E('broodhive', 89, 51.6), E('nest', 80.4, 46.4), E('nest', 97.6, 50.4), E('nest', 92.4, 45), E('nest', 78.4, 54.4), E('nest', 83, 56.6), E('nest', 95.4, 55.2),
     E('mite', 86, 50), E('mite', 92, 52), E('mite', 84, 48), E('kanapi', 89, 57),
     E('tshark', 41, 10.6), E('kanapi', 70, 54),
 ]

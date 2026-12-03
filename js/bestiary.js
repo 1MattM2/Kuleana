@@ -15,7 +15,7 @@
     shark: "water", bigshark: "water", tshark: "vent", ray: "water", giantray: "water",
     pueo: "cliff",
     sentinel: "stone", kahuna: "stone", mooalii: "stone", moo: "sand",
-    kanapi: "halls", lantern: "halls", nest: "halls", hive: "halls", mite: "halls", kanapinui: "halls",
+    kanapi: "halls", lantern: "halls", nest: "halls", broodhive: "halls", mite: "halls", kanapinui: "halls",
     kahuli: "stone", hulinui: "stone", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", puaa: "heart", anaana: "heart", lionsmane: "water",
   };
   // how each one moves on its stage
