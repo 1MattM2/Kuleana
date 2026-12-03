@@ -225,7 +225,7 @@
   E.NET.aka = { ser: (q, o) => { o.so = r2(q.solid); o.s0 = r2(q.sa && q.sa[0]); o.s1 = r2(q.sa && q.sa[1]); o.sd = q.side; o.cb = q.combo; o.sn = r2(q.spin); o.th = q.thrown ? 1 : 0; }, app: (e, o) => { e.solid = o.so; e.untouchable = o.so < 0.5; e.sa = [o.s0, o.s1]; e.side = o.sd; e.combo = o.cb; e.spin = o.sn; e.thrown = o.th; } };
 
   // ================================================================== PUAʻA-HAO, the iron boar
-  ST.puaa = { hp: 170, r: 15, mat: "stone", kb: 10, noStun: true, barY: 58, big: 12, colors: [c([60, 58, 62]), c([176, 112, 56]), c([255, 80, 40])] };
+  ST.puaa = { hp: 180, r: 16, mat: "stone", kb: 10, noStun: true, barY: 58, big: 12, colors: [c([60, 58, 62]), c([176, 112, 56]), c([255, 80, 40])] };
   E.SETUP.puaa = (e) => { e.cd = rnd(1, 1.8); e.hitSet = {}; e.steam = 0; };
   AI.puaa = function (e, dt, t, P, L, api, d) {
     const toP = Math.atan2(P.y - e.y, P.x - e.x), st = e.state, u = e.st; e.cd -= dt; e.moving = false; e.armor = 1;
@@ -250,7 +250,8 @@
     } else if (st === "charge") {
       const sp = 250 * Math.min(1, 0.4 + u * 3);
       e.moving = tryMove(e, Math.cos(e.aim) * sp * dt, Math.sin(e.aim) * sp * dt);
-      if (hitAny(e, e.x + Math.cos(e.aim) * 18, e.y - 10, 22, 2, e.hitSet, "tusks")) Combat.shake = Math.min(1, Combat.shake + 0.3);
+      // it reaches you: the charge ends in a toss of the tusks (gored, and thrown)
+      if (hitAny(e, e.x + Math.cos(e.aim) * 18, e.y - 10, 22, 2, e.hitSet, "tusks")) { Combat.shake = Math.min(1, Combat.shake + 0.4); e.state = "gore"; e.st = 0; sfx(api, "bruteHook"); return; }
       if (Math.random() < 0.6) Combat.addPart({ x: e.x + rnd(-10, 10), y: e.y, vx: -Math.cos(e.aim) * 40, vy: rnd(-25, -5), g: 30, life: 0.5, col: c(PAL.R.soil[4]), size: 2, kind: "smoke" });
       if (!e.moving) { e.state = "dazed"; e.st = 0; Combat.shake = Math.min(1, Combat.shake + 0.5); sfx(api, "stone"); L.fx.push({ kind: "quake", x: e.x + Math.cos(e.aim) * 16, y: e.y, t: 0, dur: 0.4, R: 46, dmg: 1 }); }
       else if (u > 1.3) { e.state = "skid"; e.st = 0; }
@@ -275,38 +276,107 @@
       ctx.globalAlpha = 1;
     },
   };
-  let BOAR = null;
-  function boarArt() {
-    if (BOAR) return BOAR;
-    const S = art("boar");
-    const eye = brightest(S, 0, Math.floor(S.h * 0.25), Math.floor(S.w * 0.45), Math.floor(S.h * 0.65), (r, g, b) => r > 170 && g < 120 && b < 100);
-    // the stacks: the top of the sprite toward its back end
-    let stack = [S.w * 0.65, 4]; for (let y = 0; y < S.h; y++) { let any = -1; for (let x = Math.floor(S.w * 0.5); x < S.w; x++) if (S.d[y * S.w + x]) { any = x; break; } if (any >= 0) { stack = [any + 3, y + 2]; break; } }
-    return (BOAR = { S, eye, stack });
+  // the boar, painted (not cut from the concept): an iron beast hunched over massive plated shoulders, a spine
+  // of jagged blades, two smoke-stacks on its rump, its head low, a furnace burning behind the grille of its
+  // jaw, eyes like slots of fire under a heavy brow plate, and long curved tusks of yellowed ivory. It runs on
+  // pistons. Rust bleeds down from its rivets.
+  const BW = 104, BH = 78, BFX = 52, BFY = 70;
+  function paintBoar(e, B, t, G) {
+    const OB = F2.ramp("obsidian"), BR = F2.ramp("brass"), BO = F2.ramp("bone"), FI = F2.ramp("fire"), SO = F2.ramp("soil"), KP = F2.ramp("kapa");
+    const st = e.state, u = e.st || 0, mv = G.mv;
+    // head pitch: low in the charge, tossed up in the gore, raised in the stamp
+    let pitch = 0.05, lift = 0, crouch = 0;
+    if (st === "windCharge") { pitch = 0.32; crouch = 3; } else if (st === "charge") { pitch = 0.4; crouch = 2; }
+    else if (st === "windGore") { pitch = 0.45; crouch = 2; } else if (st === "gore") { pitch = 0.45 - Math.sin(Math.min(1, u / 0.22) * Math.PI) * 1.25; }
+    else if (st === "windStamp") { lift = Math.min(1, u / 0.5) * 12; pitch = -0.4; } else if (st === "dazed") { pitch = 0.2 + Math.sin(t * 7) * 0.15; }
+    const X = (x) => BFX + x, Y = (y) => BFY + y - crouch;
+    // the body tilts back when it rears
+    const tilt = lift / 30, rot = (x, y) => [x * Math.cos(tilt) + y * Math.sin(tilt), -x * Math.sin(tilt) + y * Math.cos(tilt)];
+    const P = (x, y) => { const [a, b2] = rot(x, y); return [X(a), Y(b2)]; };
+    // legs: pistons, a wave gait; the forelegs paw in the wind-up, rise in the stamp
+    const legs = [];
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, near = i % 2 === 1, hipX = front ? 14 : -18, hip = P(hipX + (near ? 2 : -2), -22);
+      const p = ((G.ph / Math.PI + (i === 0 || i === 3 ? 0 : 1)) % 2 + 2) % 2;
+      let sx = 0, ly = 0; if (p < 1) sx = 6 * mv * (1 - 2 * p); else { const q = p - 1; sx = 6 * mv * (-1 + 2 * q); ly = Math.sin(Math.PI * q) * 5 * mv; }
+      if (st === "windCharge" && front && near) { sx = Math.sin(t * 16) * 5; ly = Math.max(0, Math.sin(t * 16)) * 5; }
+      if (lift > 0 && front) { sx = 6; ly = lift + 6; }
+      const fx = X(hipX + sx + (near ? 2 : -2)), fy = BFY - ly - (near ? 0 : 2);
+      legs.push({ near, hip, knee: [ (hip[0] + fx) / 2 + (front ? 3 : -3), (hip[1] + fy) / 2 + 1], foot: [fx, fy] });
+    }
+    const leg = (L) => {
+      F2.limb(B, [L.hip, L.knee], [5, 3.6], OB, L.near ? 3 : 2);
+      F2.limb(B, [L.knee, L.foot], [3, 2.6], OB, L.near ? 3 : 2);
+      F2.ell(B, L.knee[0], L.knee[1], 2.6, 2.6, BR, L.near ? 4 : 3);                                       // the knee's bronze joint
+      F2.cap(B, L.foot[0] - 3, L.foot[1] - 1, L.foot[0] + 3, L.foot[1] - 1, 2, 2, BO, 1);                 // the hoof, cloven
+      F2.put(B, L.foot[0], L.foot[1] - 2, F2.INK);
+    };
+    for (const L of legs) if (!L.near) leg(L);
+    // the stacks on its rump, smoke pouring out of them (the smoke itself is particles)
+    for (const [sxp, h] of [[-22, 16], [-14, 20]]) { const [bx, by] = P(sxp, -40); F2.cap(B, bx, by, bx - 2, by - h, 3, 3.2, OB, 2); F2.ell(B, bx - 2, by - h, 4.2, 2, BR, 4); F2.ell(B, bx - 2, by - h, 2.4, 1, OB, 0, { ink: false, flat: true }); }
+    // the body: a barrel of iron, the shoulders a great plated hump
+    { const [cx, cy] = P(-4, -30); F2.ell(B, cx, cy, 27, 15, OB, 3); }
+    { const [cx, cy] = P(12, -36); F2.ell(B, cx, cy, 15, 14, OB, 4); }
+    // armour plates: overlapping bands across its back, each edged in bronze and riveted, rust weeping under
+    for (let k = 0; k < 6; k++) {
+      const px = -24 + k * 8;
+      for (let yy = -46; yy < -20; yy++) {
+        const [qx, qy] = P(px, yy), edge = Math.abs(yy + 33 - Math.sin(k) * 2) > 12 - Math.abs(px - 6) * 0.15;
+        if (edge) continue;
+        if (F2.get(B, qx, qy)) { F2.put(B, qx, qy, yy < -40 ? BR[4] : BR[2]); F2.put(B, qx + 1, qy, OB[1]); }
+        if ((yy + 3) % 7 === 0) F2.put(B, qx - 1, qy, BR[5]);                                               // rivets
+        if ((yy + 3) % 7 === 0 && k % 2) for (let r = 1; r < 5; r++) if (F2.get(B, qx - 1, qy + r)) F2.put(B, qx - 1, qy + r, r < 3 ? SO[3] : KP[1]);   // rust running
+      }
+    }
+    // the spine: a row of jagged blades from the shoulders to the rump
+    for (let k = 0; k < 7; k++) {
+      const bx = 20 - k * 6.5, h = 10 - Math.abs(k - 1.5) * 1.1 + Math.sin(t * 2 + k) * 0.4, [b0x, b0y] = P(bx - 3, -44 + Math.abs(k - 1.5) * 1.2), [b1x, b1y] = P(bx + 3, -44 + Math.abs(k - 1.5) * 1.2), [tx, ty] = P(bx - 4, -44 - h);
+      F2.poly(B, [[b0x, b0y], [tx, ty], [b1x, b1y]], OB[5], F2.INK); F2.line(B, b0x + 1, b0y - 1, tx, ty + 1, OB[6]);
+    }
+    for (const L of legs) if (L.near) leg(L);
+    // the head: low and heavy, a brow plate, the snout's disc, the furnace jaw
+    const neck = P(24, -30), ca = Math.cos(pitch), sa = Math.sin(pitch), H = (x, y) => [neck[0] + x * ca - y * sa, neck[1] + x * sa + y * ca];
+    { const [hx, hy] = H(8, 2); F2.ell(B, hx, hy, 12, 10, OB, 3); }
+    { const [hx, hy] = H(18, 6); F2.ell(B, hx, hy, 6, 6.4, OB, 4); const [nx, ny] = H(23, 6); F2.ell(B, nx, ny, 2.6, 4, BR, 3); F2.put(B, nx, ny - 1, OB[0]); F2.put(B, nx, ny + 2, OB[0]); }
+    // the brow: a heavy angled plate over the eyes
+    { const a = H(0, -6), b2 = H(16, -4), c2 = H(14, 0), d2 = H(-2, -1); F2.poly(B, [a, b2, c2, d2], BR[3], F2.INK); F2.line(B, a[0], a[1], b2[0], b2[1], BR[5]); }
+    // the eye: a slot of fire under the brow (two, the far one dimmer)
+    const hot = st === "windCharge" || st === "charge" || st === "windGore" || st === "gore";
+    for (const [ex, ey, k] of [[10, 0, 1], [6, -1, 0]]) { const [qx, qy] = H(ex, ey); F2.rect(B, qx - 1, qy, 3, 1, hot && Math.sin(t * 30) > 0 ? FI[4] : FI[k ? 3 : 2]); }
+    // the jaw: a grille of iron bars, the furnace glowing between them
+    { const a = H(4, 6), b2 = H(16, 9), c2 = H(14, 15), d2 = H(2, 12); F2.poly(B, [a, b2, c2, d2], FI[2], F2.INK); for (let k = 0; k < 4; k++) { const [g0x, g0y] = H(5 + k * 3, 6), [g1x, g1y] = H(4 + k * 3, 13); F2.line(B, g0x, g0y, g1x, g1y, OB[1]); } const [fx, fy] = H(9, 10); F2.put(B, fx, fy, FI[4]); }
+    // the ear: a jagged iron flap laid back
+    { const a = H(-2, -6), b2 = H(-10, -12), c2 = H(-4, -2); F2.poly(B, [a, b2, c2], OB[4], F2.INK); }
+    // the tusks: long, curving up and forward, yellowed ivory going dark at the root; a smaller pair below
+    for (const [len, off, w] of [[1, 0, 2.6], [0.6, 3, 1.8]]) {
+      const r0 = H(14, 9 + off), r1 = H(22 + 6 * len, 8 + off - 4 * len), r2 = H(26 + 10 * len, 1 + off - 10 * len);
+      F2.limb(B, [r0, r1, r2], [w, w * 0.75, 0.6], BO, 4);
+      F2.put(B, r2[0], r2[1], BO[5]);
+    }
+    // chains hanging from its neck
+    for (let k = 0; k < 6; k++) { const [cx, cy] = H(-4 + k * 1.2, 10 + k * 2.4 + Math.sin(t * 6 + k) * 0.8); F2.put(B, cx, cy, k % 2 ? BR[4] : OB[4]); F2.put(B, cx + 1, cy, F2.INK); }
+    // its back plates catching the light
+    const [hx0, hy0] = P(6, -48); F2.put(B, hx0, hy0, OB[6]);
+    return { eye: H(10, 0), snout: H(24, 6), stacks: [P(-24, -58), P(-16, -62)] };
   }
   E.DRAW.puaa = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = e.x - ox, y = e.y - oy + introY, st = e.state, u = e.st || 0, f = e.face || 1, A = boarArt(), S = A.S, M = motion(e, t);
-    let sx = 1, sy = 1, rot = 0, bob = M.mv ? Math.abs(Math.sin(M.ph * 1.4)) * 1.5 : Math.sin(t * 3) * 0.4;
-    if (st === "windCharge") { sx = 1.05; sy = 0.93; rot = 0.08 * f; bob = Math.abs(Math.sin(t * 18)) * 1.2; }
-    else if (st === "charge") { rot = 0.12 * f; bob = Math.abs(Math.sin(M.ph * 2)) * 2.5; sx = 1.06; }
-    else if (st === "gore") { rot = -0.28 * f * Math.sin(Math.min(1, u / 0.2) * Math.PI); }
-    else if (st === "windGore") { rot = 0.12 * f; sy = 0.95; }
-    else if (st === "windStamp") { rot = -0.22 * f * Math.min(1, u / 0.5); bob = -4 * Math.min(1, u / 0.5); }
-    else if (st === "stamp") { const w = Math.max(0, 1 - u / 0.25); sx = 1 + 0.1 * w; sy = 1 - 0.12 * w; }
-    else if (st === "dazed") { rot = Math.sin(t * 8) * 0.05; }
-    F2.shadow(ctx, x, y, 24, 5);
-    // the sprite faces left: mirror it when the boar faces right
-    const o = { mir: -f, sx, sy, rot, bob, step: M.mv ? Math.sin(M.ph * 1.4) : 0, legs: 10, fl };
-    body(ctx, S, x, y, o);
-    // the coals of its eyes
-    const [ex, ey] = spot(S, x, y, A.eye[0], A.eye[1], o), hot = st === "windCharge" || st === "charge" || st === "windGore";
-    ctx.fillStyle = hot && Math.sin(t * 30) > 0 ? "#ffffff" : "#ff6a3a"; ctx.fillRect(Math.round(ex) - 1, Math.round(ey), 2, 1);
-    if (g) L0.glow(g, ex, ey, hot ? 16 : 9, "255,90,40", hot ? 0.55 : 0.3);
-    // smoke from its stacks: puffs in time with its gait, thick when it means to charge
-    const [sx2, sy2] = spot(S, x, y, A.stack[0], A.stack[1], o);
-    if (Math.random() < (st === "windCharge" || st === "charge" ? 0.6 : 0.12)) Combat.addPart({ x: sx2 + ox + rnd(-2, 2), y: sy2 + oy, vx: rnd(-8, 8) - f * 10, vy: rnd(-40, -20), g: -20, life: rnd(0.6, 1.1), col: Math.random() < 0.5 ? "#3a3438" : "#5a5056", size: 2, kind: "smoke" });
-    if ((e.steam || 0) > 0.1) for (let k = 0; k < 6; k++) { const a = t * 5 + k; ctx.globalAlpha = e.steam * 0.6; ctx.fillStyle = "#eef2f6"; ctx.fillRect(Math.round(x + Math.cos(a) * 18), Math.round(y - 20 + Math.sin(a) * 8 - (t * 30 + k * 7) % 14), 2, 2); ctx.globalAlpha = 1; }
-    if (st === "windCharge" || st === "windGore" || st === "windStamp" || st === "windVent") telegraph(ctx, x, y - S.h - 6, t);
+    const x = e.x - ox, y = e.y - oy + introY, st = e.state, f = e.face || 1, B = e._fb || (e._fb = F2.buf(BW, BH)), dt = F2.dtOf(e, t), G = F2.gait(e, dt, 16);
+    F2.shadow(ctx, x, y, 28, 6);
+    let pts = null;
+    F2.figure(e, ctx, x, y, B, BFX, BFY, f, fl, (B2) => { pts = paintBoar(e, B2, t, G); });
+    if (!pts) pts = e._bp || { eye: [BFX + 34, BFY - 30], snout: [BFX + 48, BFY - 22], stacks: [[BFX - 24, BFY - 58], [BFX - 16, BFY - 62]] };
+    e._bp = pts;
+    const W = (p) => [x + (f > 0 ? p[0] - BFX : BFX - p[0]), y + p[1] - BFY];
+    const [ex, ey] = W(pts.eye), hot = st === "windCharge" || st === "charge" || st === "windGore" || st === "gore";
+    if (g) { L0.glow(g, ex, ey, hot ? 18 : 10, "255,80,30", hot ? 0.6 : 0.35); const [jx, jy] = W([pts.eye[0] + 2, pts.eye[1] + 10]); L0.glow(g, jx, jy, 16, "255,120,40", 0.35); }
+    // smoke from the stacks, thick when it means to charge; steam snorted from its snout in the wind-up
+    for (const sp of pts.stacks) { const [sx2, sy2] = W(sp); if (Math.random() < (hot ? 0.5 : 0.12)) Combat.addPart({ x: sx2 + ox, y: sy2 + oy, vx: rnd(-8, 8) - f * 12, vy: rnd(-40, -20), g: -20, life: rnd(0.6, 1.1), col: Math.random() < 0.5 ? "#2a2428" : "#4a4046", size: 2, kind: "smoke" }); if (hot && Math.random() < 0.2) Combat.addPart({ x: sx2 + ox, y: sy2 + oy, vx: rnd(-20, 20), vy: rnd(-70, -40), g: 120, life: 0.5, col: "#ffb040", size: 1, kind: "ember", glow: true }); }
+    if (st === "windCharge" && Math.random() < 0.5) { const [nx, ny] = W(pts.snout); Combat.addPart({ x: nx + ox, y: ny + oy, vx: f * rnd(20, 50), vy: rnd(-10, 10), g: -10, life: 0.4, col: "#e8ecf0", size: 2, kind: "smoke" }); }
+    if (st === "charge" && Math.random() < 0.6) Combat.addPart({ x: e.x + rnd(-14, 14), y: e.y, vx: rnd(-30, 30), vy: rnd(-60, -20), g: 200, life: 0.3, col: "#fff2b0", size: 1, kind: "ember", glow: true });
+    // the gore's arc: the tusks ripping upward
+    if (st === "gore" && e.st < 0.2) { const k = e.st / 0.2; for (let j = 0; j < 16; j++) { const ff = j / 15; if (ff > k) break; const a = -0.2 - ff * 2.2, R = 26; const px = x + f * (24 + Math.cos(a) * R * 0.6), py = y - 24 + Math.sin(a) * R; ctx.fillStyle = k - ff < 0.2 ? "#ffffff" : "#f2e2b8"; ctx.fillRect(Math.round(px), Math.round(py), 2, 2); } }
+    if ((e.steam || 0) > 0.1) for (let k = 0; k < 6; k++) { const a = t * 5 + k; ctx.globalAlpha = e.steam * 0.6; ctx.fillStyle = "#eef2f6"; ctx.fillRect(Math.round(x + Math.cos(a) * 22), Math.round(y - 24 + Math.sin(a) * 8 - (t * 30 + k * 7) % 14), 2, 2); ctx.globalAlpha = 1; }
+    if (st === "windCharge" || st === "windGore" || st === "windStamp" || st === "windVent") telegraph(ctx, x, y - 64, t);
   };
   E.NET.puaa = { ser: (q, o) => { o.stm = r2(q.steam); }, app: (e, o) => { e.steam = o.stm; } };
 

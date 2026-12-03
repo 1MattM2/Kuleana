@@ -112,8 +112,7 @@
   //   - the ward: a ring of light round a fighter of his tribe that turns three blows;
   //   - SUNFALL: he raises the kāhili and calls down pillars of light where you stand, one after another;
   //   - FEATHER STORM: the kāhili spins over his head and lets go two spiral arms of burning feathers;
-  //   - SUN-LANCE: he levels the kāhili and a beam sweeps across the ground in an arc;
-  //   - get close and he is gone in a whirl of feathers, throwing a fan of them as he comes back.
+    //   - get close and he is gone in a whirl of feathers, throwing a fan of them as he comes back.
   const ST = E.STATS, AI = E.AI, L0 = E.lib, { rnd, dist, angDiff, tryMove, telegraph } = L0;
   const sfx = (api, k) => api && api.sfx && api.sfx(k);
   ST.kahuna = { hp: 96, r: 8, mat: "flesh", kb: 90, barY: 60, colors: [PAL.css(PAL.R.kapa[3]), PAL.css(PAL.R.sun[4]), PAL.css(PAL.R.hibiscus[2])] };
@@ -151,7 +150,7 @@
         const r = Math.random();
         if (r < 0.4 || d > 190) { e.state = "windSun"; e.st = 0; sfx(api, "chant"); }
         else if (r < 0.72) { e.state = "windStorm"; e.st = 0; sfx(api, "skullCast"); }
-        else { e.state = "windLance"; e.st = 0; e.aim = toP; e.sweep = Math.random() < 0.5 ? 1 : -1; sfx(api, "inhale"); }
+        else { e.state = "windSun"; e.st = 0; sfx(api, "chant"); }
       }
     } else if (e.state === "chant") {
       if (!e.wardOn || e.wardOn.dead) { e.state = "keep"; e.st = 0; e.wardCd = 1; return; }

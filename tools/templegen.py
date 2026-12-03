@@ -155,16 +155,19 @@ def native(img, g=5):
     return img[oy + g // 2::g, ox + g // 2::g], ox, oy, g
 EN, EOX, EOY, EG = native(E)
 print('native grid offset', EOX, EOY)
-def sprite(box, height=None, width=None, colors=28, purple=False, keep=0.5, name=None, clean=True):
+def sprite(box, height=None, width=None, colors=28, purple=False, keep=0.5, name=None, clean=True, contrast=1.0, passes=2):
     x0, y0, x1, y1 = box
     a = cut(EN, ((x0 - EOX) // EG, (y0 - EOY) // EG, (x1 - EOX) // EG, (y1 - EOY) // EG), BG)
+    if contrast != 1.0:
+        op = a[..., 3] > 0; m = a[op][:, :3].mean(0)
+        a[..., :3] = np.clip((a[..., :3] - m) * contrast + m + 6, 0, 255).astype(np.int32)
     h, w = a.shape[:2]
     if height: tw, th = max(1, round(w * height / h)), height
     else: tw, th = width, max(1, round(h * width / w))
     a2 = np.zeros((a.shape[0] + 2, a.shape[1] + 2, 4), np.int32); a2[1:-1, 1:-1] = a; a = a2
     th2, tw2 = th, tw
     o = crisp(a, (tw2, th2), colors, sharpen=False, keep=keep)
-    if clean: o = despeckle(outline_clean(o))
+    if clean: o = despeckle(outline_clean(o), passes)
     if purple: o = to_purple(o)
     big = np.zeros((o.shape[0] + 2, o.shape[1] + 2, 4), np.int32); big[1:-1, 1:-1] = o; o = selout(big)
     save(o, 't_' + name + '.png'); OUT[name] = encode(o)
@@ -173,7 +176,34 @@ def sprite(box, height=None, width=None, colors=28, purple=False, keep=0.5, name
 sprite((0, 20, 300, 505), height=54, colors=18, name='doctor')                 # the witch doctor, without his staff
 sprite((295, 55, 405, 470), height=46, colors=12, name='skullstaff', clean=False, keep=0.3)  # his staff of skulls
 sprite((405, 60, 660, 470), height=40, colors=14, purple=True, keep=0.42, name='spirit')
-sprite((140, 525, 400, 975), height=48, colors=18, name='sunpriest')
+SP = sprite((140, 525, 400, 975), height=64, colors=32, name='sunpriest', contrast=1.3, passes=1)
+# the priest's face and dress drawn in over the cut (the concept's face is lost in shadow at this size): a gold
+# brow band under the crown, eyes catching the light, a carved nose and set mouth; a collar of gold beads, a
+# sash of patterned kapa down his front, a belt
+def detail_priest(o):
+    h, w = o.shape[:2]
+    SK, SKL, SKD, GD, GL, DK = (124, 80, 54), (162, 108, 72), (58, 34, 26), (232, 182, 86), (255, 228, 150), (34, 20, 18)
+    def put(x, y, c):
+        if 0 <= x < w and 0 <= y < h and o[y, x, 3]: o[y, x, :3] = c
+    for x in range(10, 18): put(x, 16, GD if x % 2 else GL)                       # the brow band
+    for y in range(17, 22):
+        for x in range(10, 18): put(x, y, SK if x < 14 else (SKD if y > 19 else SK))
+    for x in (11, 15): put(x, 18, DK); put(x + 1, 18, GL)                            # the eyes, a glint in each
+    put(13, 19, SKL); put(13, 20, SKL); put(14, 20, SK)                              # the nose
+    for x in range(12, 16): put(x, 21, DK)                                           # the mouth
+    put(11, 19, SKL)
+    for x in range(8, 21):                                                           # the collar of gold beads
+        y = 23 + (0 if 11 <= x <= 17 else 1)
+        put(x, y, GL if x % 2 == 0 else GD); put(x, y + 1, DK if x % 2 else GD)
+    for y in range(27, 61):                                                          # the sash
+        for x in (13, 14, 15):
+            k = (y - 27) % 6
+            c = GD if (x == 13 or x == 15) else (GL if k in (0, 3) else (DK if k in (1, 4) else (176, 60, 40)))
+            put(x, y, c)
+    for x in range(7, 21): put(x, 36, GD if x % 3 else DK); put(x, 37, (120, 84, 40))   # the belt
+    return o
+o2 = detail_priest(SP.copy())
+save(o2, 't_sunpriest.png'); OUT['sunpriest'] = encode(o2)
 sprite((480, 525, 975, 975), width=48, colors=18, name='boar')
 
 # ---------------------------------------------------------------- the temple: tiles and props

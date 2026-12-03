@@ -167,7 +167,7 @@ Health per hero, at one hero:
 - **Koʻi-Lua** was cut by 30% (`POW.lua` 1.4).
 
 ## Zone 3 creatures (health before the zone's 1.5 / 1.6 / 1.7)
-Makini 188 (guards from the front), Kiʻi Huli 140 (its stone halves turn blows from the front; open after a slam,
+Makini 250 (guards from the front; hooks in chains of up to four, a double quake, a split slab), Kiʻi Huli 140 (its stone halves turn blows from the front; open after a slam,
 ×1.6), the kahuna 96 (take him first: his ward turns three blows; his sunfall calls 3 pillars with his tribe near,
 5 alone), the Kāhuli 85 (×0.35 while rolling, ×1.6 dizzy after), Aka the spirit 92 (untouchable in the dark, solid in the
 light or while it strikes), Puaʻa-hao 170 (×1.6 dazed after charging into a wall). Ordinary blows take half a heart; slams, spikes, the sunfall, the
