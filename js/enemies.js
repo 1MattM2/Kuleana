@@ -216,7 +216,8 @@
       if (e.stun > 0) { e.stun -= dt; continue; }
       const d = dist(e, Q), seen = d < (e.type === "vine" ? 86 : 180) && Level.sight(e.x, e.y - 8, Q.x, Q.y - 8);
       if (seen && !e.alerted) { e.alerted = true; e.alertT = t; for (const o of live) if (o.tribe && o.tribe === e.tribe && !o.alerted) { o.alerted = true; o.alertT = t; } if (e.type === "spear") { e.state = "warcry"; e.st = 0; e.cryT = t; sfx(qa, "warcry"); } }
-      AI[e.type](e, dt, t, Q, L, qa, d, live);
+      // one creature's fault never stops the game: it is skipped this frame, and the error reported once
+      try { AI[e.type](e, dt, t, Q, L, qa, d, live); } catch (err) { if (!E._errd) E._errd = {}; if (!E._errd[e.type]) { E._errd[e.type] = 1; console.error("AI " + e.type + " " + e.state, err); } e.state = "idle"; e.st = 0; }
     }
     // projectiles: they hit whoever they touch
     for (const s of L.shots) {
@@ -619,7 +620,7 @@
       else if (e.enter === "burst") e.rise = Math.max(e.rise || 0, 1 - u);
       else if (e.enter === "scurry") alpha = 1 - u;
     }
-    if (E.DRAW[e.type]) { ctx.globalAlpha = alpha; E.DRAW[e.type](e, ctx, ox, oy, t, g, introY, fl); ctx.globalAlpha = 1; if (!e.boss && e.hp < e.max && e.introT <= 0 && !e.hideBar) { const w = 18, bx = Math.round(x - w / 2), by = Math.round(y - (STATS[e.type].barY || 30)); ctx.fillStyle = css(R().obsidian[0]); ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = css(R().hibiscus[0]); ctx.fillRect(bx, by, w, 2); ctx.fillStyle = css(R().hibiscus[3]); ctx.fillRect(bx, by, Math.round(w * Math.max(0, e.hp / e.max)), 2); } return; }
+    if (E.DRAW[e.type]) { ctx.globalAlpha = alpha; try { E.DRAW[e.type](e, ctx, ox, oy, t, g, introY, fl); } catch (err) { if (!E._errd) E._errd = {}; if (!E._errd["d" + e.type]) { E._errd["d" + e.type] = 1; console.error("DRAW " + e.type, err); } } ctx.globalAlpha = 1; ctx.globalAlpha = 1; if (!e.boss && e.hp < e.max && e.introT <= 0 && !e.hideBar) { const w = 18, bx = Math.round(x - w / 2), by = Math.round(y - (STATS[e.type].barY || 30)); ctx.fillStyle = css(R().obsidian[0]); ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = css(R().hibiscus[0]); ctx.fillRect(bx, by, w, 2); ctx.fillStyle = css(R().hibiscus[3]); ctx.fillRect(bx, by, Math.round(w * Math.max(0, e.hp / e.max)), 2); } return; }
     if (e.type !== "wisp" && e.type !== "vine") { ctx.fillStyle = "rgba(10,12,16,0.32)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), e.r + 3 - Math.min(4, -introY / 18), 3, 0, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = alpha;
     if (e.type === "gecko") drawGecko(e, ctx, x, y + introY, t, fl);

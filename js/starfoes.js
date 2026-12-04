@@ -193,11 +193,13 @@
       e.armor = 0.6;
       if (u > 0.9) { e.state = "prowl"; e.st = 0; e.cd = rnd(1.4, 2.2); }
     } else if (st === "wrap") {
+      if (!e.wc) { e.wc = { x: P.x, y: P.y }; e.wa = Math.atan2(e.hy - P.y, e.hx - P.x); }
       // round you at speed, the body laying a ring; the gap between head and tail closes
       e.wa += dt * 3.4 * e.orb; const R = 58, gx = e.wc.x + Math.cos(e.wa) * R, gy = e.wc.y + Math.sin(e.wa) * R * 0.8;
-      e.va = Math.atan2(gy - e.hy, gx - e.hx); const dd = Math.hypot(gx - e.hx, gy - e.hy); e.hx += (gx - e.hx) * Math.min(1, dt * 12); e.hy += (gy - e.hy) * Math.min(1, dt * 12); e.moving = dd > 0.5;
+      e.va = Math.atan2(gy - e.hy, gx - e.hx); const dd = Math.hypot(gx - e.hx, gy - e.hy), nx = e.hx + (gx - e.hx) * Math.min(1, dt * 12), ny = e.hy + (gy - e.hy) * Math.min(1, dt * 12); if (!Level.solidAt(nx, ny)) { e.hx = nx; e.hy = ny; } e.moving = dd > 0.5;
       if (u > 1.9) { e.state = "squeeze"; e.st = 0; e.hitSet = {}; sfx(api, "squelch"); }
     } else if (st === "squeeze") {
+      if (!e.wc) e.wc = { x: P.x, y: P.y };
       // the ring tightens: whoever is still inside is crushed
       if (u > 0.25 && u < 0.4) for (const q of E.alive || []) { const k = keyOf(q); if (e.hitSet[k]) continue; if (Math.hypot(q.x - e.wc.x, (q.y - e.wc.y) / 0.8) < 44 && q._api.hurt(2, e.wc.x, e.wc.y, "squeeze")) { e.hitSet[k] = 1; Combat.shake = Math.min(1, Combat.shake + 0.4); } }
       if (u > 0.7) { e.state = "prowl"; e.st = 0; e.cd = rnd(1.6, 2.6); }
@@ -472,10 +474,12 @@
       }
     } else if (st === "turn") { e.spin = u / 0.7; if (u > 0.7) { e.stance = e.stance === "sun" ? "moon" : "sun"; e.spin = 0; e.state = "drift"; e.st = 0; e.cd = 0.6; Combat.addPart({ x: e.x, y: e.y - e.z - 40, vx: 0, vy: 0, g: 0, life: 0.3, col: "#ffffff", size: 3, kind: "star4" }); } }
     else if (st === "aim") {
+      if (!(e.aim === e.aim) || e.aim === undefined) e.aim = aimRay(e, P);
       // the thin line first; then the ray, fast and narrow; then the next
       if (u < 0.3) e.aim += angDiff(aimRay(e, P), e.aim) * Math.min(1, dt * 6);
       if (u > 0.38) { L.fx.push({ kind: "solarray", x: e.x, y: e.y - e.z - 34, a: e.aim, t: 0, dur: 0.32, R: 320, dmg: 2 }); sfx(api, "strike"); e.rays--; if (e.rays > 0) { e.st = 0.05; e.aim = aimRay(e, P); } else { e.state = "drift"; e.st = 0; e.cd = rnd(1.3, 2); } }
     } else if (st === "windWave") {
+      if (!(e.aim === e.aim) || e.aim === undefined) e.aim = toP;
       if (u > 0.7) { for (let k = -1; k <= 1; k++) L.fx.push({ kind: "lunacrescent", x: e.x, y: e.y - 8, a: e.aim + k * 0.42, owner: e.id, t: 0, dur: 2.4, R: 150, dmg: 2 }); e.state = "drift"; e.st = 0; e.cd = rnd(1.8, 2.4); sfx(api, "whoosh"); }
     }
   };
@@ -503,17 +507,19 @@
     return [sx + Math.cos(r.a) * d, sy + Math.sin(r.a) * d * 0.8, r.t < out + hang ? 0 : 1];
   };
   E.FX.lunacrescent = {
-    hit(r, q, t, key) { r.hitT = r.hitT || {}; if (t - (r.hitT[key] ?? -9) < 0.6) return; const [x, y] = lunaPos(r); if (Math.hypot(q.x - x, q.y - 8 - y) < 16 && q._api.hurt(r.dmg || 2, x, y, "crescent")) r.hitT[key] = t; },
+    hit(r, q, t, key) { r.hitT = r.hitT || {}; if (t - (r.hitT[key] ?? -9) < 0.6) return; const [x, y] = lunaPos(r); if (Math.hypot(q.x - x, q.y - 8 - y) < 18 && q._api.hurt(r.dmg || 2, x, y, "crescent")) r.hitT[key] = t; },
     draw(ctx, r, ox, oy, t) {
       const [x, y, back] = lunaPos(r), a = r.a + (back ? Math.PI : 0), ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, hang = r.t > 0.9 && r.t < 1.4;
       // a crescent: bowed forward, its horns trailing, a black body edged in pale moonlight, motes shed behind
-      for (let s = -14; s <= 14; s += 0.6) {
-        const f = Math.abs(s) / 14, bow = f * f * 9, w = 5 * Math.pow(1 - f, 0.6) + 0.6;
-        for (let k = 0; k < w; k++) { const px = x + nx * s - ca * (bow + k), py = y + ny * s * 0.8 - sa * (bow + k); ctx.fillStyle = k < 1 ? (hang && Math.sin(t * 30) > 0 ? "#ffffff" : "#dce6ff") : k < 2 ? "#7a7ab8" : k < w * 0.7 ? "#1c1838" : "#080614"; ctx.fillRect(Math.round(px - ox), Math.round(py - oy), 1, 1); }
+      // a crescent of the moon's light round a core of shadow: a bright edge, a pale body darkening to violet,
+      // a dark rim behind (so it reads on any ground), the horns trailing
+      for (let s = -18; s <= 18; s += 0.6) {
+        const f = Math.abs(s) / 18, bow = f * f * 11, w = 6.5 * Math.pow(1 - f, 0.6) + 0.8;
+        for (let k = -1; k < w + 1; k++) { const px = x + nx * s - ca * (bow + k), py = y + ny * s * 0.8 - sa * (bow + k); ctx.fillStyle = k < 0 || k >= w ? "#0a0618" : k < 1 ? (hang && Math.sin(t * 30) > 0 ? "#ffffff" : "#f0f4ff") : k < 2.5 ? "#b8c0ff" : k < w * 0.65 ? "#6a62c8" : "#2c2468"; ctx.fillRect(Math.round(px - ox), Math.round(py - oy), 1, 1); }
       }
       if (Math.random() < 0.4) Combat.addPart({ x: x - ca * 8 + (Math.random() - 0.5) * 20 * Math.abs(nx), y: y - sa * 8, vx: -ca * 20, vy: -sa * 20 - 6, g: 0, life: 0.5, col: Math.random() < 0.5 ? "#c8d4ff" : "#6a5ab8", size: 1, kind: "ember", glow: true });
     },
-    glow(g, r, ox, oy) { const [x, y] = lunaPos(r); L0.glow(g, x - ox, y - oy, 22, "170,180,255", 0.3); },
+    glow(g, r, ox, oy) { const [x, y] = lunaPos(r); L0.glow(g, x - ox, y - oy, 30, "170,180,255", 0.5); },
   };
   // drawn per pixel: the cloak a long bell tapering to tendrils (gold on its sun side, the starry void on its
   // moon side), thin hands, the split mask, the corona behind it
@@ -592,7 +598,7 @@
   //   Phase II, COLLAPSE (at half): the rings break; the star goes dark (an eclipse with a burning rim), and
   //   its pull drags you in; the broken worlds circle it backward, low, fast; it lets out SUPERNOVA rings with
   //   gaps to slip through; touching the dark star burns.
-  ST.orrery = { hp: 3200, r: 20, mat: "stone", kb: 0, noStun: true, boss: true, big: 40, name: "THE ORRERY TITAN", colors: ["#ffd870", "#8a6ae0", "#2a1a10"] };
+  ST.orrery = { hp: 2800, r: 20, mat: "stone", kb: 0, noStun: true, boss: true, big: 40, name: "THE ORRERY TITAN", colors: ["#ffd870", "#8a6ae0", "#2a1a10"] };
   const OZ = 58;                // how high the star hangs over its crater
   const RINGS = [{ R: 30, tilt: 1.1, sp: 0.6 }, { R: 42, tilt: 0.55, sp: -0.4 }, { R: 54, tilt: 1.35, sp: 0.28 }];
   const WORLDS = [{ ring: 0, r: 5, c: [[60, 14, 10], [150, 50, 30], [210, 110, 70], [250, 180, 140]] }, { ring: 1, r: 6, c: [[8, 24, 60], [20, 70, 140], [60, 150, 200], [180, 230, 255]] }, { ring: 2, r: 8, c: [[50, 34, 20], [130, 96, 60], [200, 160, 110], [240, 220, 180]], bands: 1 }, { ring: 2, r: 6, c: [[40, 40, 30], [110, 100, 70], [180, 170, 130], [230, 226, 200]], ringed: 1 }, { ring: 1, r: 4, c: [[60, 60, 70], [130, 130, 140], [190, 190, 200], [240, 240, 250]] }];
@@ -613,6 +619,7 @@
         e.state = "turn";
         if (e.cd <= 0) { const r = Math.random(); if (r < 0.45) { e.state = "align"; e.st = 0; e.al = Math.atan2(P.y - e.y, P.x - e.x) + rnd(-0.3, 0.3); sfx(api, "chime"); } else if (r < 0.75) { e.state = "fling"; e.st = 0; e.fw = (Math.random() * 5) | 0; e.fa = Math.atan2(P.y - e.y, P.x - e.x) + Math.PI; e.hitSet = {}; sfx(api, "whoosh"); } else { e.state = "starfall"; e.st = 0; sfx(api, "stormCast"); } }
       } else if (st === "align") {
+        if (!(e.al === e.al) || e.al === undefined) e.al = Math.atan2(P.y - e.y, P.x - e.x);
         // the worlds slide into a line; the line burns into the ground; then the beam
         if (u > 1.3) { e.state = "beam"; e.st = 0; e.hitSet = {}; Combat.shake = Math.min(1, Combat.shake + 0.5); sfx(api, "plasmaNova"); }
       } else if (st === "beam") {
@@ -620,6 +627,7 @@
         if (u > 0.7) { e.state = "opened"; e.st = 0; e.open = 1; sfx(api, "stoneWake"); }
       } else if (st === "opened") { if (u > 3) { e.state = "turn"; e.st = 0; e.cd = rnd(1.2, 2); } }
       else if (st === "fling") {
+        if (e.fw === undefined) { e.fw = 0; e.fa = Math.atan2(P.y - e.y, P.x - e.x) + Math.PI; e.hitSet = {}; }
         // one world leaves its ring and sweeps round the crater, low, then goes back
         const ang = e.fa + sm(u / 3.6) * TAU * 1.1, R = 40 + 120 * Math.sin(Math.min(1, u / 3.6) * Math.PI);
         e.fx = e.x + Math.cos(ang) * R; e.fy = e.y + Math.sin(ang) * R * 0.75;

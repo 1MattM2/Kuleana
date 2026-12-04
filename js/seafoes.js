@@ -294,7 +294,7 @@
   // FIGHT. It drifts, long and slow, round the edge of things. EYE VOLLEY: the eyes along its body open, one
   //   after another from head to tail, and each fires a bolt of starlight at you. LASH: it surges through in a
   //   long S and its whole body burns to touch. MAW: up close the head lunges, the mouth opening four ways.
-  ST.oarfish = { hp: 520, r: 12, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 30, barY: 30, colors: ["#d8dce8", "#c8203a", "#8a6ae0"] };
+  ST.oarfish = { hp: 420, r: 12, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 30, barY: 30, colors: ["#d8dce8", "#c8203a", "#8a6ae0"] };
   const OLEN = 70, OSEG = 4.2;
   E.SETUP.oarfish = (e) => { e.va = rnd(0, TAU); e.spd = 30; e.cd = rnd(2, 3); e.hitSet = {}; e.eyes = 0; e.orb = Math.random() < 0.5 ? 1 : -1; };
   AI.oarfish = function (e, dt, t, P, L, api, d) {
@@ -326,13 +326,13 @@
     e.hx = e.x; e.hy = e.y; if (best) { e._hit = best; }
   };
   E.SHOT_DRAW.starbolt = (ctx, s, x, y, t) => { const a = Math.atan2(s.vy, s.vx); for (let k = 1; k < 7; k++) { ctx.fillStyle = k < 3 ? STAR[4] : STAR[2]; ctx.fillRect(Math.round(x - Math.cos(a) * k * 1.6), Math.round(y - Math.sin(a) * k * 1.6), 1, 1); } ctx.fillStyle = STAR[1]; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); ctx.fillStyle = STAR[4]; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); ctx.fillStyle = STAR[5]; ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 1); };
-  const oW = (s) => (s < 0.03 ? 2.5 + s * 80 : s < 0.9 ? 4.8 - s * 1.2 : Math.max(0.8, 3.7 * (1 - (s - 0.9) / 0.1)));
+  const oW = (s) => (s < 0.03 ? 3.5 + s * 100 : s < 0.9 ? 6.5 - s * 1.6 : Math.max(1, 5 * (1 - (s - 0.9) / 0.1)));
   E.DRAW.oarfish = (e, ctx, ox, oy, t, g, introY, fl) => {
     const T2 = e.tr || trail(e, OSEG, OLEN), n = T2.length, pts = [];
     for (let i = 0; i < n; i++) { const s = i / (n - 1), p = T2[i], q = T2[Math.min(n - 1, i + 1)], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, w = Math.sin(s * 9 - t * 3) * 2 * Math.min(1, s * 4); pts.push([p[0] - dy / l * w, p[1] + dx / l * w + introY, s]); }
     F.shadow(ctx, e.x - ox, e.y - oy + 8, 10, 3, 0.25);
     // the crimson fin along its back (drawn first, rippling), the silver body, eyes along it
-    for (let i = 1; i < n - 1; i += 1) { const p = pts[i], q = pts[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, side = ny < 0 ? 1 : -1, h = 4 + Math.sin(i * 0.9 - t * 9) * 2; for (let k = 0; k < h; k++) { ctx.fillStyle = k > h - 2 ? "#ff6a7a" : (i + k) % 3 ? "#c8203a" : "#8a1028"; ctx.fillRect(Math.round(p[0] - ox + nx * side * (4 + k)), Math.round(p[1] - oy + ny * side * (4 + k)), 1, 1); } }
+    for (let i = 1; i < n - 1; i += 1) { const p = pts[i], q = pts[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, side = ny < 0 ? 1 : -1, h = 6 + Math.sin(i * 0.9 - t * 9) * 2.5; for (let k = 0; k < h; k++) { ctx.fillStyle = k > h - 2 ? "#ff6a7a" : (i + k) % 3 ? "#c8203a" : "#8a1028"; ctx.fillRect(Math.round(p[0] - ox + nx * side * (5 + k)), Math.round(p[1] - oy + ny * side * (5 + k)), 2, 1); } }
     body(e, "_ob", ctx, ox, oy, pts, oW, (s, v, al, lit) => {
       let c = lit > 0.75 ? [240, 244, 255] : lit > 0.35 ? [196, 204, 222] : lit > -0.1 ? [144, 152, 176] : [90, 96, 120];
       if (Math.abs(v) < 0.2 && s > 0.04) c = mixRGB(c, [60, 66, 96], 0.4);                                 // the dark line down its middle
@@ -364,7 +364,7 @@
   //   walls of the arena (it is dizzy after, and open). Phase II, THE SHELL OPENS (at half): its chambers burn
   //   with light; it spins longer and leaves rings of stars behind it; it fires pearls of light out along a
   //   GOLDEN SPIRAL; its jets are faster.
-  ST.nautilus = { hp: 4200, r: 32, mat: "stone", kb: 0, noStun: true, boss: true, big: 50, aquatic: true, name: "THE NEBULA NAUTILUS", colors: ["#c8b8ff", "#ffd870", "#1a1030"] };
+  ST.nautilus = { hp: 3400, r: 32, mat: "stone", kb: 0, noStun: true, boss: true, big: 50, aquatic: true, name: "THE NEBULA NAUTILUS", colors: ["#c8b8ff", "#ffd870", "#1a1030"] };
   E.SETUP.nautilus = (e) => { e.va = 0; e.spd = 0; e.cd = 2; e.phase = 1; e.hitSet = {}; e.spin = 0; e.z = 16; e.tent = 0; e.wob = 0; e.ink = 0; };
   AI.nautilus = function (e, dt, t, P, L, api, d) {
     const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x), fast = e.phase >= 2 ? 1.3 : 1; e.cd -= dt * fast; e.moving = false; e.z = 16 + Math.sin(t * 1.3) * 4;
@@ -403,7 +403,7 @@
   // a jet: water and nebula blown out of its funnel the way it is not going
   function jet(e, L) { const a = e.va + Math.PI; VX.billow(e.x + Math.cos(a) * 30, e.y + Math.sin(a) * 22, 6, e.phase >= 2 ? "hex" : "steam", { r: 6, sp: 70, rise: 4, size: 3, grow: 7, life: 0.8, a: 0.55 }); for (let k = 0; k < 8; k++) Combat.addPart({ x: e.x + Math.cos(a) * 30, y: e.y + Math.sin(a) * 22, vx: Math.cos(a + rnd(-0.4, 0.4)) * rnd(40, 110), vy: Math.sin(a + rnd(-0.4, 0.4)) * rnd(30, 80), drag: 2, g: -20, life: 0.8, col: "#cff6ff", size: 1, kind: "ember" }); }
   // a pearl on a golden spiral: r = a * e^(b*theta), b for the golden ratio
-  E.SHOT_TICK.pearl = (s, L, dt) => { const th = s.t * 2.2, r = 8 * Math.exp(0.306 * th), a = s.a0 + th; const nx = s.cx + Math.cos(a) * r, ny = s.cy + Math.sin(a) * r * 0.8; s.vx = (nx - s.x) / Math.max(dt, 1e-3); s.vy = (ny - s.y) / Math.max(dt, 1e-3); s.x = nx - s.vx * dt; s.y = ny - s.vy * dt; return r > 340; };
+  E.SHOT_TICK.pearl = (s, L, dt) => { const th = s.t * 3.2, r = 12 * Math.exp(0.306 * th), a = s.a0 + th; const nx = s.cx + Math.cos(a) * r, ny = s.cy + Math.sin(a) * r * 0.8; s.vx = (nx - s.x) / Math.max(dt, 1e-3); s.vy = (ny - s.y) / Math.max(dt, 1e-3); s.x = nx - s.vx * dt; s.y = ny - s.vy * dt; return r > 340; };
   E.SHOT_DRAW.pearl = (ctx, s, x, y, t) => { const X = Math.round(x), Y = Math.round(y); ctx.fillStyle = "#3a2a10"; ctx.fillRect(X - 3, Y - 2, 7, 5); ctx.fillRect(X - 2, Y - 3, 5, 7); ctx.fillStyle = "#f0e0c0"; ctx.fillRect(X - 2, Y - 2, 5, 4); ctx.fillStyle = "#ffffff"; ctx.fillRect(X - 2, Y - 2, 2, 2); ctx.fillStyle = "#c8a878"; ctx.fillRect(X + 1, Y + 1, 2, 1); if (Math.sin(t * 20 + s.a0) > 0.5) { ctx.fillStyle = "#ffd870"; ctx.fillRect(X - 5, Y, 1, 1); ctx.fillRect(X + 5, Y, 1, 1); } };
   // ink of the nebula: a cloud that drifts and slows, burning whoever is in it; shaded puffs of violet and
   // teal gas with stars inside, thinning as it goes

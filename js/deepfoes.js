@@ -36,7 +36,7 @@
   const css = PAL.css, H = K.hash2;
   const wetAt = (x, y) => (Level.waterAt ? Level.waterAt(x, y) : 0);
   const sm = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-  ST.lionsmane = { hp: 360, r: 26, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 16, barY: 46, colors: [css(PAL.R.hibiscus[2]), css(PAL.R.sun[4]), css(PAL.R.fire[3])] };
+  ST.lionsmane = { hp: 540, r: 26, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 16, barY: 46, colors: [css(PAL.R.hibiscus[2]), css(PAL.R.sun[4]), css(PAL.R.fire[3])] };
   const NC = 8, NS = 7, NN = 18, R0 = 30, SQ = 0.86, DEPTH = 0.55, LOBE = 0.13;
   const CLENCH = 0.28;                                         // the share of a pulse spent contracting
   const clench = (p) => (p < CLENCH ? sm(p / CLENCH) : 1 - sm((p - CLENCH) / (1 - CLENCH)));
