@@ -1249,6 +1249,7 @@
     for (const f of C.fx) { if (f.ground) continue; const age = C.clock - f.t0; if (age < 0) continue; DRAW[f.type](f, ctx, g, ox, oy, age); any = true; }
     for (const q of C.parts) {
       const x = Math.round(q.x - ox), y = Math.round(q.y - oy), f = 1 - q.age / q.max;
+      if (window.VFX && VFX.PART[q.kind]) { VFX.PART[q.kind](ctx, q, x, y, f, g); any = true; continue; }
       if (q.kind === "smoke") { const r = q.size * (1 + q.age * 1.5); ctx.fillStyle = q.col; ctx.globalAlpha = 1; if (f > 0.35) { ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, TAU); ctx.fill(); } }
       else if (q.kind === "star4") star4(ctx, x, y, f > 0.5 ? 1 : 0, q.col);
       else if (q.kind === "rain") { ctx.fillStyle = q.col; ctx.fillRect(x, y, 1, 4); }
