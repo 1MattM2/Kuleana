@@ -33,7 +33,7 @@
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "water", ray: "storm", giantray: "storm", pueo: "storm", spear: "tribal", dart: "tribal", brute: "tribal",
     sentinel: "tribal", kahuna: "storm", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", broodhive: "glow", mite: "glow", kanapinui: "glow",
     kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "storm", aka: "blood", puaa: "earth", anaana: "blood", anaanashade: "blood", lionsmane: "glow",
-    rayling: "storm", mootail: "water", glowwisp: "glow", revenant: "blood", scarab: "blood", scarabball: "blood", python: "earth", stalker: "storm", umbra: "glow", orrery: "glow", bloodbat: "blood", duelist: "tribal" };
+    rayling: "storm", mootail: "water", glowwisp: "glow", revenant: "blood", scarab: "blood", scarabball: "blood", python: "earth", stalker: "storm", umbra: "glow", orrery: "glow", goblinshark: "water", cursedmanta: "storm", triton: "water", oarfish: "glow", nautilus: "water", bloodbat: "blood", duelist: "tribal" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -258,6 +258,11 @@
     revenant: ["The skull-wall revenant", "blood", "The catacombs' warden: a tall hooded shroud gliding over the floor, one long arm of black glass. It sinks into the skull walls and slides through them; two eye-glints and the rattle of its bone chimes come just before it sweeps a dark crescent down the passage."],
     scarab: ["Bone scarab", "blood", "Beetles of bone that pour out of the catacomb walls all at once. Kill them quickly: left alone, they gather."],
     scarabball: ["A ball of scarabs", "blood", "Hundreds of bone scarabs balled together, rolling at you. Hit it enough and it bursts apart."],
+    goblinshark: ["The goblin shark", "water", "A soft pink shark of the deep with a blade of a snout, the star's violet in its veins. It hangs still a moment, and its jaws shoot out of its head a long way and snap; or it rushes you."],
+    cursedmanta: ["The cursed manta", "storm", "A giant manta whose back is the night sky. It flies straight over you and stars fall where its shadow passed; it rises, hangs, and dives onto you."],
+    triton: ["The triton", "water", "A warrior of the deep, a man above and a great fish below, with a trident of old gold. Close in he strikes three times; further off he channels the water round his tines and blasts three torrents along three lines."],
+    oarfish: ["The changed oarfish", "glow", "A silver ribbon many times a man's length with a crimson fin down its back, changed by the star: eyes all along it that open and fire, a mouth that splits four ways round a nest of tendrils. It lashes through you in a long S."],
+    nautilus: ["The Nebula Nautilus", "water", "The anomaly in the deep: a chambered shell coiled in a golden spiral, full of nebula and stars. It jets shell-first and rams, squirts burning clouds of ink, lashes with its tentacles, and spins like a top off the walls; its shell opened, it throws pearls of light along a golden spiral."],
     python: ["Naheka-nui, the great python", "earth", "A python many times a man's length, its back a net of black round saddles of gold, the sky's light in its spots. It circles at a distance, gathers into an S and strikes a long way; it coils round you at speed and squeezes. Its head lies open after a strike."],
     stalker: ["The star-stalker", "storm", "Tall, on long backward-jointed legs, its skin a window onto the night. Its spear of crystal crawls with lightning: it thrusts a long way, throws it and leaves a seam of lightning on the ground, and plants it to call bolts down where you stand."],
     umbra: ["The Eclipse Herald", "glow", "A floating herald in a mask split between the sun and the moon. In the sun's stance it fires fast narrow rays; in the moon's it throws crescents of shadow that hang at the end of their reach and snap back."],

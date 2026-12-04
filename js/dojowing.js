@@ -128,9 +128,9 @@
     ["crab"], ["spitcrab"], ["shark"], ["bigshark"], ["tshark"], ["ray"], ["pueo"],
     ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["aka", "Aka, the spirit"], ["puaa"],
     ["kanapi"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi"]], ["lionsmane"],
-    ["glowwisp"], ["revenant"], ["scarab"], ["scarabball"], ["stalker"], ["umbra"],
+    ["glowwisp"], ["revenant"], ["scarab"], ["scarabball"], ["stalker"], ["umbra"], ["goblinshark"], ["cursedmanta"], ["triton"], ["oarfish"],
   ];
-  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"], ["kanapinui"], ["bloodbat"], ["python"], ["orrery"]];
+  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"], ["kanapinui"], ["bloodbat"], ["python"], ["orrery"], ["nautilus"]];
   const CHALLENGERS = [
     { id: "makani", name: "Makani the merchant", weapon: "pahoa", desc: "Quick as a minnow: flurries of stabs, always slipping aside.", who: "vendor" },
     { id: "kamaka", name: "Kamaka the smith", weapon: "newa", desc: "Slow and strong: a guard you can't go through, and blows that shake the floor.", who: "smith" },

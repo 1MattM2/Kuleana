@@ -118,7 +118,7 @@ arenas = [
          waves=[[E('stalker', 22, 63), E('stalker', 31, 69), E('astragecko', 26, 70), E('astravine', 20, 70, enter='burst')],
                 [E('umbra', 26, 65, enter='descend'), E('astragecko', 19, 64), E('astragecko', 33, 64)],
                 [E('stalker', 20, 66), E('stalker', 32, 66), E('umbra', 26, 70, enter='descend')]]),
-    dict(title='THE ORRERY TITAN', sub='The anomaly', rect=[48, 64, 80, 84], final=1, secret=1, shards=2,
+    dict(title='THE ORRERY TITAN', sub='The anomaly', rect=[48, 64, 80, 84], final=1, secret=1, shards=2, zoneDone='THE ANOMALY IS STILLED',
          seals=[[47.4, 77.5, 48.4, 81.9]], waves=[[E('orrery', 64, 72, enter='descend')]]),
 ]
 OUT['starfall'] = dict(title='THE STARFALL WILDS', sub='Where the sky fell into the jungle', zone=1, level=4, hpMul=2.3, ruins='starfall', bg='abyss', cliff=60, wallFace=64, ivy=0,
@@ -126,6 +126,70 @@ OUT['starfall'] = dict(title='THE STARFALL WILDS', sub='Where the sky fell into 
                        map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas,
                        runShells=[list(s) for s in shells],
                        gates=[dict(x=7.5, y=1.8, to='sanctum'), dict(x=76, y=72.5, to='sanctum')])
+
+# ======================================================================= 2. The Drowned Star
+# Section 2: the sea past the islands, down where the water is black, where a second star went in. The
+# whole level is under the water: sand and reef rock, kelp forests, light coming down in shafts that fade the
+# deeper you go; then the dark, and the sky's light in the water instead.
+#   A  the Kelp Descent: in through a forest of kelp; reef sharks and rays as they always were
+#   B  THE SHELF: the edge of the deep (arena): sharks, rays, the first triton
+#   C  the Trench: the creatures going wrong: goblin sharks, the cursed manta; a cave of shells off the way
+#   D  THE SUNKEN SPIRES: tritons, the oarfish (arena)
+#   E  THE STARLIT ABYSS: the Eclipse Herald (arena)
+#   F  the ahu; G  THE NEBULA NAUTILUS (the boss)
+W, H = 100, 86
+g = grid(W, H)
+stroke(g, [(8, 0), (8, 6), (12, 12), (20, 16)], 2.6, '.')
+blob(g, 15, 9, 6, 4.5, '.', ph=1.2)
+blob(g, 4, 18, 3, 2.6, '.', ph=0.5); stroke(g, [(9, 13), (5, 17)], 1.3, '.')
+blob(g, 32, 20, 12, 8, '.', ph=0.7)
+stroke(g, [(43, 22), (52, 26), (58, 34), (60, 42)], 2.4, '.')
+blob(g, 56, 30, 6, 4, '.', ph=2.1)
+stroke(g, [(52, 26), (66, 18), (74, 16)], 1.5, '.'); blob(g, 77, 15, 4, 3.4, '.', ph=0.3)
+blob(g, 64, 48, 13, 8.5, '.', ph=1.6)
+stroke(g, [(64, 56), (56, 62), (46, 64)], 2.3, '.')
+stroke(g, [(76, 52), (84, 56), (87, 60), (86, 62)], 1.5, '.'); blob(g, 87, 60.5, 2.8, 3, '.', ph=0.9)
+blob(g, 34, 66, 11, 8, '.', ph=2.6)
+stroke(g, [(28, 74), (30, 80), (44, 81), (52, 78.5)], 2.2, '.')
+blob(g, 66, 74, 15, 9.5, '.', ph=0.4)
+for y in range(H):
+    for x in range(W):
+        if (x < 1 or x > W - 2 or y > H - 2 or (y < 1 and not 7 <= x <= 9)) and g[y][x] != '#': g[y][x] = '#'
+props = [P('gate', 8, 1.4), P('gate', 78, 72.5),
+    P('kelp', 6, 5), P('kelp', 11, 4.5), P('kelp', 13, 13), P('kelp', 18, 6), P('kelp', 20, 12), P('kelp', 17, 17), P('kelp', 3, 17), P('kelp', 25, 15), P('kelp', 22, 25), P('kelp', 41, 15), P('kelp', 44, 26),
+    P('kelp', 50, 25), P('kelp', 57, 27), P('kelp', 54, 33), P('kelp', 72, 15), P('kelp', 79, 17),
+    P('seafan', 28, 14.5), P('seafan', 38, 26), P('seafan', 9, 9), P('seafan', 60, 38), P('seafan', 53, 46), P('seafan', 75, 43),
+    P('anemone', 16, 15), P('anemone', 30, 27), P('anemone', 47, 23), P('anemone', 58, 40), P('anemone', 70, 53), P('anemone', 62, 58), P('anemone', 26, 62), P('anemone', 42, 70), P('anemone', 36, 79), P('anemone', 48, 80),
+    P('starglass', 57, 51), P('starglass', 72, 44), P('starglass', 50, 63), P('starglass', 88, 59), P('starglass', 26, 70), P('starglass', 42, 62), P('starglass', 56, 78), P('starglass', 77, 80), P('starglass', 74, 68),
+    P('bubbles', 24, 18), P('bubbles', 62, 44), P('bubbles', 38, 70), P('bubbles', 60, 70),
+    P('crater', 66, 74.5),
+]
+shells = [(8, 9), (12, 6), (19, 8), (3.5, 17.5), (4.5, 19), (5.5, 17), (24, 21), (40, 18), (46, 24), (55, 29), (57, 31.5),
+          (70, 17), (76, 14), (78, 16.5), (79, 14.5), (62, 44), (70, 50), (58, 54), (77, 54), (82, 55.5), (85, 58), (87, 60), (88, 62), (86, 61.5),
+          (50, 63), (30, 62), (40, 68), (25, 67), (32, 77), (40, 81), (48, 80)]
+enemies = [E('shark', 12, 10), E('ray', 17, 14), E('ray', 5, 18), E('shark', 22, 16),
+           E('goblinshark', 55, 30), E('ray', 58, 37), E('cursedmanta', 74, 16), E('goblinshark', 82, 56), E('ray', 86, 60),
+           E('goblinshark', 50, 63), E('triton', 47, 64), E('cursedmanta', 38, 79), E('goblinshark', 46, 80)]
+arenas = [
+    dict(title='THE SHELF', sub='The edge of the deep', rect=[19, 11, 45, 29], seals=[[18.4, 14, 19.4, 17.9], [43.6, 20, 44.4, 23.9]],
+         waves=[[E('shark', 28, 16), E('shark', 36, 24), E('ray', 30, 22), E('ray', 38, 17)],
+                [E('triton', 32, 20, enter='descend'), E('shark', 26, 24), E('ray', 38, 24)],
+                [E('triton', 28, 18, enter='descend'), E('goblinshark', 36, 22), E('ray', 32, 26), E('ray', 26, 17)]]),
+    dict(title='THE SUNKEN SPIRES', sub='Something long moves in the dark', rect=[50, 39, 78, 57], seals=[[58.6, 39.4, 61.4, 40.4], [62.6, 56.6, 66.4, 57.4]],
+         waves=[[E('triton', 58, 45), E('triton', 70, 50), E('goblinshark', 64, 48)],
+                [E('oarfish', 64, 46, enter='descend'), E('triton', 56, 52)],
+                [E('oarfish', 60, 44, enter='descend'), E('cursedmanta', 70, 52), E('goblinshark', 58, 52)]]),
+    dict(title='THE STARLIT ABYSS', sub='The sky is in the water here', rect=[23, 58, 46, 75], seals=[[44.6, 62, 45.4, 65.9], [27.6, 74.6, 31.4, 75.4]],
+         waves=[[E('umbra', 34, 64, enter='descend'), E('goblinshark', 28, 68), E('goblinshark', 40, 68)],
+                [E('oarfish', 34, 66, enter='descend'), E('umbra', 28, 64, enter='descend'), E('triton', 40, 70)]]),
+    dict(title='THE NEBULA NAUTILUS', sub='The anomaly', rect=[50, 64, 82, 84], final=1, secret=1, shards=2, zoneDone='THE ANOMALY IS STILLED',
+         seals=[[49.4, 77, 50.4, 80.9]], waves=[[E('nautilus', 66, 72, enter='descend')]]),
+]
+OUT['starsea'] = dict(title='THE DROWNED STAR', sub='Where the sky went into the sea', zone=2, level=4, hpMul=2.6, ruins='starsea', underwater=1, bg='abyss', cliff=60, wallFace=56, ivy=0,
+                      amb='sea_cave', indoor=0, secret=dict(time=480, anomaly=[66, 74], start=[8, 2.5], shellSec=2),
+                      map=[''.join(r) for r in g], spawn={'x': 8, 'y': 2.5}, props=props, enemies=enemies, arenas=arenas,
+                      runShells=[list(s) for s in shells],
+                      gates=[dict(x=8, y=1.8, to='sanctum'), dict(x=78, y=72.5, to='sanctum')])
 
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))

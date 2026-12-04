@@ -17,11 +17,11 @@
     sentinel: "stone", kahuna: "stone", mooalii: "stone", moo: "sand",
     kanapi: "halls", lantern: "halls", nest: "halls", broodhive: "halls", mite: "halls", kanapinui: "halls",
     kahuli: "stone", hulinui: "stone", iole: "heart", huila: "heart", lewa: "heart", aka: "heart", puaa: "heart", anaana: "heart", lionsmane: "water",
-    python: "grass", stalker: "grass", umbra: "grass", orrery: "grass", glowwisp: "halls", revenant: "crypt", scarab: "crypt", scarabball: "crypt", bloodbat: "crypt",
+    goblinshark: "water", cursedmanta: "water", triton: "water", oarfish: "water", nautilus: "water", python: "grass", stalker: "grass", umbra: "grass", orrery: "grass", glowwisp: "halls", revenant: "crypt", scarab: "crypt", scarabball: "crypt", bloodbat: "crypt",
   };
   // how each one moves on its stage
   const SWIM = { shark: 1, bigshark: 1, tshark: 1, ray: 1, giantray: 1 };
-  const STILL = { orrery: 1, python: 1, vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1, nest: 1, lantern: 1, sentinel: 1, hulinui: 1, lionsmane: 1, bloodbat: 1 };
+  const STILL = { nautilus: 1, cursedmanta: 1, oarfish: 1, orrery: 1, python: 1, vine: 1, hydra: 1, hive: 1, wisp: 1, pueo: 1, spidercrab: 1, nest: 1, lantern: 1, sentinel: 1, hulinui: 1, lionsmane: 1, bloodbat: 1 };
   const SMALL = [160, 110], BIG = [320, 220];
 
   let cv = null, cx = null, sel = null, e = null, L = null, raf = 0, last = 0, bgC = null, bgKey = "";

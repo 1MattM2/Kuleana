@@ -575,7 +575,7 @@
   // silhouette under the water; out of it (lunging, leaping, stranded) the real shark
   function drawShark(e, ctx, ox, oy, t, g, fl) {
     const thermal = e.type === "tshark", big = e.type === "bigshark", S = e.S, W = S.w, cx = W / 2, cy = W / 2, sc = e.sc || 1;
-    const full = e.state === "leap" || e.state === "beach" || e.state === "stranded" || e.state === "flop" || e.state === "landfight" || e.state === "landbite", out = full || e.state === "lunge" && e.st > 0.15 || e.state === "thrash";
+    const full = e.state === "leap" || e.state === "beach" || e.state === "stranded" || e.state === "flop" || e.state === "landfight" || e.state === "landbite", out = full || e.state === "lunge" && e.st > 0.15 || e.state === "thrash" || !!(Level.cur && Level.cur.def.underwater);
     const pts = [], h = e.hist.length ? e.hist : [[e.x, e.y]], LEN = e.L;
     let acc = 0, hi = 0; pts.push([e.x + Math.cos(e.va) * 6 * sc, e.y + Math.sin(e.va) * 6 * sc, 0]);
     for (let s = 1; s <= 10; s++) {
