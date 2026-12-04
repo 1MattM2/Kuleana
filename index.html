@@ -12,6 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Marcellus+SC&family=Josefin+Sans:wght@400;600&display=swap" rel="stylesheet" />
   <style>
+    /* Pixelify Sans joins "fi" into one glyph that reads as "A": no ligatures anywhere */
+    * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0; }
     /* pinned to the window: nothing scrolls, bounces or slides under the browser's bars */
     html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; background: #000; overflow: hidden; position: fixed; inset: 0; overscroll-behavior: none; touch-action: none; }
     canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -22,6 +24,10 @@
   <canvas id="game"></canvas>
   <!-- snaps soft (anti-aliased) effect edges to hard pixel-art alpha, on the GPU -->
   <svg width="0" height="0" style="position:absolute"><filter id="hardAlpha" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="discrete" tableValues="0 0 0 1 1 1 1 1"/></feComponentTransfer></filter></svg>
+  <script>
+    // the same on every canvas: text drawn letter by letter, never joined into ligatures
+    (function () { const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, o) { const c = gc.call(this, type, o); if (c && type === "2d" && !c._noLiga) { c._noLiga = 1; try { c.textRendering = "optimizeSpeed"; c.fontVariantLigatures = "none"; } catch (e) {} } return c; }; })();
+  </script>
   <script src="js/title.js"></script>
   <script src="js/assets_data.js"></script>
   <script src="js/assets_sea.js"></script>
