@@ -58,6 +58,14 @@
       const u = q.age / q.max, r = q.size + (q.grow || 0) * q.age, a = (q.a === undefined ? 0.8 : q.a) * Math.min(1, u / 0.12) * (u > 0.4 ? 1 - (u - 0.4) / 0.6 : 1);
       V.puff(ctx, x, y, r, q.pal || "steam", a, q.v || 0);
     },
+    // a black feather drifting down, rocking side to side, catching a violet sheen when it turns
+    feather(ctx, q, x, y, f) {
+      const r = Math.sin(q.age * 6 + (q.spin || 0)), X = x + Math.round(r * 2), dx = r > 0 ? 1 : -1;
+      ctx.globalAlpha = Math.min(1, f * 2.5);
+      ctx.fillStyle = "#0c0912"; ctx.fillRect(X - 1, y, 3, 1); ctx.fillRect(X + dx, y - 1, 1, 1); ctx.fillRect(X - dx, y + 1, 1, 1);
+      ctx.fillStyle = Math.abs(r) < 0.4 ? "#7a5aae" : "#2c2238"; ctx.fillRect(X, y, 1, 1);
+      ctx.globalAlpha = 1;
+    },
     ldrop(ctx, q, x, y, f) { V.drop(ctx, x, y, q.vx, q.vy, q.ramp || V.BLOOD); },
   };
 

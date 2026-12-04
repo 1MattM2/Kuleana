@@ -454,7 +454,6 @@
     if (e.state === "spent") for (let j = 0; j < 3; j++) { const aa = t * 6 + j * 2.1; ctx.fillStyle = "#f6e2ff"; ctx.fillRect(Math.round(x + Math.cos(aa) * 10), Math.round(y - S.h + 4 + Math.sin(aa) * 3), 2, 2); }
     if (e.drainT && Combat.clock - e.drainT < 0.4 && g) L0.glow(g, x, y - z - 30, 30, "240,90,140", 0.5 * (1 - (Combat.clock - e.drainT) / 0.4));
   };
-  E.DRAW.anaana = drawDoctor;
-  E.DRAW.anaanashade = drawDoctor;
+  void drawDoctor;   // (the old look from the user's sprite; ʻAnāʻanā is painted in js/sorcerer.js now)
   E.lib.templeArt = art;
 })();
