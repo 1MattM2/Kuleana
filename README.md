@@ -179,25 +179,34 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   along the way, painted live like the Star Cave's (strokes laid along a turning current, light running down them).
   Every pool can be waded, and in the water you can be reached. The Drip Chamber, THE WADING GALLERY (tiger sharks
   in the channel), THE STAR POOL, the Brood Hollows (an infested place round a great hive), THE MOTHER POOL.
-- **Creatures:** the lion's mane jellyfish (a rim-lit crimson and gold bell, lace oral arms, and a mane of eight
-  frilled ribbons rippling on one wave with light running down them, glowing so it shows across the pool: it
-  sweeps the mane round, blooms it out in a ring of light and hangs spent after, surges at you; strike it from the
-  water), tiger sharks, and the brood: mites (a bite that lands latches on and rides you: a dodge or two hits throw
+- **Creatures:** the lion's mane jellyfish, seen from above through the water as the Star Cave's whale shark is:
+  a translucent shadow with plankton lit on its rim, a bell that clenches fast and coasts, and 56 hair-fine strands
+  simulated in depth with the water's drag (streaming behind along its path, hanging into the deep when it is
+  still). It swims past you and turns hard so the mane swings through you, spreads the mane over the water as a
+  net and snaps it in (then hangs spent), and at half health rises (its colours show) and tears off pieces of mane
+  that drift and sting. Strike the bell from the water. Tiger sharks, and the brood: mites (a bite that lands latches on and rides you: a dodge or two hits throw
   it off), their nests and hives (mites trickle out while they live, and two more spill from the wreck), the kanapī
   centipedes.
 - The Starwater Caves have a second ground (drifts of black obsidian sand), and the **Infested Throat**: a passage
   walled with brood sacs you have to break to get through.
-- **Level 2: The Geyser Basin.** A Yellowstone under the earth: prismatic springs in rings of colour, sinter crust,
-  banded canyon walls, geysers, vents, mud pots and terraces. It breathes: calm, a rumble, then THE DEEP ERUPTS
-  (scalding columns from the geysers and vents, more creatures pouring in, the brood turned red and frenzied, the
-  deep wisps swelling). THE BOILING FIELD, THE PRISMATIC SPRING; the boss is **Kanapī-Nui**, mother of the brood
+- **Level 2: The Geyser Basin.** A Yellowstone under the earth on the deep's dark obsidian (sinter only in patches
+  and at the springs' rims): prismatic springs in rings of colour, banded canyon walls, geysers, spouters (small
+  sinter cones that sputter and jet), mud pots and terraces. Kanapī-Nui moves under the basin, and that is why it
+  erupts: where she passes the ground heaves in a travelling line of lifting slabs and glowing cracks, a long
+  rumble builds (shaking, springs boiling, vents sputtering, steam thickening, the light warming), then THE DEEP
+  ERUPTS (geysers and vents in staggered bursts, rolling steam, the brood catching fire one by one, red and
+  frenzied, more pouring from the vents) and slowly settles. It happens by section, not on a timer: each arena
+  wave is fought in one state (the next wave waits for the ground), the Terraces show her passing, the Mud
+  Hollows erupt once you are among the pods, and her den erupts when she burns. THE BOILING FIELD, THE PRISMATIC
+  SPRING (three waves each); the boss is **Kanapī-Nui**, mother of the brood
   (she tunnels under heaving plates of ground, bursts up out of craters, and at half health burns red and frenzied).
 - **Level 3: The Obsidian Catacombs.** The islands' oldest dead: walls built course on course of obsidian skulls
   (and stretches of black brick), black cobbles and rough old stone, pools of blood, braziers of red fire, pillars,
   arches and ruins cut from the user's sheet (`assets/catacombs_tiles.png`, `tools/catagen.py`). The Ossuary Stair,
   THE HALL OF SKULLS, the Blood Gallery, THE NARROWS, the Blood Nest. Its creatures are blood things: the
-  **skull-wall revenant** (sinks into the skull walls and slides through them, eye-glints and bone chimes, then a dark
-  crescent down the passage), **bone scarabs** (pour out of the walls all at once; left alive they roll up into
+  **skull-wall revenant** (the catacombs' warden: a tall hooded shroud lit only by a rim of brazier red, one long
+  arm of black glass; it sinks into the skull walls and moves through them as a darkness with two eye-glints, its
+  finger-bone chimes rattle, then a blade of shadow edged in red sweeps down the passage), **bone scarabs** (pour out of the walls all at once; left alive they roll up into
   **balls**, some already made; hit a ball enough and it bursts), and Aka the spirit.
 - **Boss: ʻŌpeʻapeʻa-koko, the blood bat.** A vampire bat the size of a canoe, walking on its wrists with its elbows
   high, every point planted and stepping on its own as the spider crab's do. Wing slashes, charges, short flights
@@ -206,6 +215,33 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
   in its nest.
 - Opened by beating the sorcerer. Maps: `tools/zone4gen.py`. Art: `js/glowcave.js`, `js/geyser.js`,
   `js/catacomb.js`; creatures: `js/deepfoes.js`, `js/catafoes.js`, `js/bloodbat.js`.
+
+## The secret levels (where the sky fell)
+A star fell into each of the first lands, and where it lies the land goes wrong: the further in, the more the
+creatures are warped toward the sky, until at the anomaly something celestial waits. They are found late and are as
+hard as the lands you find them from. Each is a **timed run**: the clock (top left) runs until the anomaly's fight
+begins (an ahu stands before it; the fight itself has no clock); run out and the rift casts you out. **Shells** lie
+everywhere, many out of the way: each takes two seconds off your time, and none come home with you. Your time is
+ranked (S to C) and your best is kept; the first win gives **two celestial shards** (six over the three).
+- **The Starfall Wilds** (Section 1; Makani the Trader tells you of it once he is free and the Glowing Deep is
+  clear). The highlands' jungle at night: the island's grass under the moon, warm only round the old trail's tiki
+  torches, jungle thicket for walls; deeper in, veins of light in the earth, the ground opening onto stars, glass
+  growing out of it, a meteor's crater. Its gecko and vine turn toward the sky (the gecko blinks in a streak of
+  stars, the vine flings seeds that burst into motes); **Naheka-nui, the great python** (circles, strikes from an
+  S, coils round you and squeezes, whips its tail); the **star-stalker** (backward-kneed, its skin the night sky,
+  a crystal spear crawling with lightning); the **Eclipse Herald** (a split sun-and-moon mask: golden rays in one
+  stance, crescents that hang and snap back in the other); the boss, **the Orrery Titan** (a star in turning brass
+  rings with five worlds: syzygy beams after which the rings open; then its core collapses into a dark star that
+  drags you in). `js/starfall.js`, `js/starfoes.js`.
+- **The Drowned Star** (Section 2, Section 5's difficulty; Makani hears of it once the Wilds are done). Under the
+  sea past the Archipelago: sand and reef in water light that darkens with depth, caustics, shafts of light, marine
+  snow, kelp, sea fans, glowing anemones; then the sky's light in the water. Sharks and rays as they are; the
+  **goblin shark** (jaws that shoot out of its head); the **cursed manta** (its back the night sky: an eclipse pass
+  that drops stars, a dive); the **triton** (skewer combos, a channelled triple torrent); the changed **oarfish**
+  (eyes opening all along it, a mouth split four ways); the Eclipse Herald; the boss, **the Nebula Nautilus** (jets
+  and rams, burning ink, a spin that ricochets off the walls; then pearls along a golden spiral). `js/starsea.js`,
+  `js/seafoes.js`.
+- Maps: `tools/secretgen.py` -> `js/secret.js`. The third (Section 3) is still to come.
 
 ## Kaʻimi's workshop and Manu
 - Kaʻimi kept the heiau's machine until the sorcerer caged her (in the blood bat's nest): she is the fourth
@@ -314,7 +350,11 @@ with the weapon to fill its Surge diamonds; the next combo finisher becomes the 
 | `js/clockwork.js` | Kiʻi Huli, the clockwork statue |
 | `js/heiau.js` | The Kāhuli |
 | `js/heartfoes.js` | ʻIole, the huila, Kiʻi Lewa (set aside); Aka's first form (redrawn in `js/templefoes.js`) |
-| `js/sorcerer.js` | ʻAnāʻanā, the sorcerer |
+| `js/sorcerer.js` | ʻAnāʻanā, the sorcerer (a gaunt kahuna in a gourd mask; all his blood and hex magic) |
+| `js/vfx.js` | Shared layered attack-effect pieces (shaded puffs, flames, drops, splashes, pools, cracks, shockwaves, smears, beams) |
+| `docs/CREATURE_PROCESS.md` | The process every creature, boss and attack goes through (also the `creature-pass` skill) |
+| `js/starfall.js`, `js/starfoes.js` | The secret levels' run, and the Starfall Wilds and its creatures |
+| `js/starsea.js`, `js/seafoes.js` | The Drowned Star and its creatures |
 | `js/deepfoes.js` | The lion's mane jellyfish |
 | `js/enemies4.js` | The brood (kanapī, nests, hives, mites that latch on); the moʻo (set aside) |
 | `js/enemies5.js` | Set aside for later zones: Moʻo-Aliʻi (the Gila) and Kanapī-Nui |

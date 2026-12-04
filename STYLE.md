@@ -1,6 +1,7 @@
 # Kuleana Style Guide
 
-This is the standard every new area, creature, effect and sound must meet. It's distilled from the pieces that set the
+This is the standard every new area, creature, effect and sound must meet. The step-by-step process for creatures,
+bosses and attack effects (with its review gates and the AI-look checklist) is `docs/CREATURE_PROCESS.md`. It's distilled from the pieces that set the
 bar: the **sea-cave pool and its whale shark**, the **Hale Koa dojo**, the **weapon effects**, and the **island flora**.
 
 The master palette lives in `tools/palette.py`. It generates `js/palette.js` (the `PAL` object the game draws from) and
