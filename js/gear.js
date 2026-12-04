@@ -255,7 +255,7 @@
   };
   Object.assign(Gear.BEASTS, {
     glowwisp: ["Ahi-lewa, the deep wisp", "glow", "A spirit of the geyser basin's light: mist and sparks round a burning heart. When the deep erupts it swells, blazes red and pours out of the vents."],
-    revenant: ["The skull-wall revenant", "blood", "A tall dead thing of black glass, rising out of a heap of skulls. It sinks into the skull walls and slides through them; two eye-glints and the rattle of its bone chimes come just before it sweeps a dark crescent down the passage."],
+    revenant: ["The skull-wall revenant", "blood", "The catacombs' warden: a tall hooded shroud gliding over the floor, one long arm of black glass. It sinks into the skull walls and slides through them; two eye-glints and the rattle of its bone chimes come just before it sweeps a dark crescent down the passage."],
     scarab: ["Bone scarab", "blood", "Beetles of bone that pour out of the catacomb walls all at once. Kill them quickly: left alone, they gather."],
     scarabball: ["A ball of scarabs", "blood", "Hundreds of bone scarabs balled together, rolling at you. Hit it enough and it bursts apart."],
     bloodbat: ["ʻŌpeʻapeʻa-koko, the blood bat", "blood", "A vampire bat the size of a canoe that walks on its wrists. Wing slashes, charges, glides; at half health it drinks from you and screams in rings that bounce off the walls. Boss of the Obsidian Catacombs."],
