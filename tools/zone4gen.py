@@ -265,7 +265,7 @@ arenas = [
          seals=[[70, 47.6, 72.9, 48.4], [50, 66.6, 52.9, 67.4]],
          waves=[[E('revenant', 61, 49), E('revenant', 81, 63), E('scarab', 51, 57), E('scarab', 52, 57), E('scarab', 51, 58), E('scarab', 89, 55), E('scarab', 88, 56), E('scarab', 89, 57)],
                 [E('revenant', 71, 53), E('aka', 51, 52), E('aka', 89, 62), E('scarabball', 70, 63)]]),
-    dict(title='ʻŌPEʻAPEʻA-KOKO', sub='The blood bat', rect=[8, 56, 40, 80], final=1, reward='rescue:tinker', zoneDone='ZONE 4 CLEARED', zoneSub='The Glowing Deep is quiet',
+    dict(title='ʻŌPEʻAPEʻA-KOKO', sub='The blood bat', rect=[8, 56, 40, 80], final=1, reward='rescue:tinker', zoneDone='ZONE 4 CLEARED', zoneSub='The Glowing Deep is quiet. Makani has news for you',
          seals=[[40.6, 68, 41.4, 70.9]], waves=[[E('bloodbat', 24, 70, enter='descend')]]),
 ]
 OUT['catacombs'] = dict(title='THE OBSIDIAN CATACOMBS', sub='The oldest dead', zone=4, level=3, hpMul=2.05, ruins='catacomb', bg='abyss', cliff=60, wallFace=56, ivy=0, amb='ruins_halls', indoor=0,

@@ -446,6 +446,7 @@
     for (const w of ["vendor", "smith", "tinker"]) Gear.rescue(w); for (const pl of Gear.PLOTS) Gear.build(pl.id);
     S.dojo = 4;
     for (const z of Level.ZONES) for (const n of z.levels) { Level.unlocked.add(n); Level.cleared.add(n); }
+    for (const n of Object.keys(Level.SECRETS || {})) Level.unlocked.add(n); if (window.Secret) Secret.reveal();   // and the secret lands
     Level.portalUnlocked = true; Level.heelTaken = true;
     for (const w of Combat.weapons) Combat.unlocked.add(w.id);
     Combat.loadout = ["lua", "spear", "maul", "storm", "starfall"]; Combat.cur = Combat.indexOf("lua"); Combat.ensureOpen();
@@ -1453,6 +1454,8 @@
   function drawNPC(ctx, n, ox, oy, t) {
     const img = heroFrames.merchant;
     const x = Math.round(n.x) - 12 - ox, y = Math.round(n.y) - 31 - oy;
+    // Makani has news (the way to a secret land): a star bobbing over his head until you talk to him
+    if (n.vendor && window.Secret && Secret.makani()) { const by = Math.round(y - 10 + Math.sin(t * 4) * 2), bx = x + 12; ctx.fillStyle = "#1a0e24"; ctx.fillRect(bx - 3, by - 1, 7, 3); ctx.fillRect(bx - 1, by - 3, 3, 7); ctx.fillStyle = Math.sin(t * 8) > 0 ? "#ffffff" : "#c8b8ff"; ctx.fillRect(bx - 2, by, 5, 1); ctx.fillRect(bx, by - 2, 1, 5); }
     const breath = Math.sin(t * 2.2 + n.phase) > 0.2 ? 1 : 0;
     ctx.drawImage(img, 0, 22, 24, 10, x, y + 22, 24, 10);
     ctx.drawImage(img, 0, 0, 24, 22, x, y + breath, 24, 22);
