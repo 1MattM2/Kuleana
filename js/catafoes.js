@@ -20,7 +20,7 @@
   const pk = (r, g, b) => (255 << 24) | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
 
   // ================================================================== the Skull-Wall Revenant
-  ST.revenant = { hp: 170, r: 12, mat: "stone", kb: 0, noStun: true, barY: 112, colors: [css([40, 34, 46]), css([200, 190, 170]), css([150, 30, 40])] };
+  ST.revenant = { hp: 170, r: 12, mat: "stone", kb: 0, noStun: true, barY: 82, colors: [css([40, 34, 46]), css([200, 190, 170]), css([150, 30, 40])] };
   E.SETUP.revenant = (e) => { e.cd = rnd(1, 2); e.hitSet = {}; e.fade = 1; e.chime = 0; e.wallCd = rnd(3, 5); };
   // the foot of the nearest wall face near a point (where it can step into the skulls), or null
   function wallFoot(x, y, R) {
@@ -77,109 +77,133 @@
       const [cx, cy] = E.FX.crescent.pos(r), dx = q.x - cx, dy = q.y - 8 - cy, along = dx * r.x2 + dy * r.y2, across = -dx * r.y2 + dy * r.x2, bow = (across / r.R) ** 2 * 12;
       if (Math.abs(across) < r.R && Math.abs(along + bow) < 9 && q._api.hurt(r.dmg || 2, cx, cy, "crescent")) r.hits[key] = 1;
     },
-    // a blade of dark: an edge of pale violet light, a body of violet going to black, the tips hooked back;
-    // two fainter echoes trail it, and it sheds smoke and bone-dust as it goes
+    // a blade of shadow: its leading edge a thin line of brazier-red light, a body of black going to nothing,
+    // the tips hooked back; two fainter echoes behind it; a dark scorch left on the floor along its path;
+    // shade tearing off its back edge as smoke
     draw(ctx, r, ox, oy, t) {
-      const fade = Math.min(1, (r.dur - r.t) / 0.3, r.t / 0.05), nx = -r.y2, ny = r.x2;
+      const fade = Math.min(1, (r.dur - r.t) / 0.3, r.t / 0.05), nx = -r.y2, ny = r.x2, [cx0, cy0] = E.FX.crescent.pos(r);
+      // the scorch: where it has passed, the floor darkened, fading from the start
+      const run = r.t * 230;
+      for (let d = 0; d < run; d += 2) { const a = Math.max(0, 1 - (run - d) / 160) * 0.5 * fade; if (a < 0.03) continue; const bx = r.x + r.x2 * d, by = r.y + r.y2 * d + 8; ctx.globalAlpha = a; ctx.fillStyle = "#0a0408"; for (let s = -r.R * 0.7; s <= r.R * 0.7; s += 3) ctx.fillRect(Math.round(bx + nx * s * 0.8 - ox), Math.round(by + ny * s * 0.4 - oy), 2, 1); }
       const blade = (back, al) => {
-        const [cx0, cy0] = E.FX.crescent.pos(r), cx = cx0 - r.x2 * back, cy = cy0 - r.y2 * back;
+        const cx = cx0 - r.x2 * back, cy = cy0 - r.y2 * back;
         ctx.globalAlpha = Math.max(0, fade * al);
         for (let s = -r.R; s <= r.R; s += 0.7) {
-          const u = Math.abs(s / r.R), bow = u * u * 12 + (u > 0.85 ? (u - 0.85) * 30 : 0), w = 9 * Math.pow(1 - u, 0.7) + 1;
+          const u = Math.abs(s / r.R), bow = u * u * 12 + (u > 0.85 ? (u - 0.85) * 30 : 0), w = 10 * Math.pow(1 - u, 0.7) + 1, wob = Math.sin(t * 30 + s * 0.4) * 0.6;
           for (let k = 0; k < w; k++) {
-            const px = cx + nx * s - r.x2 * (bow + k), py = cy + ny * s - r.y2 * (bow + k);
-            ctx.fillStyle = k < 1 ? "#f4ecff" : k < 2 ? "#b89ae8" : k < 3.5 ? "#6a3ca8" : k < w * 0.75 ? "#2a1446" : "#0c0614";
+            const f = k / w; if (f > 0.6 && PAL.bayer(Math.round(s * 2), k) + 0.5 < (f - 0.6) * 2.4) continue;
+            const px = cx + nx * s - r.x2 * (bow + k + wob), py = cy + ny * s - r.y2 * (bow + k + wob);
+            ctx.fillStyle = k < 1 ? "#ffb4a0" : k < 2 ? "#e0423a" : k < 3 ? "#7a1420" : f < 0.6 ? "#1a0610" : "#060206";
             ctx.fillRect(Math.round(px - ox), Math.round(py - oy), 1, 1);
           }
         }
       };
-      blade(26, 0.18); blade(13, 0.35); blade(0, 1);
+      blade(30, 0.16); blade(15, 0.32); blade(0, 1);
       ctx.globalAlpha = 1;
-      if (Math.random() < 0.7) { const [cx, cy] = E.FX.crescent.pos(r), s = (Math.random() * 2 - 1) * r.R; Combat.addPart({ x: cx + nx * s - r.x2 * 6, y: cy + ny * s - r.y2 * 6, vx: -r.x2 * 30 + (Math.random() - 0.5) * 20, vy: -r.y2 * 30 - 10, g: -10, life: 0.6, col: Math.random() < 0.3 ? "#d8ccb0" : "#3a2058", size: Math.random() < 0.3 ? 1 : 2, kind: "smoke" }); }
+      if (Math.random() < 0.6 && window.VFX) { const s2 = (Math.random() * 2 - 1) * r.R; VFX.billow(cx0 + nx * s2 - r.x2 * 10, cy0 + ny * s2 - r.y2 * 10, 1, "shade", { r: 2, sp: 14, rise: 8, size: 3, grow: 7, life: 0.7, a: 0.75 }); }
     },
-    glow(g, r, ox, oy) { const [cx, cy] = E.FX.crescent.pos(r); L0.glow(g, cx - ox, cy - oy, 46, "150,90,230", 0.32); },
+    glow(g, r, ox, oy) { const [cx, cy] = E.FX.crescent.pos(r); L0.glow(g, cx - ox, cy - oy, 40, "255,60,50", 0.26); },
   };
-  // drawn: from the waist down a heap of the walls' own skulls, flaring into the floor; above it, a gaunt
-  // skeleton of black glass (obsidian: near black, with hard pale glints where the light catches it) in a
-  // tattered shroud of shade; a long horned skull deep in a cowl; long bone arms ending in three blade-talons;
-  // a cord of finger-bone chimes at its hip that rattle when it is about to strike
-  const RW = 110, RH = 130, RFX = 55, RFY = 124;
-  const SHD = [[8, 4, 14], [18, 10, 30], [30, 18, 48], [46, 30, 70], [66, 46, 96]].map((c) => pk(c[0], c[1], c[2]));
+  // ---- how it is drawn (docs/CREATURE_PROCESS.md)
+  // TRUTH. The warden of an ossuary: what keeps the bones. It does not walk, it glides; it is cloth over almost
+  //   nothing. A shroud is heavy black cloth: it hangs in long vertical folds from the shoulders, drags and
+  //   pools at the floor, and its torn hem trails behind when it moves. In the catacombs the only light is the
+  //   red of the braziers, so it is lit as a rim of red along one edge, its body almost black.
+  // SILHOUETTE. One tall shape: a pointed hood leaning forward, narrow hunched shoulders, a robe flaring to a
+  //   torn hem that pools on the floor. One long arm of black glass comes out of a sleeve: the only thing that
+  //   moves fast. Two eye-glints in the hood's dark; a cord of finger-bone chimes at the waist.
+  // MOTION. A slow hovering bob; folds that lean with its glide; hem strips simulated as chains that drag and
+  //   settle; the arm rises back over the hood (the chimes rattle) and sweeps across.
+  const RW = 110, RH = 100, RFX = 55, RFY = 92;
+  const SHD = [[3, 2, 6], [9, 6, 13], [17, 12, 22], [28, 21, 34], [44, 34, 50]].map((c) => pk(c[0], c[1], c[2]));
+  const RIM = [[70, 14, 22], [130, 26, 34], [196, 54, 50]].map((c) => pk(c[0], c[1], c[2]));
   const GL = [[6, 4, 12], [16, 12, 26], [30, 26, 44], [52, 46, 70], [90, 80, 120], [176, 164, 220], [236, 230, 255]].map((c) => pk(c[0], c[1], c[2]));
-  function paintRevenant(e, B, t) {
-    const st = e.state, u = e.st || 0, X = (x) => RFX + x, Y = (y) => RFY + y, put = (x, y, c) => F.put(B, Math.round(X(x)), Math.round(Y(y)), c);
-    const skullAt = (x, y) => { const T2 = Ruins3.cataArt && Ruins3.cataArt().w_skulls; if (!T2) return GL[2]; return T2.d[(((y % T2.h) + T2.h) % T2.h) * T2.w + (((x % T2.w) + T2.w) % T2.w)]; };
-    const bob = Math.sin(t * 1.6) * 1.2;
-    // ---- the heap of skulls it rises from
-    for (let y = -46; y <= 0; y++) { const v = (y + 46) / 46, half = 8 + v * v * 14; for (let x = -Math.ceil(half); x <= Math.ceil(half); x++) { if (Math.abs(x) > half - (y === 0 ? 2 : 0)) continue; let c = skullAt(x + 40, y + 60); const f = x < -half * 0.3 ? 1.9 : x > half * 0.5 ? 1.0 : 1.45; c = pk(Math.min(255, (c & 255) * f), Math.min(255, ((c >>> 8) & 255) * f), Math.min(255, ((c >>> 16) & 255) * f + 6)); put(x, y, c); } }
-    // ---- the shroud: from the shoulders to the hips, falling in folds, its hem torn into strips that hang
-    // over the skulls and stir
-    const top = -76 + bob, hem = -40;
-    for (let y = Math.round(top); y <= hem + 14; y++) {
-      const v = (y - top) / (hem - top), half = 11 + v * 6;
-      for (let x = -Math.ceil(half) - 1; x <= Math.ceil(half) + 1; x++) {
+  const BONE = [[40, 32, 34], [84, 72, 70], [132, 118, 108], [180, 168, 150], [222, 212, 190], [246, 240, 224]].map((c) => pk(c[0], c[1], c[2]));
+  // the shroud's half-width at a height y (figure space, the floor at 0)
+  const robeHalf = (y) => (y < -52 ? Math.max(0, (y + 66) * 0.5) : y < -46 ? 7 + (y + 52) * 0.3 : 8.8 + (y + 46) * 0.17);
+  function hemChains(e, dt, lean) {
+    let C = e._hm; const n = 6, seg = 2.4;
+    if (!C) { C = e._hm = []; for (let k = 0; k < n; k++) { const P = []; const len = 2 + ((k * 7 + 3) % 4); for (let i = 0; i < len; i++) P.push([0, 0, 0, 0]); C.push(P); } C.init = 0; }
+    const half = robeHalf(-6), vb = e._vb || 0;
+    for (let k = 0; k < n; k++) {
+      const P = C[k], rx = -half + ((k + 0.5) / n) * half * 2 + Math.sin(k * 2.7) * 1.5 + lean * 6, ry = -6;
+      if (!C.init) for (let i = 0; i < P.length; i++) { P[i][0] = P[i][2] = rx; P[i][1] = P[i][3] = ry + i * seg; }
+      P[0][0] = rx; P[0][1] = ry; P[0][2] = rx; P[0][3] = ry;
+      if (dt > 0) for (let i = 1; i < P.length; i++) { const p = P[i], damp = Math.exp(-dt * 4), vx = (p[0] - p[2]) * damp - vb * dt * 0.5, vy = (p[1] - p[3]) * damp; p[2] = p[0]; p[3] = p[1]; p[0] += vx; p[1] += vy + 220 * dt * dt; }
+      for (let i = 1; i < P.length; i++) { const p = P[i], q = P[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1; p[0] = q[0] + (dx / l) * seg; p[1] = Math.min(1, q[1] + (dy / l) * seg); }
+    }
+    C.init = 1; return C;
+  }
+  function paintRevenant(e, B, t, dt) {
+    const st = e.state, u = e.st || 0, put = (x, y, c) => F.put(B, Math.round(RFX + x), Math.round(RFY + y), c);
+    const hov = -2 - Math.sin(t * 1.4 + (e.seed || 0)) * 1.2, vb = e._vb || 0;
+    const lean = 0.1 + (st === "windSweep" ? -0.06 * sm(u / 0.5) : st === "sweep" ? 0.18 : 0) + Math.max(-0.1, Math.min(0.12, vb * 0.003));
+    const xOf = (y) => -y * lean - Math.max(0, (y + 44)) * 0 + (y > -40 ? -Math.max(-40, Math.min(40, vb)) * 0.012 * ((y + 40) / 36) ** 2 : 0);
+    // the torn hem: strips that trail and drag on the floor (drawn first, behind the robe's foot)
+    const HC = hemChains(e, dt, lean);
+    for (const P of HC) for (let i = 0; i < P.length - 1; i++) { const w = i < P.length - 2 ? 3 : 2; F.line(B, RFX + P[i][0] + xOf(-6), RFY + P[i][1] + hov, RFX + P[i + 1][0] + xOf(-6), RFY + P[i + 1][1] + hov, i % 2 ? SHD[1] : SHD[2], w); }
+    // the robe: folds running from the shoulders to the hem, leaning with its glide; red light along its far
+    // edge, its near edge a little cooler and lit; the hood pointed, its opening a hole of dark
+    for (let y = -66; y <= -4; y++) {
+      const half = robeHalf(y), cx = xOf(y), yy = y + hov;
+      for (let x = -Math.ceil(half); x <= Math.ceil(half); x++) {
         if (Math.abs(x) > half) continue;
-        if (y > hem) { const strip = Math.floor((x + 40) / 3), len = 4 + H2(strip, 1, 77) * 14, sw = Math.sin(t * 2.2 + strip) * (y - hem) * 0.12; if (y - hem > len || Math.abs(((x + 40 + sw) % 3) - 1) > 1.1) continue; }
-        if (y < top + 18 && Math.abs(x) < 6 - (y - top) * 0.1 && y > top + 4) continue; // the open front, where the ribs show
-        const fold = Math.sin((x + Math.sin(y * 0.15 + t) * 1.5) * 0.9), lit = -x / half * 0.6 + fold * 0.35;
-        put(x, y, SHD[lit > 0.5 ? 4 : lit > 0.1 ? 3 : lit > -0.35 ? 2 : 1]);
+        const fold = Math.sin((x - cx * 0.4) * 0.8 + y * 0.04 + Math.sin(t * 0.9 + y * 0.05) * 0.4), edge = half - Math.abs(x);
+        const lit = (-x / Math.max(1, half)) * 0.45 + fold * 0.42 + (y < -52 ? 0.25 : 0);
+        let c = SHD[lit > 0.55 ? 4 : lit > 0.18 ? 3 : lit > -0.25 ? 2 : 1];
+        if (x > 0 && edge < 1.2) c = y < -46 ? RIM[1] : RIM[y % 7 === 0 ? 2 : 1];
+        else if (x > 0 && edge < 2.4 && fold > 0) c = RIM[0];
+        put(cx + x, yy, c);
       }
     }
-    // ---- the ribs inside the open front: black glass, each with a glint
-    for (let k = 0; k < 4; k++) { const ry = top + 6 + k * 3.4; for (const sd of [-1, 1]) for (let j = 0; j <= 6 - k * 0.5; j++) { const xx = sd * (1 + j), yy = ry + j * j * 0.06 + j * 0.2; put(xx, yy, j === 1 && sd < 0 ? GL[5] : j < 3 ? GL[3] : GL[2]); } }
-    for (let y = top + 4; y < top + 19; y++) put(0, y, GL[3]);
-    // ---- the hip cord and the chimes
-    const rattle = (e.chime || 0) > 0 ? Math.sin(t * 40) * 1.5 : 0;
-    for (let x = -10; x <= 10; x++) put(x, hem - 2 + Math.abs(x) * 0.08, GL[1]);
-    for (let k = 0; k < 4; k++) { const bx = -7 + k * 4.6, sw = Math.sin(t * 2 + k * 1.3) * 0.8 + rattle * (k % 2 ? 1 : -1); for (let j = 0; j < 3; j++) put(bx + sw * j / 3, hem - 1 + j, GL[1]); for (let j = 0; j < 3; j++) put(bx + sw, hem + 2 + j, j === 0 ? BONE[1] : BONE[2]); }
-    // ---- the arms: long bone (black glass), the talons pale bone; the striking arm goes back, then across
-    const reach = st === "windSweep" ? -Math.min(1, u / 0.4) : st === "sweep" ? Math.min(1, u / 0.12) : 0;
-    for (const sd of [-1, 1]) {
-      const S = [sd * 12, top + 2], strike = sd > 0 && reach !== 0;
-      let W = [sd * 17, top + 38 + Math.sin(t * 1.3 + sd) * 1.5];
-      if (strike && reach < 0) W = [6 - 20 * -reach, top - 26 * -reach];
-      if (strike && reach > 0) W = [-14 + 54 * (1 - reach) + 0, top + 6 + 22 * reach];
-      if (st === "sweep" && sd > 0) W = [20 + 18 * Math.cos(Math.min(1, u / 0.12) * 2.4), top + 14 + 14 * Math.sin(Math.min(1, u / 0.12) * 2.4)];
-      const [ex, ey] = F.ik(S[0], S[1], W[0], W[1], 20, 22, sd > 0 ? -1 : 1);
-      F.limb(B, [[X(S[0]), Y(S[1])], [X(ex), Y(ey)], [X(W[0]), Y(W[1])]], [2.6, 1.8, 1.6], GL, 2);
-      put(ex - 1, ey - 1, GL[5]);
-      const fa = Math.atan2(W[1] - ey, W[0] - ex);
-      for (let c2 = -1; c2 <= 1; c2++) { const ca = fa + c2 * 0.36, m = [W[0] + Math.cos(ca) * 7, W[1] + Math.sin(ca) * 7], tip = [m[0] + Math.cos(ca + 0.5 * sd) * 7, m[1] + Math.sin(ca + 0.5 * sd) * 7]; F.limb(B, [[X(W[0]), Y(W[1])], [X(m[0]), Y(m[1])], [X(tip[0]), Y(tip[1])]], [1.1, 0.8, 0.3], BONE, 3); }
-      // a skull for a shoulder
-      F.ell(B, X(S[0]), Y(S[1]) - 1, 4, 3.4, GL, 2, { ink: false }); put(S[0] - 1, S[1] - 1, GL[0]); put(S[0] + 1, S[1] - 1, GL[0]); put(S[0] - 2, S[1] - 3, GL[5]);
-    }
-    // ---- the cowl, the horns, the skull
-    const hy = top - 12, hx = 1;
-    for (let y = -14; y <= 12; y++) { const half = 11 - Math.abs(y + 2) * 0.3 + (y > 6 ? (y - 6) * 0.8 : 0); for (let x = -Math.ceil(half); x <= Math.ceil(half); x++) if (Math.abs(x) <= half) put(hx + x, hy + y, x < -half + 3 ? SHD[3] : SHD[1]); }
-    // horns: from the temples, out and back up, black glass glinting at the tips
-    for (const sd of [-1, 1]) F.limb(B, [[X(hx + sd * 5), Y(hy - 5)], [X(hx + sd * 12), Y(hy - 9)], [X(hx + sd * 15), Y(hy - 17)], [X(hx + sd * 12), Y(hy - 25)]], [2.4, 1.8, 1.2, 0.5], GL, 3);
-    for (const sd of [-1, 1]) { put(hx + sd * 11, hy - 10, GL[5]); put(hx + sd * 14, hy - 17, GL[5]); put(hx + sd * 12, hy - 24, GL[6]); }
-    // the skull: long, its cranium narrow, the cheekbones hard, a long jaw of teeth; deep sockets slanting
-    // down to the nose (the glints are drawn after)
-    for (let y = -9; y <= 10; y++) for (let x = -7; x <= 7; x++) {
-      const w = y < -3 ? 6.4 - (y + 3) * (y + 3) * 0.08 : y < 2 ? 7 : y < 5 ? 5.5 : 4.6 - (y - 5) * 0.35; if (Math.abs(x) > w) continue;
-      const lit = (-x / 7) * 0.55 + (-y / 9) * 0.45; put(hx + x, hy + y, lit > 0.7 ? GL[4] : lit > 0.15 ? GL[3] : lit > -0.35 ? GL[2] : GL[1]);
-    }
-    for (const sd of [-1, 1]) { for (let y = -3; y <= 1; y++) for (let x = 0; x <= 4; x++) { if (y < -3 + x * 0.5 * 1 - (sd < 0 ? 0 : 0) - 1 && x > 2) continue; if (x + Math.abs(y + 1) > 5) continue; put(hx + sd * (1 + x), hy + y, GL[0]); } }
-    put(hx, hy + 3, GL[0]); put(hx - 1, hy + 4, GL[0]); put(hx + 1, hy + 4, GL[0]); put(hx, hy + 4, GL[0]);
-    for (let x = -4; x <= 4; x++) { put(hx + x, hy + 6, GL[0]); put(hx + x, hy + 7, x % 2 ? BONE[3] : GL[0]); if (Math.abs(x) % 2) put(hx + x, hy + 8, BONE[2]); put(hx + x, hy + 9, GL[0]); }
-    for (const sd of [-1, 1]) put(hx + sd * 6, hy + 2, GL[0]);
-    put(hx - 4, hy - 7, GL[6]); put(hx - 3, hy - 8, GL[5]); put(hx - 6, hy - 4, GL[5]); put(hx - 6, hy + 1, GL[4]);
+    // the hood's opening: a hole of dark; a jaw of yellowed teeth just showing in it
+    const hx = xOf(-56) + 3, hy = -56 + hov;
+    for (let y = -4; y <= 5; y++) for (let x = -3; x <= 3; x++) { if ((x / 3.2) ** 2 + (y / 5) ** 2 > 1) continue; put(hx + x, hy + y, y > 3 ? SHD[1] : SHD[0]); }
+    for (let x = -1; x <= 2; x++) { put(hx + x, hy + 3, x % 2 ? BONE[2] : BONE[3]); put(hx + x, hy + 4, SHD[0]); }
+    // the hood's lip, a fold over the opening
+    for (let x = -3; x <= 4; x++) put(hx + x, hy - 5 + Math.abs(x) * 0.2, x > 2 ? RIM[1] : SHD[4]);
+    // the cord of finger-bone chimes at the waist
+    const rattle = (e.chime || 0) > 0 ? Math.sin(t * 40) * 1.2 : 0, wy = -34 + hov;
+    for (let x = -7; x <= 8; x++) put(xOf(-34) + x, wy + (1 - ((x - 0.5) / 7.5) ** 2) * 2, SHD[0]);
+    for (const [k, bx, len] of [[0, -3, 6], [1, 1.5, 8], [2, 5, 5]]) { const sw = Math.sin(t * 2 + k * 1.3) * 0.6 + rattle * (k % 2 ? 1 : -1), top = wy + (1 - ((bx - 0.5) / 7.5) ** 2) * 2; for (let j = 1; j <= len; j++) put(xOf(-34) + bx + sw * j / len, top + j, j === len ? BONE[5] : j === 1 ? BONE[2] : BONE[4]); put(xOf(-34) + bx + sw + 1, top + len - 1, BONE[2]); }
+    // the arm: a sleeve of the shroud to the elbow; past it, black glass bone and four long fingers. It rises
+    // back over the hood as it gathers, and sweeps across
+    const S = [xOf(-48) + 6, -48 + hov];
+    let W = [S[0] + 6, -24 + hov + Math.sin(t * 1.3) * 1];
+    if (st === "windSweep") { const k = sm(u / 0.45); W = [S[0] + 6 - 18 * k, -24 + hov - 44 * k]; }
+    else if (st === "sweep") { const k = sm(u / 0.14), a = -2.2 + k * 2.6; W = [S[0] + Math.cos(a) * 24, S[1] + Math.sin(a) * 24]; }
+    else if (st === "merging" || st === "emerge") W = [S[0] + 12, -36 + hov];
+    const [ex, ey] = F.ik(S[0], S[1], W[0], W[1], 13, 14, -1);
+    F.limb(B, [[RFX + S[0], RFY + S[1]], [RFX + ex, RFY + ey]], [3.6, 3], SHD, 2);
+    put(ex + 1, ey - 2, RIM[1]);
+    F.limb(B, [[RFX + ex, RFY + ey], [RFX + W[0], RFY + W[1]]], [1.5, 1.1], GL, 2);
+    put((ex + W[0]) / 2, (ey + W[1]) / 2 - 1, GL[5]);
+    const fa = Math.atan2(W[1] - ey, W[0] - ex);
+    for (let c2 = 0; c2 < 4; c2++) { const ca = fa + (c2 - 1.5) * 0.26, m = [W[0] + Math.cos(ca) * 4, W[1] + Math.sin(ca) * 4], tip = [m[0] + Math.cos(ca + 0.45) * 4, m[1] + Math.sin(ca + 0.45) * 4]; F.line(B, RFX + W[0], RFY + W[1], RFX + m[0], RFY + m[1], GL[3]); F.line(B, RFX + m[0], RFY + m[1], RFX + tip[0], RFY + tip[1], GL[4]); put(tip[0], tip[1], BONE[5]); }
+    e._eye = [hx, hy - 1];
   }
-  const BONE = [[40, 32, 34], [84, 72, 70], [132, 118, 108], [180, 168, 150], [222, 212, 190], [246, 240, 224]].map((c) => pk(c[0], c[1], c[2]));
   E.DRAW.revenant = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = e.x - ox, y = e.y - oy + introY, fade = e.fade === undefined ? 1 : e.fade, B = e._fb || (e._fb = F.buf(RW, RH)), bob = Math.sin(t * 1.6) * 1.2;
+    const x = e.x - ox, y = e.y - oy + introY, fade = e.fade === undefined ? 1 : e.fade, B = e._fb || (e._fb = F.buf(RW, RH)), f = e.face || 1;
+    const dt = F.dtOf(e, t), vx = (e.x - (e._lx === undefined ? e.x : e._lx)) / Math.max(1e-3, dt); e._lx = e.x; e._vb = (e._vb || 0) + (vx * f - (e._vb || 0)) * Math.min(1, dt * 5);
     // its eyes: two hollow glints, always (in the wall too); they flicker when it is about to strike
-    const eyes = () => { const hy = y - 89 + bob + (e.state === "merged" ? 30 : 0), hx = x + (e.face || 1) * 1; for (const sd of [-1, 1]) { const on = e.chime > 0 ? Math.sin(t * 30) > -0.3 : true; ctx.fillStyle = on ? "#f4eeff" : "#8a70c0"; ctx.fillRect(Math.round(hx + sd * 3 - (sd < 0 ? 1 : 0)), Math.round(hy), 1, 1); ctx.fillStyle = "rgba(190,160,255,0.55)"; ctx.fillRect(Math.round(hx + sd * 3 - (sd < 0 ? 1 : 0)) + sd, Math.round(hy), 1, 1); } if (g) L0.glow(g, hx, hy, e.chime > 0 ? 9 : 5, "200,180,255", e.chime > 0 ? 0.4 : 0.22); };
-    if (fade < 0.02) { eyes(); return; }
-    F.shadow(ctx, x, y, 22 * fade, 5);
+    const eyes = () => {
+      const E2 = e._eye || [3, -57], merged = e.state === "merged", ex = x + f * E2[0], ey = y + E2[1] + (merged ? 22 : 0);
+      for (const sd of [-1, 1]) { const on = e.chime > 0 ? Math.sin(t * 30) > -0.3 : Math.sin(t * 0.7 + sd) > -0.95; if (!on) continue; const X = Math.round(ex + sd * 1.6 + (sd > 0 ? 0 : -1)), Y = Math.round(ey); ctx.fillStyle = "#ff5a48"; ctx.fillRect(X, Y, 1, 1); if (e.chime > 0 || merged) { ctx.fillStyle = "rgba(255,90,70,0.5)"; ctx.fillRect(X - 1, Y, 3, 1); } }
+      if (g) L0.glow(g, ex, ey, merged ? 14 : 10, "255,70,50", merged ? 0.5 : 0.3);
+    };
+    if (fade < 0.02) {
+      // in the wall: a shape moving behind the skulls (a darkness in the stone), and its eyes
+      if (e.state === "merged") { ctx.save(); ctx.globalAlpha = 0.22 + 0.06 * Math.sin(t * 3); ctx.globalCompositeOperation = "multiply"; F.figure(e, ctx, x, y + 22, B, RFX, RFY, f, false, (B2) => paintRevenant(e, B2, t, dt)); ctx.restore(); }
+      eyes(); return;
+    }
+    F.shadow(ctx, x, y, 15 * fade, 4, 0.4);
     ctx.save(); ctx.globalAlpha = Math.max(0.15, fade);
-    F.figure(e, ctx, x, y, B, RFX, RFY, e.face || 1, fl, (B2) => paintRevenant(e, B2, t));
+    F.figure(e, ctx, x, y, B, RFX, RFY, f, fl, (B2) => paintRevenant(e, B2, t, dt));
     ctx.restore();
     eyes();
-    if (e.state === "windSweep") telegraph(ctx, x, y - 112, t);
-    // stone grinding off it as it comes out of the wall
-    if (e.state === "merging" || e.state === "emerge") for (let k = 0; k < 6; k++) { const a = H2(k, (t * 8) | 0, e.id || 1) * TAU; ctx.fillStyle = k % 2 ? "#2a2430" : "#a89c8a"; ctx.fillRect(Math.round(x + Math.cos(a) * 18), Math.round(y - 30 + Math.sin(a) * 30), 2, 2); }
+    if (e.state === "windSweep") telegraph(ctx, x, y - 80, t);
+    // stone and bone grinding off it as it goes into the wall or comes out
+    if ((e.state === "merging" || e.state === "emerge") && Math.random() < 0.5) { VFX.billow(e.x + rnd(-8, 8), e.y - rnd(10, 50), 1, "shade", { r: 4, sp: 20, rise: 10, size: 4, grow: 6, life: 0.8, a: 0.8 }); Combat.addPart({ x: e.x + rnd(-10, 10), y: e.y - rnd(10, 50), vx: rnd(-40, 40), vy: rnd(-30, 10), g: 260, life: 0.6, col: Math.random() < 0.5 ? "#2a2430" : "#a89c8a", size: 1, kind: "debris" }); }
   };
   E.NET.revenant = { ser: (q, o) => { o.fd = r2(q.fade); o.ch = r2(q.chime); o.ut = q.untouchable ? 1 : 0; }, app: (e, o) => { e.fade = o.fd; e.chime = o.ch; e.untouchable = !!o.ut; } };
 
