@@ -310,6 +310,7 @@
     };
     Combat.onMoveStart = (w, m, a) => Net.send({ t: "atk", id: mySlot(), w, m, a: Math.round(a * 1000) / 1000 });
   }
+  Level.leave = (to) => goTo(to);
   const levelApi = {
     hurt: hurtPlayer,
     sfx: (k) => { Ambience.sfx && Ambience.sfx(k); if (window.Net && Net.isHost()) sfxQ.push(k); },
@@ -403,6 +404,7 @@
   // Pick one and he sends the whole party there.
   const globe = { open: false, zone: 0, sel: 0, rot: 0, pins: [], tex: null, can: null };
   function openGlobe() {
+    if (window.Secret) Secret.reveal();
     // open on the furthest zone you've reached
     globe.zone = Math.max(0, Level.ZONES.reduce((b, z, i) => (z.levels.some((n) => Level.unlocked.has(n)) ? i : b), 0));
     globe.open = true; const z = Level.ZONES[globe.zone], un = z.levels.filter((n) => Level.unlocked.has(n));
@@ -1245,6 +1247,7 @@
     else if (FD && Math.hypot(player.x - FD.x, player.y - FD.y) < 32) prompt = { x: FD.x, y: FD.y - 44 };
     if (pressedE) {
       if (dialog) advanceDialog();
+      else if (best && best.vendor && window.Secret && Secret.makani()) { const M = Secret.makani(); dialog = { name: best.name, lines: M.lines, i: 0, start: performance.now(), onEnd: M.onEnd }; }
       else if (best) dialog = { name: best.name, lines: best.vendor && metMakani ? ["What'll it be? Shells are good here."] : best.lines, i: 0, start: performance.now(), onEnd: best.vendor ? () => { metMakani = true; openShop(); } : null };
       else if (stallNear) dialog = { name: "An empty stall", lines: ["Dust on the counter, the awning torn.", "Its keeper, Makani, was carried off toward the burning crown of the highlands."], i: 0, start: performance.now() };
       else if (nearCave) goTo("cave");
@@ -1915,6 +1918,7 @@
     if (L.def.bg === "abyss") hctx.drawImage(caveVignette, 0, 0); else hctx.drawImage(vignette, 0, 0);
     drawHearts(hctx);
     drawCombatHUD(hctx);
+    if (window.Secret && Secret.hud) Secret.hud(hctx, VW, VH, t, L);
     const box = drawDialogBox(hctx);
     sctx.imageSmoothingEnabled = false;
     drawMate(ox, oy, t);

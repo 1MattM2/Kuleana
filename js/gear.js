@@ -33,7 +33,7 @@
     crab: "water", spitcrab: "water", shark: "water", bigshark: "water", spidercrab: "water", tshark: "water", ray: "storm", giantray: "storm", pueo: "storm", spear: "tribal", dart: "tribal", brute: "tribal",
     sentinel: "tribal", kahuna: "storm", moo: "water", mooalii: "water", kanapi: "glow", lantern: "glow", nest: "glow", broodhive: "glow", mite: "glow", kanapinui: "glow",
     kahuli: "life", hulinui: "earth", iole: "earth", huila: "earth", lewa: "storm", aka: "blood", puaa: "earth", anaana: "blood", anaanashade: "blood", lionsmane: "glow",
-    rayling: "storm", mootail: "water", glowwisp: "glow", revenant: "blood", scarab: "blood", scarabball: "blood", bloodbat: "blood", duelist: "tribal" };
+    rayling: "storm", mootail: "water", glowwisp: "glow", revenant: "blood", scarab: "blood", scarabball: "blood", python: "earth", stalker: "storm", umbra: "glow", orrery: "glow", bloodbat: "blood", duelist: "tribal" };
   Gear.DROP = 0.1;               // a shard is a find, not a given (and each land's first clear guarantees one)
   Gear.dropChance = () => Gear.DROP * (S.charms.luck ? 2 : 1);
   Gear.WEAPON_EL = {};
@@ -258,6 +258,10 @@
     revenant: ["The skull-wall revenant", "blood", "The catacombs' warden: a tall hooded shroud gliding over the floor, one long arm of black glass. It sinks into the skull walls and slides through them; two eye-glints and the rattle of its bone chimes come just before it sweeps a dark crescent down the passage."],
     scarab: ["Bone scarab", "blood", "Beetles of bone that pour out of the catacomb walls all at once. Kill them quickly: left alone, they gather."],
     scarabball: ["A ball of scarabs", "blood", "Hundreds of bone scarabs balled together, rolling at you. Hit it enough and it bursts apart."],
+    python: ["Naheka-nui, the great python", "earth", "A python many times a man's length, its back a net of black round saddles of gold, the sky's light in its spots. It circles at a distance, gathers into an S and strikes a long way; it coils round you at speed and squeezes. Its head lies open after a strike."],
+    stalker: ["The star-stalker", "storm", "Tall, on long backward-jointed legs, its skin a window onto the night. Its spear of crystal crawls with lightning: it thrusts a long way, throws it and leaves a seam of lightning on the ground, and plants it to call bolts down where you stand."],
+    umbra: ["The Eclipse Herald", "glow", "A floating herald in a mask split between the sun and the moon. In the sun's stance it fires fast narrow rays; in the moon's it throws crescents of shadow that hang at the end of their reach and snap back."],
+    orrery: ["The Orrery Titan", "glow", "The anomaly in the jungle: a star caged in turning rings of brass, five worlds riding them. Its worlds align and it fires along the line, then its rings open; broken, its heart goes dark, it drags you in and lets out rings of fire with gaps in them."],
     bloodbat: ["ʻŌpeʻapeʻa-koko, the blood bat", "blood", "A vampire bat the size of a canoe that walks on its wrists. Wing slashes, charges, glides; at half health it drinks from you and screams in rings that bounce off the walls. Boss of the Obsidian Catacombs."],
   });
   // the book shows each creature's class as its shards are
@@ -312,7 +316,7 @@
     if (d.stock) d.stock = d.stock.map((k) => k.replace("magma", "life"));
     return d;
   };
-  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).slice(); S.awake = (d.awake || []).slice(); if (d.manu && d.manu.lv) { for (const k of Gear.MANU_ORDER) S.manu.lv[k] = Math.max(k === "striker" ? 1 : 0, Math.min(3, d.manu.lv[k] || 0)); S.manu.kit = Gear.MANU[d.manu.kit] && S.manu.lv[d.manu.kit] ? d.manu.kit : "striker"; } } Gear.changed(); };
+  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).slice(); S.awake = (d.awake || []).slice(); S.secret = d.secret || {}; if (d.manu && d.manu.lv) { for (const k of Gear.MANU_ORDER) S.manu.lv[k] = Math.max(k === "striker" ? 1 : 0, Math.min(3, d.manu.lv[k] || 0)); S.manu.kit = Gear.MANU[d.manu.kit] && S.manu.lv[d.manu.kit] ? d.manu.kit : "striker"; } } Gear.changed(); };
   Gear.snapshot = () => JSON.parse(JSON.stringify(S));
   Gear.onChange = null;
   Gear.changed = () => { Gear.onChange && Gear.onChange(); window.Menu && Menu.refresh && Menu.refresh(); };

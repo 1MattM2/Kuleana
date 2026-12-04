@@ -1262,7 +1262,7 @@
       if (b.vy !== undefined) { b.vy += 220 * dt; b.y += b.vy * dt; if (b.vy > 0 && t - b.t0 > 0.3) { delete b.vy; onGround(b); } }
       // picked up from a generous reach, and drawn the last few pixels toward the hero
       for (const q of heroes) { const dd = Math.hypot(q.x - b.x, q.y - 8 - b.y); if (!b.got && !b.reward && !q.dead && dd < 40 && dd > 1 && b.vy === undefined) { const k = Math.min(1, dt * 6); b.x += (q.x - b.x) * k; b.y += (q.y - 8 - b.y) * k; } }
-      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.shell) api.shell(b.shell, q); else { api.heal(2, q); api.sfx("berry"); } }
+      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.run) { Level.onRunShell && Level.onRunShell(b, q); api.sfx("pickup"); } else if (b.shell) api.shell(b.shell, q); else { api.heal(2, q); api.sfx("berry"); } }
     }
     L.pickups = L.pickups.filter((b) => !b.got && (b.beach || b.reward || t - b.t0 < (b.el || b.shell ? 90 : 40)));
   };
