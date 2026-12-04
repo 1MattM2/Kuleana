@@ -55,11 +55,11 @@
     let c = SINTER[Math.min(4, k)];
     // the mats: rings round the water, running off in fingers
     const o = R.gOut(x, y);
-    if (o < 90) {
-      const f = K.fbm(x / 22 + 3, y / 22 + 7, 3) * 60 + K.noise(x / 6, y / 6) * 10;
-      const reach = o - f * 0.9;
-      if (reach < 4) c = MATS[0]; else if (reach < 12) c = MATS[1]; else if (reach < 24) c = MATS[2]; else if (reach < 36 && B(x, y) + 0.5 < (36 - reach) / 12) c = MATS[3];
-      if (reach < 36 && edge < 1.2) c = [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7];
+    if (o < 34) {
+      const f = K.fbm(x / 22 + 3, y / 22 + 7, 3) * 14 + K.noise(x / 6, y / 6) * 5;
+      const reach = o - f;
+      if (reach < 3) c = MATS[0]; else if (reach < 8) c = MATS[1]; else if (reach < 13) c = MATS[2]; else if (reach < 20 && B(x, y) + 0.5 < (20 - reach) / 8) c = MATS[3];
+      if (reach < 20 && edge < 1.2) c = [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7];
     }
     return pk(c[0], c[1], c[2]);
   }
@@ -84,12 +84,39 @@
     if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return pk(70, 54, 46);
     return H2(x >> 2, y >> 2, 3) > 0.96 ? pk(44, 32, 30) : pk(28, 20, 20);
   }
+  // the ground: the dark obsidian of the deep (as in the Starwater Caves above), broken into glassy plates with
+  // fine cracks, conchoidal ripples catching the light, glints; sinter crust only in patches and in a pale rim
+  // at the springs' edges; the mats of heat-loving life still run out from the water over the dark
+  function groundAt(R, x, y) {
+    const cs = 30, gx = Math.floor(x / cs), gy = Math.floor(y / cs); let d1 = 1e9, d2 = 1e9, id = 0, sx = 0, sy = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + H2(gx + i, gy + j, 13)) * cs, cy = (gy + j + H2(gx + i, gy + j, 14)) * cs, d = Math.hypot(x - cx, y - cy); if (d < d1) { d2 = d1; d1 = d; id = H2(gx + i, gy + j, 15); sx = cx; sy = cy; } else if (d < d2) d2 = d; }
+    const edge = d2 - d1, o = R.gOut(x, y);
+    // sinter: a rim at the water and patches across the ground (their edges broken up)
+    const patch = K.fbm(x / 110 + 5, y / 110 + 2, 3) + (B(x, y)) * 0.05;
+    if (o < 6 || patch > 0.66) return crustAt(R, x, y);
+    let c = id < 0.33 ? [30, 28, 42] : id < 0.7 ? [38, 35, 52] : [26, 24, 36];
+    const rip = Math.sin(d1 * 0.85 + id * 9);
+    if (rip > 0.78) c = [c[0] + 12, c[1] + 12, c[2] + 18];
+    if (K.noise(x / 2.3, y / 2.3) > 0.72) c = [c[0] - 4, c[1] - 4, c[2] - 5];
+    if (edge < 0.9) c = [7, 6, 11];
+    else if (edge < 2 && (x - sx) + (y - sy) < 0) c = [66, 64, 88];                        // the lit lip of a plate
+    if (H2(x, y, 33) > 0.993) c = [120, 134, 176];                                          // a glint of glass
+    // the patches' edges: sinter grit scattered onto the obsidian
+    if (patch > 0.6 && B(x, y) + 0.5 < (patch - 0.6) * 14) { const k = crustAt(R, x, y); return k; }
+    // the mats round the springs, over the dark
+    if (o < 34) {
+      const f = K.fbm(x / 22 + 3, y / 22 + 7, 3) * 14 + K.noise(x / 6, y / 6) * 5, reach = o - f;
+      const M = reach < 3 ? MATS[1] : reach < 8 ? MATS[2] : reach < 13 ? MATS[3] : reach < 20 && B(x, y) + 0.5 < (20 - reach) / 8 ? MATS[4] : null;
+      if (M) { c = M; if (edge < 1.2) c = [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]; }
+    }
+    return pk(c[0], c[1], c[2]);
+  }
   function light(c, L1, x, y) { const l = Math.min(1.08, 0.5 + L1 * 0.6) + B(x, y) * 0.04; return shade(c, l); }
   R3.KIND = R3.KIND || {};
   R3.KIND.geyser = {
     prepare(R, def, at, W, H) { fields(R, at, W, H); },
-    floor(R, t, x, y, at) { return Level.T_.isWet(t) ? springAt(R, x, y) : crustAt(R, x, y); },
-    overlay(R, c, t, x, y, at) { const [L1] = R.lightAt ? R.lightAt(x, y) : [1]; return light(Level.T_.isWet(t) ? springAt(R, x, y) : crustAt(R, x, y), L1, x, y); },
+    floor(R, t, x, y, at) { return Level.T_.isWet(t) ? springAt(R, x, y) : groundAt(R, x, y); },
+    overlay(R, c, t, x, y, at) { const [L1] = R.lightAt ? R.lightAt(x, y) : [1]; return light(Level.T_.isWet(t) ? springAt(R, x, y) : groundAt(R, x, y), L1, x, y); },
     wall(R, x, y, d, F, at) { return wallAt(R, x, y, d, F, at); },
     void(R, x, y, k, at) { if (k > 40) return pk(6, 4, 6); const f = k / 40; return pk(60 * (1 - f) + 30 * f * (H2(x >> 1, y >> 1, 2) > 0.97 ? 3 : 1), 40 * (1 - f), 36 * (1 - f)); },
     lights(add, def, tm, T2) {
@@ -101,42 +128,112 @@
   };
 
   // ================================================================== the basin's moods
-  const CALM = 18, RUMBLE = 3, ERUPT = 11, CYCLE = CALM + RUMBLE + ERUPT;
-  // the basin's state: 0 calm, 1 rumbling, 2 erupting; k: how hard (0..1)
-  function geo(L) { return L.geo || { ph: 0, k: 0, u: 0 }; }
+  // WHY IT CHANGES. Kanapī-Nui, the brood's mother, moves under the basin. Where she passes, the ground heaves
+  // in a line of lifting plates and glowing cracks, the pressure under that field builds (a rumble you feel:
+  // the springs boil, the vents sputter, steam thickens, the light turns hot) and it ERUPTS: geysers throw up
+  // their columns, the vents jet, her brood answers her and burns red, frenzied, and more of it pours from the
+  // vents. When she has moved on, the field settles slowly (steam lingering, the brood cooling back to blue).
+  // WHERE. Not on a timer: in sections. Each arena's waves are each fought in one state (def: arena.breath, 0
+  // calm, 1 erupting); the next wave holds back until the ground has caught up. Zones of the basin
+  // (def.breathZones) erupt once when you walk in (a zone with dur 0 only shows her passing). In her own den
+  // the basin erupts when she burns.
+  const RUMBLE = 5.5, SUBSIDE = 5;
+  function geo(L) { return L.geo || { ph: 0, k: 0, u: 0, fog: 0 }; }
   R3.geo = geo;
+  const say = (L, t, title, sub) => { L.banner = { title, sub, t0: t }; };
+  // start her passing: a heave travelling across the section through (cx, cy), then the rumble
+  function heave(G, t, cx, cy, P) {
+    const a = Math.atan2(cy - P.y, cx - P.x) + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2 + (Math.random() - 0.5) * 0.6), R = 300;
+    G.hv = { x0: cx - Math.cos(a) * R, y0: cy - Math.sin(a) * R * 0.7, x1: cx + Math.cos(a) * R, y1: cy + Math.sin(a) * R * 0.7, t0: t, dur: RUMBLE + 1.5 };
+  }
+  function rumble(G, t, cx, cy, P, api, then) { if (G.ph === 1) return; G.ph = 1; G.t0 = t; G.then = then; heave(G, t, cx, cy, P); api && api.sfx && api.sfx("stoneGrind"); }
+  function subside(G, t, api) { if (G.ph === 0 || G.ph === 3) return; G.ph = 3; G.t0 = t; G.hv = null; api && api.sfx && api.sfx("steam"); }
   E.levelTicks = E.levelTicks || [];
   E.levelTicks.push(function (dt, t, L, api, P) {
     if (!L.def.geyser) return;
-    const G = L.geo || (L.geo = { clock: 6, ph: 0, k: 0, u: 0, spawnT: 0, hitT: {}, spawned: [] });
-    G.clock += dt; const c = G.clock % CYCLE;
-    const ph = c < CALM ? 0 : c < CALM + RUMBLE ? 1 : 2;
-    if (ph === 2 && G.ph !== 2) { if (!G.told) { G.told = 1; L.banner = { title: "THE DEEP ERUPTS", sub: "Get clear of the geysers", t0: t }; } api && api.sfx && api.sfx("broodRoar"); }
-    G.ph = ph; G.u = ph === 0 ? c / CALM : ph === 1 ? (c - CALM) / RUMBLE : (c - CALM - RUMBLE) / ERUPT;
-    const want = ph === 2 ? 1 : ph === 1 ? 0.35 : 0; G.k += (want - G.k) * Math.min(1, dt * (ph === 2 ? 3 : 0.8));
-    if (ph >= 1) Combat.shake = Math.max(Combat.shake, ph === 1 ? 0.12 + G.u * 0.2 : 0.18 * (1 - G.u) + 0.05);
-    L.netState = Object.assign(L.netState || {}, { gp: ph, gk: Math.round(G.k * 100) / 100, gu: Math.round(G.u * 100) / 100 });
-    // erupting: the geysers scald, the vents roar, more of the brood and the wisps come out of the ground
-    if (ph === 2) {
+    const G = L.geo || (L.geo = { ph: 0, k: 0, u: 0, fog: 0, t0: 0, spawnT: 0, hitT: {}, spawned: [], zones: {} });
+    // ---- what the sections ask of the ground
+    const A = L.arenas.find((a) => a.state === "active");
+    if (A && A.breath) {
+      if (!A.hold) A.hold = (a, L2, t2) => { const nx = a.wave + 1; if (nx >= a.waves.length) return false; const want = a.breath[nx] || 0, g = L2.geo; if (!g) return false; if (want && g.ph !== 2) { if (g.ph !== 1) rumble(g, t2, (a.rect[0] + a.rect[2] + 1) * 16, (a.rect[1] + a.rect[3] + 1) * 16, P, api, 2); return true; } if (!want && (g.ph === 2 || g.ph === 1)) { subside(g, t2, api); return true; } if (!want && g.ph === 3) return true; return false; };
+    } else if (!A && (G.ph === 2 || G.ph === 1) && G.src === "arena") subside(G, t, api);
+    if (A && A.breath) G.src = "arena";
+    // her own den: the basin erupts when she burns
+    const boss = A && A.final && L.enemies.find((q) => q.type === "kanapinui" && !q.dead);
+    if (boss && boss.phase >= 2 && G.ph === 0) { rumble(G, t, boss.x, boss.y, P, api, 2); G.src = "boss"; }
+    // the zones of the basin
+    if (!A) for (const [i, z] of (L.def.breathZones || []).entries()) {
+      if (G.zones[i]) continue; const [x0, y0, x1, y1] = z.rect;
+      if (P.x > x0 * T && P.x < (x1 + 1) * T && P.y > y0 * T && P.y < (y1 + 1) * T) {
+        G.zones[i] = 1; G.src = "zone"; G.zoneEnd = z.dur ? t + RUMBLE + z.dur : 0;
+        rumble(G, t, (x0 + x1 + 1) * 16, (y0 + y1 + 1) * 16, P, api, z.dur ? 2 : 3);
+        if (z.title) say(L, t, z.title, z.sub);
+      }
+    }
+    if (G.src === "zone" && G.ph === 2 && G.zoneEnd && t > G.zoneEnd) subside(G, t, api);
+    // ---- the ground's own clock
+    const age = t - (G.t0 || 0);
+    if (G.ph === 1 && age > RUMBLE) {
+      if (G.then === 2) { G.ph = 2; G.t0 = t; if (!G.told) { G.told = 1; say(L, t, "THE DEEP ERUPTS", "Her brood burns where she passes"); } api && api.sfx && api.sfx("broodRoar"); api && api.sfx && api.sfx("geyser"); Combat.shake = Math.min(1, Combat.shake + 0.6); }
+      else { G.ph = 3; G.t0 = t; }
+    }
+    if (G.ph === 3 && age > SUBSIDE) { G.ph = 0; G.t0 = t; }
+    G.u = G.ph === 1 ? Math.min(1, age / RUMBLE) : G.ph === 3 ? Math.min(1, age / SUBSIDE) : 0;
+    const want = G.ph === 2 ? 1 : G.ph === 1 ? 0.15 + 0.35 * G.u : G.ph === 3 ? 0.5 * (1 - G.u) : 0;
+    G.k += (want - G.k) * Math.min(1, dt * (G.ph === 2 ? 2.5 : 1.2));
+    // the steam: thickens through the rumble, fills the field in the eruption, lingers long after
+    const fogWant = G.ph === 2 ? 1 : G.ph === 1 ? G.u * 0.6 : G.ph === 3 ? 0.7 * (1 - G.u) : 0;
+    G.fog += (fogWant - G.fog) * Math.min(1, dt * (fogWant > G.fog ? 0.8 : 0.25));
+    // the shaking: building through the rumble, strongest as she passes nearest, a steady tremor while it erupts
+    if (G.ph === 1) { const hp = heavePos(G, t), near = hp ? Math.max(0, 1 - Math.hypot(hp[0] - P.x, hp[1] - P.y) / 260) : 0; Combat.shake = Math.max(Combat.shake, 0.08 + G.u * 0.22 + near * 0.3); if (Math.random() < dt * 1.2) api && api.sfx && api.sfx(Math.random() < 0.5 ? "stoneGrind" : "stoneHop"); }
+    else if (G.ph === 2) { Combat.shake = Math.max(Combat.shake, 0.1); if (Math.random() < dt * 0.4) api && api.sfx && api.sfx("geyser"); }
+    // dust shaken down and pebbles hopping as she passes
+    if (G.ph === 1) { const hp = heavePos(G, t); if (hp && Math.random() < dt * 14) { const a = Math.random() * TAU, r = Math.random() * 26; VFX.billow(hp[0] + Math.cos(a) * r, hp[1] + Math.sin(a) * r * 0.6, 1, "ash", { r: 4, sp: 26, rise: 10, size: 3, grow: 5, life: 0.9, a: 0.6 }); Combat.addPart({ x: hp[0] + Math.cos(a) * r, y: hp[1] + Math.sin(a) * r * 0.6, vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 70, g: 320, life: 0.7, col: Math.random() < 0.5 ? "#2a2634" : "#8a7a6a", size: 1, kind: "debris" }); } }
+    L.netState = Object.assign(L.netState || {}, { gp: G.ph, gk: Math.round(G.k * 100) / 100, gu: Math.round(G.u * 100) / 100, gf: Math.round(G.fog * 100) / 100, hv: G.hv ? [G.hv.x0 | 0, G.hv.y0 | 0, G.hv.x1 | 0, G.hv.y1 | 0, Math.round((t - G.hv.t0) * 100) / 100, G.hv.dur] : 0 });
+    // the brood takes fire one by one as it erupts, and cools one by one after
+    for (const q of L.enemies) if (BROOD[q.type] && !q.dead) burnTick(q, dt, t, G);
+    // erupting: the geysers and vents scald in their jets; more of the brood and the wisps come out of the
+    // vents near you (fewer while an arena's own wave is out)
+    if (G.ph === 2) {
       for (const p of L.def.props) {
         if (p.k !== "geyser" && p.k !== "fumarole") continue;
-        const gx = p.x * T, gy = p.y * T, R = p.k === "geyser" ? 34 : 18, dmg = p.k === "geyser" ? 2 : 1;
+        const jet = jetOf(p, t, G); if (jet < 0.5) continue;
+        const gx = p.x * T, gy = p.y * T, R = p.k === "geyser" ? 34 : 16, dmg = p.k === "geyser" ? 2 : 1;
         for (const q of E.alive || []) { const key = (q.isRemote ? "r" + q.slot : "l") + p.x + "," + p.y; if (t - (G.hitT[key] ?? -9) < 0.9) continue; if (Math.hypot(q.x - gx, (q.y - gy) / 0.7) < R && q._api.hurt(dmg, gx, gy, "geyser")) G.hitT[key] = t; }
       }
       G.spawnT -= dt; G.spawned = G.spawned.filter((q) => !q.dead);
-      if (G.spawnT <= 0 && G.spawned.length < 4 + (E.alive || []).length) {
-        G.spawnT = 2.4;
-        const vents = L.def.props.filter((p) => (p.k === "fumarole" || p.k === "geyser") && Math.hypot(p.x * T - P.x, p.y * T - P.y) < 360);
+      const cap = A ? 2 : 4 + (E.alive || []).length;
+      if (G.spawnT <= 0 && G.spawned.length < cap) {
+        G.spawnT = A ? 4.5 : 3;
+        const vents = L.def.props.filter((p) => (p.k === "fumarole" || p.k === "geyser") && Math.hypot(p.x * T - P.x, p.y * T - P.y) < 320 && Math.hypot(p.x * T - P.x, p.y * T - P.y) > 60);
         const v = vents[(Math.random() * vents.length) | 0];
         if (v) { const kind = Math.random() < 0.5 ? "glowwisp" : "mite", n = kind === "mite" ? 2 : 1; for (let k = 0; k < n; k++) { const q = E.spawn(kind, v.x * T + (Math.random() - 0.5) * 30, v.y * T + 14 + Math.random() * 10, 0, L); if (q) { q.alerted = true; q.enter = "burst"; q.introT = 0.5; L.enemies.push(q); G.spawned.push(q); } } }
       }
     }
   });
+  // where the heave is now (her head under the ground), or null
+  function heavePos(G, t) { const h = G.hv; if (!h) return null; const u = (t - h.t0) / h.dur; if (u < 0 || u > 1) return null; const e2 = u * u * (3 - 2 * u); return [h.x0 + (h.x1 - h.x0) * e2, h.y0 + (h.y1 - h.y0) * e2, u]; }
+  R3.heavePos = heavePos;
+  // each geyser and vent erupts in bursts while the basin does (staggered, so there is always a way through)
+  function jetOf(p, t, G) {
+    if (G.ph !== 2) return 0;
+    const per = p.k === "geyser" ? 7 : 4.2, on = p.k === "geyser" ? 4 : 2.6, ph = ((t - (G.t0 || 0)) + (p.x * 0.73 + p.y * 0.41) % per) % per;
+    return ph < on ? Math.min(1, ph / 0.25, (on - ph) / 0.4) : 0;
+  }
+  R3.jetOf = jetOf;
   // the guest reads the host's mood
   E.levelApply = E.levelApply || [];
-  E.levelApply.push((L, S) => { if (!L.def.geyser || !S) return; const G = L.geo || (L.geo = { ph: 0, k: 0, u: 0 }); if (S.gp !== undefined) { G.ph = S.gp; G.k = S.gk; G.u = S.gu; } });
+  E.levelApply.push((L, S) => { if (!L.def.geyser || !S) return; const G = L.geo || (L.geo = { ph: 0, k: 0, u: 0, fog: 0 }); if (S.gp !== undefined) { if (S.gp !== G.ph) G.t0 = Combat.clock; G.ph = S.gp; G.k = S.gk; G.u = S.gu; G.fog = S.gf || 0; G.hv = S.hv ? { x0: S.hv[0], y0: S.hv[1], x1: S.hv[2], y1: S.hv[3], t0: Combat.clock - S.hv[4], dur: S.hv[5] } : null; } });
 
-  // ---- the brood burns red in the eruption, and is frenzied (faster in everything)
+  // ---- the brood burns red in the eruption, and is frenzied (faster in everything). Each one catches when
+  // its own moment comes: a flash and a burst of embers and hot steam off it; and cools after with a hiss
+  const BROOD = { mite: 1, nest: 1, broodhive: 1, kanapi: 1, glowwisp: 1 };
+  function burnTick(q, dt, t, G) {
+    const delay = ((q.id || 0) * 0.618) % 1 * 1.6, want = G.ph === 2 && t - G.t0 > delay ? 1 : G.ph === 3 && t - G.t0 > delay * 1.5 ? 0 : G.ph === 0 ? 0 : q._burn > 0.5 ? 1 : 0;
+    const was = (q._burn || 0) > 0.5; q._burn = want;
+    if (!was && want > 0.5) { VFX.billow(q.x, q.y - 8, 5, "hotsteam", { r: 6, sp: 40, rise: 30, size: 3, grow: 6, life: 0.8 }); for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; Combat.addPart({ x: q.x, y: q.y - 6, vx: Math.cos(a) * 70, vy: Math.sin(a) * 40 - 30, drag: 3, g: -20, life: 0.6, col: k % 2 ? "#ff8a3c" : "#ffd07a", size: 1, kind: "ember", glow: true }); } q._flashT = t; }
+    if (was && want < 0.5) VFX.billow(q.x, q.y - 8, 4, "steam", { r: 6, sp: 30, rise: 26, size: 3, grow: 7, life: 1.1, a: 0.7 });
+  }
   const REDS = {
     bio_teal: [[20, 4, 6], [44, 8, 10], [80, 14, 14], [130, 24, 20], [180, 40, 26], [224, 80, 40], [250, 150, 90], [255, 226, 190]],
     bio_violet: [[16, 4, 8], [40, 8, 14], [74, 12, 20], [120, 20, 28], [166, 34, 36], [210, 70, 50], [240, 130, 90], [255, 210, 180]],
@@ -150,22 +247,27 @@
     try { fn(); } finally { for (const k in REDS) { PAL.R[k] = saveR[k]; PAL.packed[k] = saveP[k]; } Level.glowAt = gl; }
   }
   R3.withRed = withRed;
-  const burning = () => { const L = Level.cur; return !!(L && L.def.geyser && L.geo && L.geo.k > 0.5); };
+  const burning = (e) => { const L = Level.cur; return !!(L && L.def.geyser && e && e._burn > 0.5); };
   for (const type of ["mite", "nest", "broodhive", "kanapi"]) {
     const d0 = E.DRAW[type], a0 = E.AI[type];
-    if (d0) E.DRAW[type] = function (e, ...rest) { if (burning()) { if (!e._red) { e._red = 1; e._fbok = 0; if (e.S) e.S.p = null; } let r; withRed(() => { r = d0.call(this, e, ...rest); }); return r; } if (e._red) { e._red = 0; if (e.S) e.S.p = null; } return d0.call(this, e, ...rest); };
-    if (a0) E.AI[type] = function (e, dt, ...rest) { return a0.call(this, e, burning() ? dt * 1.4 : dt, ...rest); };
+    if (d0) E.DRAW[type] = function (e, ctx, ox, oy, t, g, ...rest) {
+      // the flash as it catches
+      if (e._flashT && t - e._flashT < 0.35 && g) L0.glow(g, e.x - ox, e.y - oy - 6, 30, "255,140,60", 0.7 * (1 - (t - e._flashT) / 0.35));
+      if (burning(e)) { if (!e._red) { e._red = 1; e._fbok = 0; if (e.S) e.S.p = null; } let r; withRed(() => { r = d0.call(this, e, ctx, ox, oy, t, g, ...rest); }); return r; }
+      if (e._red) { e._red = 0; if (e.S) e.S.p = null; } return d0.call(this, e, ctx, ox, oy, t, g, ...rest);
+    };
+    if (a0) E.AI[type] = function (e, dt, ...rest) { return a0.call(this, e, burning(e) ? dt * 1.4 : dt, ...rest); };
   }
 
   // ================================================================== the spirit-wisp of the glowing water
   E.STATS.glowwisp = { hp: 46, r: 7, mat: "flesh", fly: true, colors: [PAL.css(PAL.R.bio_teal[6]), PAL.css(PAL.R.bio_blue[5]), PAL.css(PAL.R.bio_teal[7])] };
   E.SETUP.glowwisp = (e) => { e.S = L0.Surface(190, 190); e.y -= 14; e.hy = e.y; e.va = Math.random() * TAU; e.sc = 1; };
-  E.AI.glowwisp = function (e, dt, t, P, L, api, d, live) { e.sc = (burning() ? 1.6 + Math.sin(t * 11 + e.seed) * 0.08 : 1); return E.AI.wisp.call(this, e, burning() ? dt * 1.3 : dt, t, P, L, api, d, live); };
+  E.AI.glowwisp = function (e, dt, t, P, L, api, d, live) { const b = burning(e); e.sc += ((b ? 1.6 + Math.sin(t * 11 + e.seed) * 0.08 : 1) - (e.sc || 1)) * Math.min(1, dt * 3); return E.AI.wisp.call(this, e, b ? dt * 1.3 : dt, t, P, L, api, d, live); };
   const GLOW_FIRE = [[6, 20, 40], [30, 110, 150], [70, 200, 210], [160, 240, 236], [236, 255, 252]].map((c) => pk(c[0], c[1], c[2]));
   const GLOW_SUN = [[10, 30, 60], [24, 70, 120], [40, 120, 180], [80, 180, 220], [150, 226, 244], [210, 246, 255], [246, 255, 255]].map((c) => pk(c[0], c[1], c[2]));
   const GLOW_FIRE_R = [[6, 20, 40], [30, 110, 150], [70, 200, 210], [160, 240, 236], [236, 255, 252]];
   E.DRAW.glowwisp = function (e, ctx, ox, oy, t, g, introY, fl) {
-    const sp = PAL.packed.fire, ss = PAL.packed.sun, rf = PAL.R.fire, gl = Level.glowAt, angry = burning();
+    const sp = PAL.packed.fire, ss = PAL.packed.sun, rf = PAL.R.fire, gl = Level.glowAt, angry = burning(e);
     // its fire is the glowing water's light: the palette borrowed for its drawing
     PAL.packed.fire = angry ? GLOW_FIRE.map((c, i) => (i === 1 && Math.sin(t * 17 + e.seed) > 0.3 ? pk(150, 60, 200) : c)) : GLOW_FIRE; PAL.packed.sun = GLOW_SUN; PAL.R.fire = GLOW_FIRE_R;
     Level.glowAt = (gg, x, y, r, rgb, a) => gl(gg, x, y, r * (angry ? 1.4 : 1), angry ? "150,120,255" : "90,230,230", a);
@@ -181,36 +283,67 @@
   // ================================================================== live: the springs simmer and boil
   function springsLive(ctx, L, ox, oy, LW, LH, t) {
     const G = geo(L), boil = G.k;
-    // bubbles rising in the springs and glints sliding on them (where the view is)
+    // bubbles rising in the springs; rolling boil and white foam as the pressure builds
     const tm = L.r3 && L.r3.tm; if (!tm) return;
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T), x1 = Math.ceil((ox + LW) / T), y1 = Math.ceil((oy + LH) / T);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
       if (!Level.T_.isWet(tm.at(tx, ty))) continue;
-      const n = boil > 0.5 ? 3 : 1;
+      const n = 1 + Math.round(boil * 4);
       for (let k = 0; k < n; k++) {
-        const ph = (t * (0.6 + boil * 1.6) + H2(tx, ty, k) * 7) % 1, bx = tx * T + H2(tx, ty, k + 3) * T - ox, by = ty * T + H2(tx, ty, k + 5) * T - oy;
-        if (ph < 0.7) continue;
-        const r = (ph - 0.7) * (boil > 0.5 ? 10 : 6);
-        ctx.fillStyle = "rgba(236,252,255,0.75)"; ctx.fillRect(Math.round(bx - r), Math.round(by), Math.max(1, Math.round(r * 2)), 1); ctx.fillRect(Math.round(bx), Math.round(by - r * 0.6), 1, 1);
+        const ph = (t * (0.6 + boil * 2.2) + H2(tx, ty, k) * 7) % 1, bx = tx * T + H2(tx, ty, k + 3) * T - ox, by = ty * T + H2(tx, ty, k + 5) * T - oy;
+        if (ph < 0.65) continue;
+        const r = (ph - 0.65) * (4 + boil * 12);
+        ctx.fillStyle = boil > 0.6 && k % 2 ? "rgba(255,250,240,0.85)" : "rgba(236,252,255,0.75)"; ctx.fillRect(Math.round(bx - r), Math.round(by), Math.max(1, Math.round(r * 2)), 1); ctx.fillRect(Math.round(bx), Math.round(by - r * 0.6), 1, 1);
+        if (boil > 0.5 && ph > 0.92) { ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fillRect(Math.round(bx - 2), Math.round(by - 3), 1, 1); ctx.fillRect(Math.round(bx + 2), Math.round(by - 2), 1, 1); }
+      }
+    }
+    // her passing: the ground lifting in plates over her as she goes, the cracks behind her glowing and closing
+    const hp = heavePos(G, t), h = G.hv;
+    if (h && hp) {
+      const dx = h.x1 - h.x0, dy = h.y1 - h.y0, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx = -uy, ny = ux, back = Math.min(1, hp[2]) * l;
+      // the scar behind her: a seam of cracks, hot at first, dark as it cools
+      for (let s2 = Math.max(0, back - 220); s2 < back - 10; s2 += 2) {
+        const age = (back - s2) / 220, w = Math.sin(s2 * 0.13) * 3 + Math.sin(s2 * 0.05) * 5, X = h.x0 + ux * s2 + nx * w - ox, Y = h.y0 + uy * s2 + ny * w - oy;
+        if (X < -10 || Y < -10 || X > LW + 10 || Y > LH + 10) continue;
+        ctx.fillStyle = "#0c0a10"; ctx.fillRect(Math.round(X), Math.round(Y), 2, 1);
+        if (age < 0.6) { ctx.fillStyle = age < 0.25 ? "#ffd27a" : age < 0.45 ? "#ff7a2c" : "#a02a10"; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); }
+        if ((s2 | 0) % 14 === 0) { const ba = (H2(s2 | 0, 1, 3) - 0.5) * 2.4; for (let j = 1; j < 6; j++) { ctx.fillStyle = "#0c0a10"; ctx.fillRect(Math.round(X + Math.cos(ba + Math.atan2(ny, nx)) * j * 1.5), Math.round(Y + Math.sin(ba + Math.atan2(ny, nx)) * j), 1, 1); } }
+      }
+      // the mound over her: plates of obsidian tilted up, their lit edges, dark gaps between, a hot glow under
+      const X = hp[0] - ox, Y = hp[1] - oy;
+      if (X > -60 && Y > -60 && X < LW + 60 && Y < LH + 60) {
+        ctx.fillStyle = "rgba(255,110,40,0.35)"; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), 22, 11, 0, 0, TAU); ctx.fill();
+        for (let k = 0; k < 8; k++) {
+          // a slab of the crust tilted up over her: its lit top face (skewed by its tilt), its dark broken side
+          const a = (k / 8) * TAU + 0.4 + H2(k, 1, 5) * 0.4, r = 7 + (k % 3) * 4, lift = 2 + Math.abs(Math.sin(t * 8 + k * 1.7)) * 4 * (1 - r / 20), px = Math.round(X + Math.cos(a) * r), py = Math.round(Y + Math.sin(a) * r * 0.55 - lift);
+          const w = 5 + (k % 3) * 2, hh = 3 + (k % 2), skew = Math.cos(a) > 0 ? 1 : -1;
+          for (let rr = 0; rr < hh; rr++) { const x0 = px - (w >> 1) + Math.round(rr * 0.6 * skew); ctx.fillStyle = "#0a080e"; ctx.fillRect(x0 - 1, py + rr, w + 2, 1); ctx.fillStyle = rr === 0 ? "#56546e" : rr === 1 ? "#33313f" : "#262432"; ctx.fillRect(x0, py + rr, w - (rr === 0 ? 1 : 0), 1); }
+          const xs = px - (w >> 1) + Math.round(hh * 0.6 * skew); ctx.fillStyle = "#121018"; ctx.fillRect(xs, py + hh, w, Math.max(1, Math.round(lift))); ctx.fillStyle = "#0a080e"; ctx.fillRect(xs - 1, py + hh + Math.max(1, Math.round(lift)), w + 2, 1);
+        }
       }
     }
   }
-  // the steam: puffs from every vent and spring drifting up, thick and orange-lit when it erupts
+  // the air: steam from every vent and spring; when the field is up it fills with rolling banks of steam lit
+  // orange from below, ash and sparks rising; the light warms with the pressure
+  const BANKS = []; for (let k = 0; k < 14; k++) BANKS.push({ x: Math.random(), y: Math.random(), r: 14 + Math.random() * 16, sp: 6 + Math.random() * 10, v: k % 4 });
   function steamAir(ctx, L, ox, oy, t, LW, LH) {
-    const G = geo(L);
-    if (G.k > 0.05) { ctx.fillStyle = `rgba(255,140,70,${0.08 * G.k})`; ctx.fillRect(0, 0, LW, LH); }
+    const G = geo(L), fog = G.fog || 0;
+    if (G.k > 0.05) { ctx.fillStyle = `rgba(255,120,50,${0.1 * G.k})`; ctx.fillRect(0, 0, LW, LH); }
     for (const p of L.def.props) {
       if (p.k !== "fumarole" && p.k !== "geyser" && p.k !== "mudpot") continue;
       const X = p.x * T - ox, Y = p.y * T - oy; if (X < -120 || X > LW + 120 || Y < -200 || Y > LH + 100) continue;
-      const n = p.k === "mudpot" ? 2 : 5 + Math.round(G.k * 6);
+      const n = p.k === "mudpot" ? 2 : 3 + Math.round(G.k * 4);
       for (let k = 0; k < n; k++) {
-        const ph = (t * (0.18 + G.k * 0.4) + k / n + p.x * 0.31) % 1, rise = ph * (70 + G.k * 90), dx = Math.sin(ph * 5 + k + t * 0.6) * (6 + ph * 18), r = 4 + ph * 14;
-        ctx.globalAlpha = (0.22 + G.k * 0.2) * Math.sin(Math.PI * ph);
-        ctx.fillStyle = G.k > 0.5 ? "#f4e6dc" : "#e8f0f2";
-        for (let j = 0; j < 3; j++) { const jx = Math.round(X + dx + (j - 1) * r * 0.5), jy = Math.round(Y - 8 - rise + Math.abs(j - 1) * 2); ctx.fillRect(jx - Math.round(r / 2), jy - 2, Math.round(r), 4); }
+        const ph = (t * (0.16 + G.k * 0.3) + k / n + p.x * 0.31) % 1, rise = ph * (60 + G.k * 80), dx = Math.sin(ph * 5 + k + t * 0.6) * (6 + ph * 18);
+        VFX.puff(ctx, X + dx, Y - 10 - rise, 3 + ph * 9, G.k > 0.5 ? "hotsteam" : "steam", (0.25 + G.k * 0.2) * Math.sin(Math.PI * ph), k);
       }
     }
-    ctx.globalAlpha = 1;
+    // banks of steam drifting across the whole view (in screen space, parallax with the camera)
+    if (fog > 0.03) for (const b of BANKS) {
+      const span = LW + 120, x = (((b.x * span + t * b.sp - ox * 0.35) % span) + span) % span - 60, y = (((b.y * (LH + 80) - oy * 0.35 + Math.sin(t * 0.2 + b.v) * 10) % (LH + 80)) + LH + 80) % (LH + 80) - 40;
+      for (let j = 0; j < 3; j++) VFX.puff(ctx, x + (j - 1) * b.r * 0.9, y + (j === 1 ? -b.r * 0.3 : 0), b.r * (j === 1 ? 1.1 : 0.8), G.k > 0.4 ? "hotsteam" : "steam", 0.22 * fog, b.v + j);
+    }
+    if (G.ph === 2 && Math.random() < 0.5) Combat.addPart({ x: ox + Math.random() * LW, y: oy + LH * (0.4 + Math.random() * 0.6), vx: (Math.random() - 0.5) * 10, vy: -20 - Math.random() * 30, g: -4, life: 2 + Math.random() * 2, col: Math.random() < 0.3 ? "#ffb060" : "#6a6068", size: 1, kind: Math.random() < 0.3 ? "ember" : "debris", glow: Math.random() < 0.3 });
   }
 
   // ================================================================== props
@@ -242,8 +375,9 @@
       // the water over the vent: welling and spilling when it rumbles
       if (G.ph === 1) for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + t * 3, r = 4 + G.u * 6; ctx.fillStyle = k % 2 ? "#e8fbff" : "#7ac8e8"; ctx.fillRect(Math.round(vx + Math.cos(a) * r), Math.round(vy + Math.sin(a) * r * 0.4), 2, 1); }
       // the column: water and steam thrown up into the dark, white at its heart, a crown of spray falling back
-      if (G.ph === 2) {
-        const up = Math.min(1, G.u / 0.12), down = G.u > 0.8 ? 1 - (G.u - 0.8) / 0.2 : 1, h = 170 * up * down * (0.9 + 0.1 * Math.sin(t * 9 + seed));
+      const jet = jetOf(p, t, G);
+      if (jet > 0) {
+        const up = jet, down = 1, h = 170 * jet * (0.9 + 0.1 * Math.sin(t * 9 + seed));
         for (let s = 0; s < h; s++) {
           const yy = vy - s, w = 4 + s * 0.06 + Math.sin(s * 0.3 - t * 30) * 1.4;
           for (let o2 = -Math.ceil(w) - 1; o2 <= Math.ceil(w) + 1; o2++) {
@@ -260,20 +394,60 @@
         if (Math.random() < 0.4) Combat.addPart({ x: x + (Math.random() - 0.5) * 20, y: y - 20 - h * Math.random(), vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 40, g: 200, life: 0.8, col: "#cfeffc", size: 1, kind: "debris" });
       } else if (g) Level.glowAt(g, vx, vy, 36, "120,200,230", 0.22);
       // the ring where it will hit when it erupts (shown as it rumbles)
-      if (G.ph === 1 && Math.sin(t * 20) > 0) { ctx.strokeStyle = "rgba(255,210,160,0.8)"; ctx.beginPath(); ctx.ellipse(vx + 0.5, Math.round(y - oy) + 0.5, 34, 24, 0, 0, TAU); ctx.stroke(); }
+      const soon = (G.ph === 1 && G.u > 0.6) || (G.ph === 2 && jet === 0 && jetOf(p, t + 0.9, G) > 0);
+      if (soon) { const yy = Math.round(y - oy); ctx.fillStyle = "rgba(255,120,50,0.16)"; ctx.beginPath(); ctx.ellipse(vx, yy, 34, 24, 0, 0, TAU); ctx.fill(); for (let k = 0; k < 18; k++) { const ph = (t * 2.5 + k * 0.23) % 1, a = k * 2.399 + seed, rr = 30 * ((k * 0.37) % 1); ctx.fillStyle = ph < 0.6 ? "#fff2e0" : "#ffb070"; ctx.fillRect(Math.round(vx + Math.cos(a) * rr), Math.round(yy + Math.sin(a) * rr * 0.7 - ph * 5), ph > 0.7 ? 2 : 1, 1); } }
     };
     o.solids = [[x - 20, y - 10, x + 20, y + 2]];
   };
-  // a steam vent: a ring of yellow sulphur crust round a hole, steam always pouring from it
+  // a spouter: a small cone of beaded sinter stained with sulphur, its vent glowing in its throat. Calm, it
+  // breathes steam. As the ground rumbles it sputters (gouts of water, puffs). In the eruption it jets in bursts:
+  // a white-hot core, a sheath of churning steam rolling off it in shaded billows, scalding water thrown out
+  // and falling back in drops, a splash ring at its foot
+  function makeSpouter(v) {
+    const W = 30, H = 16, P = R3.painter(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const dx = (x + 0.5 - W / 2) / (W / 2), dy = (y + 0.5 - (H - 3)) / (H - 4), q = dx * dx + dy * dy * (dy < 0 ? 1 : 5); if (q > 1 || dy > 0.7) continue;
+      const lit = -dx * 0.6 - dy * 0.5, layer = Math.floor((y + Math.sin(x * 0.5 + v) * 1.2) / 2);
+      let c = SINTER[lit > 0.35 ? 0 : lit > -0.05 ? 1 : lit > -0.45 ? 2 : 3];
+      if (layer % 2) c = [c[0] * 0.9, c[1] * 0.88, c[2] * 0.84];
+      if ((x * 3 + y * 5) % 7 === 0 && q > 0.25) c = [c[0] * 1.06, c[1] * 1.05, c[2] * 1.02];
+      if (q < 0.45 && dy < -0.2) c = mixArr(c, [214, 180, 70], 0.55);                            // sulphur round the vent
+      else if (K.noise(x / 4 + v, y / 3) > 0.62) c = mixArr(c, MATS[2], 0.45);
+      if (q > 0.88) c = SINTER[4];
+      P.set(x, y, pk(c[0], c[1], c[2]));
+    }
+    for (let y = 2; y < 7; y++) for (let x = W / 2 - 4; x < W / 2 + 4; x++) { const q = ((x + 0.5 - W / 2) / 4) ** 2 + ((y - 4) / 2) ** 2; if (q < 1) P.set(x, y, q > 0.55 ? pk(80, 64, 50) : pk(24, 14, 14)); }
+    return P.done(true);
+  }
   PR.fumarole = (p, L, o, x, y) => {
-    o.ground = true;
+    const img = cached("spout" + ((x * 5) % 3 | 0), () => makeSpouter((x * 5) % 3)), seed = (x * 7 + y * 3) % 13;
+    const WAT = ["#20324a", "#3a6a8e", "#7ab4d4", "#bfe6f4", "#e8f8ff", "#ffffff"];
     o.draw = (ctx, ox, oy, t, g) => {
-      const X = Math.round(x - ox), Y = Math.round(y - oy), G = geo(L);
-      for (let k = 0; k < 40; k++) { const a = k * 2.4, r = 4 + (k % 7); ctx.fillStyle = k % 3 ? "#e8d060" : "#c89a40"; ctx.fillRect(Math.round(X + Math.cos(a) * r), Math.round(Y + Math.sin(a) * r * 0.5), 1, 1); }
-      ctx.fillStyle = "#1a1416"; ctx.fillRect(X - 3, Y - 1, 7, 3); ctx.fillStyle = "#3a2c28"; ctx.fillRect(X - 2, Y - 2, 5, 1);
-      if (G.ph === 2) { for (let s = 0; s < 40; s++) { const w = 1 + s * 0.12; ctx.globalAlpha = 0.6 * (1 - s / 40); ctx.fillStyle = "#f4f4f0"; ctx.fillRect(Math.round(X - w + Math.sin(s * 0.4 - t * 20)), Y - s, Math.ceil(w * 2), 1); } ctx.globalAlpha = 1; }
-      if (g) Level.glowAt(g, X, Y, 24, G.ph === 2 ? "255,170,90" : "230,210,120", 0.25);
+      const G = geo(L), X = Math.round(x - ox), Y = Math.round(y - oy), vx = X, vy = Y - 11, jet = jetOf(p, t, G);
+      ctx.drawImage(img, X - img.width / 2 + (G.ph === 1 ? Math.round(Math.sin(t * 60 + seed) * G.u) : 0), Y - img.height + 3);
+      // the glow in its throat (hotter as the ground builds)
+      ctx.fillStyle = G.k > 0.4 ? "#ff9a3c" : "#c86a2a"; ctx.fillRect(vx - 1, vy - 1, 3, 1);
+      if (G.ph === 1 || (G.ph === 2 && jet === 0)) {
+        // sputtering: a gout now and then, a puff
+        const ph = (t * (1.2 + G.k * 2) + seed * 0.1) % 1;
+        if (ph < 0.3) { const hh = Math.sin(ph / 0.3 * Math.PI) * (6 + G.k * 10); for (let j = 0; j < hh; j++) { ctx.fillStyle = WAT[j > hh - 2 ? 5 : 3]; ctx.fillRect(vx - (j < 3 ? 1 : 0), vy - j, j < 3 ? 2 : 1, 1); } }
+        if (Math.random() < 0.06 + G.k * 0.1) VFX.billow(x, y - 12, 1, "steam", { r: 2, sp: 14, rise: 26, size: 2, grow: 6, life: 0.9, a: 0.7 });
+      }
+      if (jet > 0) {
+        const hh = (42 + Math.sin(t * 11 + seed) * 4) * jet;
+        // the sheath of steam, rolling off as it climbs
+        for (let k = 0; k < 6; k++) { const ph = (t * 1.8 + k / 6) % 1, sy = vy - ph * hh * 1.2, sxw = Math.sin(ph * 6 + k + t) * (2 + ph * 7) + ph * 6; VFX.puff(ctx, vx + sxw, sy, 2 + ph * 7, "hotsteam", 0.75 * (1 - ph) * jet, k); }
+        // the core: white-hot at its heart, churning at its edges
+        for (let j = 0; j < hh; j++) { const f = j / hh, w = 1 + f * 2.2 + Math.sin(j * 0.6 - t * 30) * 0.8; ctx.fillStyle = WAT[3]; ctx.fillRect(Math.round(vx - w), vy - j, Math.round(w * 2) + 1, 1); ctx.fillStyle = f < 0.6 ? WAT[5] : WAT[4]; ctx.fillRect(Math.round(vx - w * 0.4), vy - j, Math.max(1, Math.round(w * 0.8)), 1); }
+        // water thrown out and falling back
+        for (let k = 0; k < 10; k++) { const ph = (t * 1.4 + H2(k, 1, seed)) % 1, a = (H2(k, 2, seed) - 0.5) * 2.6, hgt = hh * 0.9 * (4 * ph * (1 - ph)); VFX.drop(ctx, vx + Math.sin(a) * 26 * ph, vy - hgt + ph * 8, Math.sin(a) * 40, (ph - 0.5) * 200, WAT); }
+        // the splash ring at its foot
+        for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU, rr = 8 + ((t * 30 + k * 3) % 8); ctx.fillStyle = k % 3 ? "#dff6ff" : "#9fd8f0"; ctx.fillRect(Math.round(vx + Math.cos(a) * rr), Math.round(Y + 2 + Math.sin(a) * rr * 0.45), 1, 1); }
+        if (g) { Level.glowAt(g, vx, vy - hh * 0.4, 40, "255,220,190", 0.35 * jet); Level.glowAt(g, vx, vy, 22, "255,150,80", 0.4); }
+      } else if (G.ph === 0 && Math.random() < 0.03) VFX.billow(x, y - 12, 1, "steam", { r: 2, sp: 8, rise: 18, size: 2, grow: 5, life: 1.2, a: 0.5 });
+      if (g && jet === 0) Level.glowAt(g, vx, vy, 16, G.k > 0.4 ? "255,150,80" : "230,180,110", 0.2 + G.k * 0.2);
     };
+    o.solids = [[x - 9, y - 6, x + 9, y + 2]];
   };
   // a mud pot: grey mud plopping, rings spreading from each bubble
   PR.mudpot = (p, L, o, x, y) => {

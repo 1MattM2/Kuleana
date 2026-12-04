@@ -181,18 +181,24 @@ enemies = [
     E('nest', 78, 62.6), E('nest', 90.4, 57.2), E('nest', 84.4, 55.4), E('nest', 73, 58.8), E('kanapi', 86, 60), E('mite', 82, 58), E('mite', 79, 59), E('glowwisp', 70, 60),
 ]
 arenas = [
-    dict(title='THE BOILING FIELD', sub='Mind the geysers', rect=[30, 11, 62, 29],
+    dict(title='THE BOILING FIELD', sub='Mind the geysers', rect=[30, 11, 62, 29], breath=[0, 1, 1],
          seals=[[29.4, 15, 30.4, 20.9], [61.6, 21, 62.4, 26.9]],
          waves=[[E('glowwisp', 40, 14), E('glowwisp', 52, 14), E('mite', 36, 22), E('mite', 56, 22), E('kanapi', 46, 26, enter='burst')],
-                [E('glowwisp', 46, 22), E('kanapi', 38, 24, enter='burst'), E('kanapi', 54, 24, enter='burst'), E('mite', 42, 14), E('mite', 50, 14)]]),
-    dict(title='THE PRISMATIC SPRING', sub='Thermal sharks in the hot water', rect=[63, 21, 97, 46],
+                [E('glowwisp', 46, 22), E('kanapi', 38, 24, enter='burst'), E('kanapi', 54, 24, enter='burst'), E('mite', 42, 14), E('mite', 50, 14)],
+                [E('glowwisp', 40, 22), E('glowwisp', 52, 22), E('kanapi', 46, 14, enter='burst'), E('mite', 36, 18), E('mite', 56, 18), E('mite', 46, 26)]]),
+    dict(title='THE PRISMATIC SPRING', sub='Thermal sharks in the hot water', rect=[63, 21, 97, 46], breath=[0, 1, 1],
          seals=[[63.4, 24, 64.4, 28.9], [86.6, 46.6, 91.4, 47.4]],
          waves=[[E('tshark', 78, 34), E('tshark', 84, 33), E('glowwisp', 68, 30), E('glowwisp', 92, 36), E('mite', 74, 44)],
-                [E('tshark', 80, 34), E('glowwisp', 70, 40), E('glowwisp', 90, 30), E('kanapi', 68, 36, enter='burst'), E('kanapi', 92, 40, enter='burst'), E('mite', 80, 25)]]),
+                [E('tshark', 80, 34), E('glowwisp', 70, 40), E('glowwisp', 90, 30), E('kanapi', 68, 36, enter='burst'), E('kanapi', 92, 40, enter='burst'), E('mite', 80, 25)],
+                [E('tshark', 76, 33), E('tshark', 86, 35), E('glowwisp', 72, 26), E('kanapi', 90, 42, enter='burst'), E('mite', 68, 40), E('mite', 92, 28)]]),
     dict(title='KANAPĪ-NUI', sub='The mother of the brood', rect=[21, 50, 56, 74], final=1, unlocks='catacombs',
          seals=[[55.6, 60, 56.4, 65.9], [20.1, 74.6, 23.9, 75.4]], waves=[[E('kanapinui', 38, 62, enter='burst')]]),
 ]
-OUT['basin'] = dict(title='THE GEYSER BASIN', sub='Where the deep breathes', zone=4, level=2, hpMul=1.95, ruins='geyser', geyser=1, bg='abyss', cliff=60, wallFace=96, ivy=0, amb='ruins_halls', indoor=0,
+# where she passes beneath the basin outside the fights: the Terraces only show it (a heave, a rumble, calm
+# again); the Mud Hollows erupt for a while once you are among the pods
+breathZones = [dict(rect=[11, 8, 24, 18], dur=0, title='THE GROUND HEAVES', sub='Something vast moves beneath the basin'),
+               dict(rect=[68, 50, 98, 66], dur=40, title='SHE PASSES BENEATH', sub='The hollows begin to boil')]
+OUT['basin'] = dict(title='THE GEYSER BASIN', sub='Where the deep breathes', zone=4, level=2, hpMul=1.95, ruins='geyser', geyser=1, breathZones=breathZones, bg='abyss', cliff=60, wallFace=96, ivy=0, amb='ruins_halls', indoor=0,
                     map=[''.join(r) for r in g], spawn=spawn, props=props, enemies=enemies, arenas=arenas, nests=nests,
                     gates=[dict(x=9.5, y=1.8, to='sanctum'), dict(x=21, y=78.4, to='sanctum')])
 

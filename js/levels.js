@@ -1246,7 +1246,7 @@
       }
       if (a.state === "active" && t > (a.herdCheck || 0)) { a.herdCheck = t + 1.5; herdIn(a, L, heroes); }
       if (a.state === "active" && a.survive) { survival(a, L, t, heroes, api); continue; }
-      if (a.state === "active" && a.live.filter((e) => !e.dead).length === 0 && t > a.next) {
+      if (a.state === "active" && a.live.filter((e) => !e.dead).length === 0 && t > a.next && !(a.hold && a.hold(a, L, t))) {
         a.wave++;
         if (a.wave >= a.waves.length) {
           Level.heroes = heroes; finishArena(a, L, t, api);
