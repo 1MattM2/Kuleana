@@ -199,7 +199,8 @@
   // in battle only what's packed can be used; elsewhere, anything you carry
   Gear.battle = false;
   Gear.infinite = false;   // the test world: consumables never run out, and the market asks nothing
-  const takeFrom = (id) => { if (Gear.infinite) { if (!(S.items[id] > 0)) return false; if (Gear.battle) { const i = S.pack.indexOf(id); if (i < 0) return false; S.pack.splice(i, 1); } return true; } if (!S.items[id]) return false; if (Gear.battle) { const i = S.pack.indexOf(id); if (i < 0) return false; S.pack.splice(i, 1); } S.items[id]--; return true; };
+  const takeFrom = (id) => { if (Gear.infinite) { if (!(S.items[id] > 0) && !S.pack.includes(id)) return false; if (Gear.battle && !S.pack.includes(id)) return false; return true; }   // (the test world: used, never used up)
+   if (!S.items[id]) return false; if (Gear.battle) { const i = S.pack.indexOf(id); if (i < 0) return false; S.pack.splice(i, 1); } S.items[id]--; return true; };
   const usable = (id) => S.items[id] > 0 && (!Gear.battle || S.pack.includes(id));
   // drink a heal: the tonic first, the salve if there's no tonic or you're nearly out
   Gear.takeHeal = (hp, max) => { const useSalve = usable("salve") && (!usable("tonic") || hp <= 2 || max - hp > 6); const id = useSalve ? "salve" : usable("tonic") ? "tonic" : null; if (!id || !takeFrom(id)) return 0; Gear.changed(); return id === "salve" ? max : 4; };
