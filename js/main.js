@@ -1121,6 +1121,7 @@
   function levelInteract() {
     const L = Level.cur, T = 32;
     if (dialog) { if (pressedE) advanceDialog(); return; }
+    if (window.Story && Story.levelTick && Story.levelTick(L, player)) return;
     for (const ex of L.def.exits || []) if (player.x > ex.x0 * T && player.x < ex.x1 * T && player.y > ex.y0 * T) { if (ex.side) Dojo.arrive = ex.side; goTo(ex.to); return; }
     // Hale Koa's lecterns: call a creature, a boss, or a challenger
     for (const lc of L.lecterns || []) if (Math.hypot(player.x - lc.x, player.y - lc.y - 10) < 30) { prompt = { x: lc.x, y: lc.y - 44 }; if (pressedE) openLectern(lc.hall); return; }

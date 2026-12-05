@@ -1031,7 +1031,7 @@
     L.solids = [];
     for (const p of L.props) if (p.solids) L.solids.push(...p.solids);
     if (def.sea && !Level.netGuest) { const r = K.rng(name.length * 41 + 7); for (let k = 0, n = 0; k < 600 && n < 3; k++) { const x = r() * b.W, y = r() * b.H, i = (y | 0) * b.W + (x | 0); if (b.terr[i] !== SAND || !b.water || b.water.landDist[i] > 12 || b.water.landDist[i] < 3) continue; L.pickups.push({ x, y, t0: 0, beach: 1, shell: Gear.randomShell(r() < 0.85 ? 0 : 1) }); n++; } }
-    for (const n of L.npcs) L.solids.push([n.x - 7, n.y - 5, n.x + 7, n.y + 1]);
+    for (const n of L.npcs) if (!(n.who === "keeper" && window.Story && Story.away("keeper"))) L.solids.push([n.x - 7, n.y - 5, n.x + 7, n.y + 1]);
     L.spawn = { x: def.spawn.x * T, y: def.spawn.y * T };
     L.birds = def.bg === "valley" ? Array.from({ length: 9 }, () => ({ x: Math.random() * b.W, y: Math.random() * b.H, a: Math.random() * 6, sp: 22 + Math.random() * 12, ph: Math.random() * 6, h: def.cliff * (0.35 + Math.random() * 0.4) })) : [];
     L.air = makeAir(L);
@@ -1278,7 +1278,7 @@
     a.state = "done"; L.seals = []; api.sfx("sealDown");
     if (Level.onProgress) Level.onProgress(L);
     L.banner = { title: "THE WAY IS OPEN", t0: t };
-    if (a.unlocks || a.final) { Level.cleared.add(L.name); if (Level.onUnlock) Level.onUnlock(); }
+    if (a.unlocks || a.final) { const first = !Level.cleared.has(L.name); Level.cleared.add(L.name); if (Level.onUnlock) Level.onUnlock(); if (first && window.Story && Story.cleared) Story.cleared(L.name); }
     if (a.unlocks && !Level.unlocked.has(a.unlocks)) { Level.unlock(a.unlocks); L.banner = { title: "THE WAY IS OPEN", sub: "A new land glows on Kahu Lā's globe", t0: t }; }
     if (a.final) L.banner = { title: a.zoneDone || "ZONE 1 CLEARED", sub: a.zoneSub || "The Volcanic Highlands are at peace", t0: t };
     // the land's reward (a weapon, armour, or a captive to free) appears where the fight ended, to be taken
@@ -1551,7 +1551,7 @@
       ctx.fillStyle = "rgba(6,10,8,0.25)"; ctx.fillRect(Math.round(d.x - ox) - 1, Math.round(d.y - oy), 3, 1);
     }
   };
-  Level.drawables = function () { const L = Level.cur; return L.props.filter((p) => !p.ground).concat(L.npcs); };
+  Level.drawables = function () { const L = Level.cur; return L.props.filter((p) => !p.ground).concat(L.npcs.filter((n) => !(n.who === "keeper" && window.Story && Story.away("keeper")))); };
   // shafts of sun spilling in from above, with dust turning in them
   Level.drawLight = function (g, ox, oy, t) {
     const L = Level.cur;

@@ -454,6 +454,130 @@
     await c.say("chief", "When you're ready, come to the sea cave. Both of you. There's something there I should have shown you a long time ago.");
     await c.release(0.8); await c.bars(false);
   };
+  // ---- Section 4: Lehua out of the brood's pod; the keeper taken; the gate broken
+  Story.SCENES.freeMedic = async (c) => {
+    const p = Story.pos; c.hero(p.x - 34, p.y + 6, "side"); await c.bars(true); await c.pan(p.x, p.y - 14, 1);
+    const pod = c.actor("pod", { x: p.x, y: p.y, draw: (ctx, x, y, t, a) => { if (a.burst) return; const fake = { reward: "rescue:medic" }; Story.drawRescue(ctx, fake, x, y, t); } });
+    await c.say("narrator", "Inside the pod, a shape. A woman, curled up asleep in the resin, a lei of maile still round her neck.");
+    for (let k = 0; k < 3; k++) { c.sfx("squelch"); c.shake(0.12); await c.wait(0.5); }
+    c.do(() => { pod.burst = true; for (let j = 0; j < 24; j++) Combat.addPart({ x: p.x + (Math.random() - 0.5) * 18, y: p.y - 20 + (Math.random() - 0.5) * 24, vx: (Math.random() - 0.5) * 120, vy: -30 - Math.random() * 90, g: 260, life: 0.8, col: Math.random() < 0.5 ? "#c8a060" : "#e8d2a0", size: 2, kind: "debris" }); });
+    c.actor("medic", { who: "medic", x: p.x, y: p.y, dir: "down" }); c.sfx("splash");
+    await c.wait(0.6); c.emote("medic", "sweat", 1.4);
+    await c.say("medic", "...where... Lehua. My name is Lehua. I'm Lehua.");
+    await c.say("medic", "They kept me alive. The bat's brood. They keep their food alive so it stays fresh. I listened to it feed for days.");
+    await c.say("medic", "You're from Kuleana. I can tell by the tattoo. Is everyone... is anyone...?");
+    c.emote("hero", "heart", 1.4);
+    await c.say("medic", "Then take me home. I've been gone too long. Someone will have cut themselves on something by now.");
+    c.do(() => { set("keeperDue"); });
+    await c.walk("medic", p.x - 60, p.y + 26, 40); c.remove("medic"); c.remove("pod");
+    await c.release(0.8); await c.bars(false);
+  };
+  // arriving at the sanctum after the catacombs: the gate shatters behind you; Kahu Lā is gone
+  Story.levelTick = function (L, P) {
+    if (!window.Cine || Cine.active || G().fadeBusy() || G().test()) return false;
+    if (L.name === "sanctum" && F("keeperDue") && !F("keeperTaken")) { Story.play("keeperGone"); return true; }
+    return false;
+  };
+  Story.SCENES.keeperGone = async (c) => {
+    const gx = 14 * T, gy = 7.2 * T, k = keeperPos();
+    await c.bars(true); await c.pan(gx, gy - 20, 0.6);
+    c.sfx("stone"); c.shake(0.8); c.flash("255,200,140", 0.8);
+    c.do(() => { set("portalBroken"); set("keeperTaken"); set("keeperDue", 0); });
+    for (let j = 0; j < 40; j++) Combat.addPart({ x: gx + (Math.random() - 0.5) * 50, y: gy - 50 + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 200, vy: -50 - Math.random() * 120, g: 320, life: 1.1, col: Math.random() < 0.5 ? "#9a8a7a" : "#d8b070", size: 2, kind: "debris" });
+    await c.wait(1.2);
+    await c.say("narrator", "Behind you the Sun Gate cracks across its face with a sound like a canoe's hull splitting, and goes cold.");
+    await c.pan(k.x, k.y, 1.4);
+    const stop = c.fx((ctx, ox, oy, t) => {
+      // where he stood: his sun staff snapped in two, scorched prints far too big for a man, and a hook-shaped
+      // burn still glowing teal in the stone
+      ctx.fillStyle = "#3a2214"; ctx.save(); ctx.translate(k.x - ox - 6, k.y - oy + 4); ctx.rotate(0.4); ctx.fillRect(0, 0, 14, 2); ctx.restore(); ctx.save(); ctx.translate(k.x - ox + 8, k.y - oy + 2); ctx.rotate(-0.9); ctx.fillRect(0, 0, 10, 2); ctx.restore();
+      ctx.fillStyle = "#f2c040"; ctx.fillRect(Math.round(k.x - ox + 14), Math.round(k.y - oy - 4), 3, 3);
+      for (let j = 0; j < 5; j++) { const fx = k.x - ox + 10 + j * 22, fy = k.y - oy + 26 + (j % 2) * 8; ctx.fillStyle = "rgba(20,10,8,0.55)"; ctx.beginPath(); ctx.ellipse(fx, fy, 7, 4, 0.3, 0, TAU); ctx.fill(); }
+      const hx = k.x - ox - 30, hy = k.y - oy + 10; ctx.strokeStyle = `rgba(90,232,255,${0.5 + 0.3 * Math.sin(t * 4)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 8, 0.2, Math.PI * 1.3); ctx.lineTo(hx - 6, hy - 14); ctx.stroke();
+    });
+    await c.wait(1);
+    c.emote("hero", "!", 1.4);
+    await c.say("narrator", "Kahu Lā is gone. His staff lies snapped on the stones. Prints are burned into the floor, far too large for any man's foot, and beside them a mark like a great fishhook, still glowing.");
+    await c.say("narrator", "Something is coming for the keeper of the gate, he said. I don't know when.");
+    c.do(() => { Story.queue("homeMedic"); }); stop();
+    await c.release(1); await c.bars(false);
+  };
+  Story.SCENES.homeMedic = async (c) => {
+    const C2 = Village.CAMP; await c.bars(true);
+    const cast = [["chief", -24, 4, "right"], ["medic", 26, 6, "left"], ["builder", 4, -18, "down"], ["smith", -6, 22, "up"], ["vendor", 40, -10, "left"], ["explorer", -40, -8, "right"]];
+    for (const [w, dx, dy, d] of cast) if (w === "medic" || Village.present(w)) c.actor(w, { who: w, x: C2.x + dx, y: C2.y + dy, dir: d });
+    await c.pan(C2.x, C2.y - 4, 1.2);
+    await c.say("chief", "Lehua! Thank the gods.");
+    await c.say("medic", "Thank this one. And sit down, all of you, I want to look at your hands. Pono, what did you do to that thumb?");
+    await c.say("hero", "Kahu Lā is gone. The gate is broken.");
+    c.emote("chief", "...", 2);
+    await c.say("chief", "He knew. He told you, didn't he? Something would come for the keeper.");
+    await c.say("explorer", "Prints in the stone, you said. And a hook. A great fishhook, glowing.");
+    await c.say("chief", "The ward over Kuleana was Kahu Lā's. His line wove it, and he held it. If he's taken...");
+    await c.say("builder", "The gate I can mend. I've seen it built in the chants. But the disc won't wake for wood and stone. It needs a shard of every land: tribal, fire, life, water, storm, the glow, blood, stone.");
+    await c.say("smith", "You'll have most of those already. The rest are out there.");
+    await c.say("medic", "And when it's mended, you won't go alone again.");
+    await c.say("medic", "I've patched these people up my whole life. Pono, Kamaka, Makani, the aliʻi herself. They're braver than they know. They were only waiting for someone to stand behind them.");
+    await c.say("medic", "Take one of them with you, each time. Train them in Hale Koa's yard. If they fall, I'll put them back together.");
+    await c.say("chief", "Kū is at the mountain. I can feel him in the ground, like a drum under the floor. Every death on that island feeds him.");
+    await c.say("chief", "We go while he's still weak. Before he's finished what ʻAnāʻanā began.");
+    await c.release(1); await c.bars(false);
+    c.do(() => G().banner("COMPANIONS", "Choose one to fight beside you when you set out. Train them in Hale Koa"));
+  };
+  // Pono mends the gate: it wakes in the volcano's colours
+  Story.built = function (id) {
+    if (id === "portal") { Story.queue("gateMended"); return; }
+    const P2 = window.Village && Village.PROJECTS.find((q) => q.id === id);
+    G().banner((P2 ? P2.name : id).toUpperCase(), "Pono gets to work");
+  };
+  Story.SCENES.gateMended = async (c) => {
+    const C2 = Village.CAMP; await c.bars(true);
+    c.actor("builder", { who: "builder", x: C2.x + 20, y: C2.y, dir: "left" }); c.actor("chief", { who: "chief", x: C2.x - 22, y: C2.y + 4, dir: "right" });
+    await c.pan(C2.x, C2.y - 4, 1);
+    await c.say("builder", "It's done. The disc's set and lashed, and every shard you brought is pressed into its face.");
+    await c.say("builder", "But listen. When it woke, it didn't burn gold. It burned red. Red and black, like the mountain.");
+    await c.say("chief", "Then that's where it wants to take you. To the volcano. To him.");
+    await c.say("chief", "Kahu Lā made you able to speak to the gate. Speak to it now. The mountain's crust first: a maze of cooling rock and fire under it.");
+    await c.say("builder", "Be careful up there. The mountain is... hungry.");
+    c.do(() => { Level.unlock("crust"); set("volcanoOpen"); });
+    await c.release(0.8); await c.bars(false);
+  };
+  // after the crust: Pono, at night, at the edge of the jungle, talking to someone who isn't there
+  Story.SCENES.builderPact = async (c) => {
+    const bx = 40 * T, by = 7.2 * T; await c.bars(true);
+    c.actor("builder", { who: "builder", x: bx - 18, y: by + 10, dir: "right" });
+    const fig = c.actor("figure", { x: bx + 20, y: by + 4, h: 40, alpha: 0, draw: drawStranger });
+    await c.fade(1, 0.6); await c.pan(bx, by - 6, 0); await c.fade(0.35, 1.2, "4,6,20");
+    await c.say("narrator", "That night, past the last houses, where the jungle begins.");
+    c.do(() => { fig.alpha = 1; }); c.sfx("blink");
+    await c.say("builder", "...one of each. Like you asked. Tribal, fire, life, water, storm, glow, blood, stone. Pressed into the gate, all of them.");
+    await c.say("stranger", "So the gate is open, and the mountain is waiting. Good. You have done well, Pono.", { whisper: true });
+    await c.say("builder", "And the rest? You said that when the shards came to the mountain, you'd...");
+    await c.say("stranger", "A bargain with a god is a bargain kept. When the fire is lit on the mountain, the dead can be called back from Pō. Your Malia will come home.", { whisper: true });
+    c.emote("builder", "tear", 2);
+    await c.say("builder", "She was in the hall when it burned. I couldn't get to her. I heard her and I couldn't...");
+    await c.say("stranger", "Hush. Say nothing to the chiefess. Say nothing to the one with the spear. They wouldn't understand what it is to lose a wife.", { whisper: true });
+    c.sfx("blink"); c.flash("90,232,255", 0.5); c.do(() => { fig.alpha = 0; });
+    await c.wait(1);
+    await c.say("narrator", "Where the stranger stood, a mark glows in the sand for a moment, the shape of a great fishhook. Then it's gone.");
+    await c.fade(1, 0.8); c.do(() => { c.remove("figure"); c.remove("builder"); });
+    await c.release(0); await c.fade(0, 0.8); await c.bars(false);
+  };
+  // the stranger: a tall figure in a hooded cloak of dark kapa, a fishhook of bone at the throat, eyes of teal
+  function drawStranger(ctx, x, y, t, a) {
+    if (a.alpha <= 0) return;
+    ctx.globalAlpha = a.alpha;
+    const sw = Math.sin(t * 1.2) * 1.2;
+    ctx.fillStyle = "#0c0a14"; ctx.beginPath(); ctx.moveTo(x - 9 + sw, y); ctx.lineTo(x - 7, y - 26); ctx.lineTo(x - 5, y - 36); ctx.quadraticCurveTo(x, y - 42, x + 5, y - 36); ctx.lineTo(x + 7, y - 26); ctx.lineTo(x + 10 + sw, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#1e1a2e"; ctx.fillRect(x - 6, y - 24, 2, 22); ctx.fillStyle = "#2a2440"; ctx.fillRect(x - 2, y - 20, 1, 18);
+    ctx.fillStyle = Math.sin(t * 3) > -0.7 ? "#5ae8ff" : "#2a8aa0"; ctx.fillRect(x - 3, y - 33, 2, 1); ctx.fillRect(x + 1, y - 33, 2, 1);
+    ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - 22, 2, 0, Math.PI * 1.4); ctx.stroke();
+    ctx.globalAlpha = 1;
+    if (window.Props) Props.drawShadow(ctx, x, y, 8, 2, 0.3 * a.alpha);
+  }
+  Story.drawStranger = drawStranger;
+  Story.ON_CLEAR.crust = "builderPact";
+
   // ---- the carving in the sea cave: the chiefess tells it all, and sings the star-calling chant
   Story.caveTick = function (P) {
     if (!window.Cine || Cine.active || G().fadeBusy() || G().test()) return false;
