@@ -276,7 +276,7 @@
         const q = mates.get(id); if (q && isHere(q)) { if (m.b) Combat.unleash(q, m.w, m.a, m.b[0], m.b[1], Net.isHost()); else Combat.ghost(q, m.w, m.m, m.a, Net.isHost()); }
         break;
       }
-      case "snap": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { Enemies.applySnap(Level.cur, m.en); Level.applySnap(Level.cur, m.lvl, time); for (const k of m.sfx || []) Ambience.sfx && Ambience.sfx(k); } break;
+      case "snap": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { Enemies.applySnap(Level.cur, m.en); Level.applySnap(Level.cur, m.lvl, time); if (window.Companions && Companions.applySnap) Companions.applySnap(m.cp); for (const k of m.sfx || []) Ambience.sfx && Ambience.sfx(k); } break;
       case "scene": if (Net.isGuest()) { netGo = true; fade.dir = 0; Level.players = m.n || Net.count(); goTo(m.to); netGo = false; } break;
       case "ahu": if (Net.isGuest() && scene === "level" && Level.cur && Level.cur.name === m.lv) { player.inv = 3; fade.dir = 1; fade.to = "@ahu"; fade.from = "dead"; fade.wake = { x: m.x, y: m.y }; } break;
       case "hurt": hurtPlayer(m.d, m.x, m.y, m.s); break;
@@ -331,7 +331,7 @@
     }
     if (Net.isHost() && scene === "level" && time > netSnapT && fade.dir === 0) {
       netSnapT = time + 1 / 15;
-      Net.send({ t: "snap", lv: Level.cur.name, en: Enemies.serialize(Level.cur), lvl: Level.serialize(Level.cur), sfx: sfxQ.splice(0, 8) });
+      Net.send({ t: "snap", lv: Level.cur.name, en: Enemies.serialize(Level.cur), lvl: Level.serialize(Level.cur), sfx: sfxQ.splice(0, 8), cp: window.Companions && Companions.serialize ? Companions.serialize() : [] });
     }
     sfxQ.length = Math.min(sfxQ.length, 16);
   }

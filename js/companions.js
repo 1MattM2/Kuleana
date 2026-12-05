@@ -85,7 +85,7 @@
     if (r.item && r.item !== "charm" && Gear.count(r.item) - Gear.pack().filter((q) => q === r.item).length <= 0) r.item = null;
   };
   CP.enter = function (L) {
-    field = null; allies = [];
+    field = null; allies = []; remote = [];
     if (CP.picked()) CP.sanitize(CP.picked());
     if (!L || L.def.dojo || L.name === "sanctum" || !(window.Net && Net.isGuest()) === false) return;
     if (window.Story && Story.noCompanion && Story.noCompanion(L)) return;
@@ -236,7 +236,7 @@
     if (f.cd <= 0 && dT <= reach + 4) swing(f, T2, S);
   };
   function faceTo(f, T2) { const dx = T2.x - f.x, dy = T2.y - f.y; f.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
-  function curWeapon(f) { const r = CP.rec(f.who), id = r.weapons[f.wi % Math.max(1, r.weapons.length)] || r.weapons[0]; const W = Combat.weapons, i = W.findIndex((q) => q.id === id); f.w = Math.max(0, i); return i >= 0 ? W[i] : null; }
+  function curWeapon(f) { if (f.wid !== undefined) { const i = Combat.weapons.findIndex((q) => q.id === f.wid); return i >= 0 ? Combat.weapons[i] : null; } const r = CP.rec(f.who), id = r.weapons[f.wi % Math.max(1, r.weapons.length)] || r.weapons[0]; const W = Combat.weapons, i = W.findIndex((q) => q.id === id); f.w = Math.max(0, i); return i >= 0 ? W[i] : null; }
   // a swing: the weapon's own move, played for them (its effects, its hits) through Combat.ghost
   function swing(f, T2, S) {
     const r = CP.rec(f.who); if (!r.weapons.length) return;
@@ -379,7 +379,22 @@
     ctx.fillStyle = "#140c16"; ctx.fillRect(X - 13, cy - 1, 26, 5); ctx.fillStyle = "#4a2a34"; ctx.fillRect(X - 12, cy, 24, 3);
     ctx.fillStyle = u > 0 ? "#7cf08a" : left < 0.3 && Math.floor(t * 4) % 2 ? "#ff6a5a" : "#ffd27a"; ctx.fillRect(X - 12, cy, Math.round(24 * (u > 0 ? u : left)), 3);
   }
-  CP.drawables = function (scene) { if (scene !== "level") return []; return [field].concat(allies).filter((f) => f && !f.gone).map((f) => ({ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => withF(f, () => drawField(ctx, f, ox, oy, t)) })); };
+  // ---- co-op: the host runs everyone's companions and allies; partners see them through the snapshots
+  let remote = [];
+  CP.serialize = () => [field].concat(allies).filter((f) => f && !f.gone).map((f) => { const w = f.wid !== undefined ? null : withF(f, () => curWeapon(f)); return { who: f.who, x: Math.round(f.x), y: Math.round(f.y), d: f.dir, mv: f.moving ? 1 : 0, ph: Math.round(f.walkPh * 10) / 10, hp: f.hp, mx: f.max, dd: f.dead ? 1 : 0, iv: f.inv > 0 ? 1 : 0, ro: f.rolling ? 1 : 0, rt: f.rollT, ra: f.rollA, sg: f.state === "swing" ? 1 : 0, st: f.st, sa: f.swingA, sd: f.swingDur, cb: f.combo, sw: Math.min(9, G().time() - f.swingT), wid: w ? w.id : f.wid, ch: f.chantT > 0 ? 1 : 0, dn: f.downT, rv: f.revive }; });
+  CP.applySnap = function (list) {
+    const now = G().time(), old = new Map(remote.map((f) => [f.who, f]));
+    remote = (list || []).filter((o) => CP.ROSTER[o.who]).map((o) => {
+      const f = old.get(o.who) || { who: o.who, x: o.x, y: o.y, arrows: [], hurtT: -9 };
+      if (Math.hypot(o.x - f.x, o.y - f.y) > 80) { f.x = o.x; f.y = o.y; }
+      return Object.assign(f, { tx: o.x, ty: o.y, dir: o.d, moving: !!o.mv, walkPh: o.ph, hp: o.hp, max: o.mx, dead: !!o.dd, inv: o.iv, rolling: !!o.ro, rollT: o.rt, rollA: o.ra, state: o.sg ? "swing" : "follow", st: o.st, swingA: o.sa, swingDur: o.sd, combo: o.cb, swingT: now - o.sw, wid: o.wid, chantT: o.ch, downT: o.dn, revive: o.rv, gone: false });
+    });
+  };
+  CP.drawables = function (scene) {
+    if (scene !== "level") return [];
+    if (window.Net && Net.isGuest()) return remote.map((f) => ({ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => { const k = Math.min(1, 0.2); f.x += (f.tx - f.x) * k; f.y += (f.ty - f.y) * k; withF(f, () => drawField(ctx, f, ox, oy, t)); } }));
+    return [field].concat(allies).filter((f) => f && !f.gone).map((f) => ({ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => withF(f, () => drawField(ctx, f, ox, oy, t)) }));
+  };
   // ---- the HUD: their face and hearts under yours
   // their panel, top left under your purse (and under the co-op partners' marks): a framed portrait, their
   // health as a bar with a notch for each heart, the ability's readiness under it
