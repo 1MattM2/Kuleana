@@ -85,18 +85,38 @@
     if (r.item && r.item !== "charm" && Gear.count(r.item) - Gear.pack().filter((q) => q === r.item).length <= 0) r.item = null;
   };
   CP.enter = function (L) {
-    field = null;
+    field = null; allies = [];
     if (CP.picked()) CP.sanitize(CP.picked());
     if (!L || L.def.dojo || L.name === "sanctum" || !(window.Net && Net.isGuest()) === false) return;
     if (window.Story && Story.noCompanion && Story.noCompanion(L)) return;
     const who = CP.picked(); if (!who) return;
-    const S = CP.stats(who), r = CP.rec(who), P = G().player;
-    field = { who, x: P.x - 20, y: P.y + 6, dir: "down", moving: false, walkPh: 0, hp: S.hp, max: S.hp, dead: false, gone: false, downT: 0, isRemote: true, slot: "c", w: 0, tier: 0, dmgMul: S.dmg, inv: 0, rolling: false, rollT: 0, rollA: 0,
-      state: "follow", st: 0, target: null, cd: 1, abCd: S.cd * 0.5, combo: 0, mi: 0, wi: 0, swingT: -9, swingA: 0, swingDur: 0.3, revive: 0, hurtT: -9, chantT: 0, stuckT: 0, lastX: 0, lastY: 0, kills: 0, dealt: 0, used: false, arrows: [] };
-    field._api = { hurt: (d, sx, sy, src) => CP.hurt(d, sx, sy, src), sfx: (k) => window.Ambience && Ambience.sfx && Ambience.sfx(k) };
-    if (G().blocked(field.x, field.y)) { field.x = P.x; field.y = P.y; }
+    field = makeField(who);
+    if (G().blocked(field.x, field.y)) { field.x = G().player.x; field.y = G().player.y; }
     Gear.applyCombat && G().refreshGear && G().refreshGear();
   };
+  function makeField(who, x, y) {
+    const S = CP.stats(who), P = G().player;
+    const f = { who, x: x === undefined ? P.x - 20 : x, y: y === undefined ? P.y + 6 : y, y: P.y + 6, dir: "down", moving: false, walkPh: 0, hp: S.hp, max: S.hp, dead: false, gone: false, downT: 0, isRemote: true, slot: "c", w: 0, tier: 0, dmgMul: S.dmg, inv: 0, rolling: false, rollT: 0, rollA: 0,
+      state: "follow", st: 0, target: null, cd: 1, abCd: S.cd * 0.5, combo: 0, mi: 0, wi: 0, swingT: -9, swingA: 0, swingDur: 0.3, revive: 0, hurtT: -9, chantT: 0, stuckT: 0, lastX: 0, lastY: 0, kills: 0, dealt: 0, used: false, arrows: [] };
+    f._api = { hurt: (d, sx, sy, src) => withF(f, () => CP.hurt(d, sx, sy, src)), sfx: (k) => window.Ambience && Ambience.sfx && Ambience.sfx(k) };
+    return f;
+  }
+  // ---- allies: villagers who join a fight of the story's choosing (more than one at once; the arena of the gods).
+  // Each runs through the same brain as a companion (the code reads `field`, so it's swapped in while each thinks)
+  let allies = [];
+  function withF(f, fn) { const k = field; field = f; try { return fn(); } finally { field = k; } }
+  CP.join = function (list, o) {
+    o = o || {}; const P = G().player;
+    for (const [k, who] of list.entries()) {
+      if (allies.some((a) => a.who === who && !a.gone)) continue;
+      const r = CP.rec(who), D = CP.ROSTER[who]; if (!D.bow && D.style !== "healer" && !r.weapons.length) r.weapons = D.weapons.slice(0, 2);
+      const f = makeField(who, o.x !== undefined ? o.x + (k - (list.length - 1) / 2) * 22 : P.x - 24 + k * 24, o.y !== undefined ? o.y : P.y + 14);
+      const boost = o.boost || 1; f.hp = f.max = Math.round(f.max * boost); f.ally = 1; f.slot = "a" + k;
+      allies.push(f);
+    }
+  };
+  CP.allies = () => allies;
+  CP.dismiss = () => { allies = []; };
   CP.leave = function (cleared) {
     if (!field) return;
     const f = field, r = CP.rec(f.who);
@@ -305,8 +325,12 @@
   // ---- out of a fight (a cutscene, a menu): they stand still
   CP.idle = function () {};
   // ---------------------------------------------------------------- the frame (host): called by main.js
-  CP.tick = function (dt, t, L) { if (!field) return; CP.update(dt, t, L); tickArrows(field, dt, L); };
+  CP.tick = function (dt, t, L) {
+    if (field) { CP.update(dt, t, L); tickArrows(field, dt, L); }
+    for (const a of allies) withF(a, () => { CP.update(dt, t, L); tickArrows(a, dt, L); });
+  };
   CP.proxy = () => (field && !field.gone && !field.dead ? field : null);
+  CP.proxies = () => [field].concat(allies).filter((f) => f && !f.gone && !f.dead);
   // ---------------------------------------------------------------- drawing
   const DIRV = { down: "front", up: "back", left: "side", right: "side" };
   const flipC = new Map(); const flip = (cv) => { let r = flipC.get(cv); if (!r) { r = K.flipped(cv); flipC.set(cv, r); } return r; };
@@ -355,12 +379,17 @@
     ctx.fillStyle = "#140c16"; ctx.fillRect(X - 13, cy - 1, 26, 5); ctx.fillStyle = "#4a2a34"; ctx.fillRect(X - 12, cy, 24, 3);
     ctx.fillStyle = u > 0 ? "#7cf08a" : left < 0.3 && Math.floor(t * 4) % 2 ? "#ff6a5a" : "#ffd27a"; ctx.fillRect(X - 12, cy, Math.round(24 * (u > 0 ? u : left)), 3);
   }
-  CP.drawables = function (scene) { if (scene !== "level" || !field) return []; const f = field; return [{ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => drawField(ctx, f, ox, oy, t) }]; };
+  CP.drawables = function (scene) { if (scene !== "level") return []; return [field].concat(allies).filter((f) => f && !f.gone).map((f) => ({ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => withF(f, () => drawField(ctx, f, ox, oy, t)) })); };
   // ---- the HUD: their face and hearts under yours
   // their panel, top left under your purse (and under the co-op partners' marks): a framed portrait, their
   // health as a bar with a notch for each heart, the ability's readiness under it
   CP.hudY = 38;
   CP.hud = function (ctx, VW, VH, t) {
+    const y0 = CP.hudY; let n = 0;
+    for (const f of [field].concat(allies)) { if (!f || f.gone) continue; CP.hudY = y0 + n * 24; n++; withF(f, () => hud1(ctx, VW, VH, t)); }
+    CP.hudY = y0;
+  };
+  function hud1(ctx, VW, VH, t) {
     const f = field; if (!f || f.gone) return;
     const por = Cine.portrait(f.who), x = 4, y = CP.hudY, w = 86, h = 20;
     ctx.fillStyle = "#140c16"; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = "#5a4630"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#1e1420"; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);

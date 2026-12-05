@@ -6,10 +6,13 @@
 //                  taken one by one while you're away from the fire; your companion falls behind and is gone.
 //                  Māui shows himself in a chamber of the old ones. The Mirror, and the way on.
 //   THE ARENA      an old man in the antechamber offers to carry your burdens (walk away and he stops you:
-//                  you already knew). Your gear taken, the celestial weapon broken into three shards in his hand.
-//                  The people shelter in a nook as audience; the waves; Kamaka reforges what drops (three pieces
-//                  buy back a weapon); the rift and the Amalgam; six shards; the plasma hammer and the white
-//                  cloth; the seal that only the hammer breaks. The people stay behind with supplies.
+//                  you already knew). He takes only your sky-weapons (Starfall, Koʻi-Lua, the hammer if you have
+//                  it) and breaks them into shards: he wants a show, not a slaughter. Your people are in a nook as
+//                  his audience; Kekoa, Kawika and Pono come out onto the sand and fight beside you, Lehua throws
+//                  you gourds when you're hurt. Pieces of sky drop in the fight: talk to Kamaka and he hammers a
+//                  sky-weapon back together for every three. The rift and the Amalgam; it leaves six shards of
+//                  night: take them to Kamaka and he finishes every weapon still broken, then the plasma hammer
+//                  and the white cloth; the seal that only the hammer breaks.
 //   THE GREAT HALL the gulch, a shrine (the checkpoint), Māui in his own skin, the abyssal hall over the chasm,
 //                  Kū (the reveal: the ninth shard; Māui fed to the fire), the fight, the ending.
 (function () {
@@ -30,6 +33,7 @@
     if (!at) return out;
     for (const w of PEOPLE) {
       if (window.Cine && Cine.actors.has(w)) continue;
+      if (L.name === "arena" && window.Companions && Companions.allies && Companions.allies().some((a) => a.who === w && !a.gone)) continue;
       const p = at(w); if (!p) continue;
       const x = p[0] * T, y = p[1] * T, fx = (L.name === "labyrinth" ? 9 : 9) * T, fy = (L.name === "labyrinth" ? 7 : 24) * T, dir = Math.abs(fx - x) > Math.abs(fy - y) ? "side" : fy < y ? "back" : "front";
       out.push({ x, y, draw: (ctx, ox, oy) => { const img = Cine.frame(w, dir, 0); if (!img) return; ctx.save(); ctx.translate(Math.round(x - ox), Math.round(y - oy + Math.sin(t * 1.5 + x) * 0.4)); if (dir === "side" && fx < x) ctx.scale(-1, 1); ctx.drawImage(img, -Math.round(img.width / 2), -img.height + 2); ctx.restore(); } });
@@ -53,20 +57,20 @@
   AS.bits = [];
   // ---------------------------------------------------------------- the gear the trickster takes, and what Kamaka gives back
   const ex = () => Gear.ext();
+  // (changed after playtesting) he takes only what's made of the sky: Starfall, Koʻi-Lua, the hammer if you have it,
+  // and breaks each into shards in his hand. Your other weapons, your cloth, your talismans and your heals stay
+  const SKY = ["starfall", "lua", "hamaa"];
+  AS.SKY = SKY;
   function stealGear() {
-    const st = { weapons: [...Combat.unlocked], loadout: [...Combat.loadout], armors: [...Gear.state().armors], worn: Gear.state().worn };
-    ex().stolen = st; Combat.unlocked = new Set(["spear"]); Combat.loadout = ["spear"]; Combat.cur = Combat.indexOf("spear"); Gear.state().worn = null;
-    // the celestial weapon, broken into three shards in his hand (he keeps them)
-    if (st.weapons.includes("starfall")) { st.weapons = st.weapons.filter((w) => w !== "starfall"); ex().brokeStar = 1; }
+    const sky = [...Combat.unlocked].filter((w) => SKY.includes(w));
+    ex().stolen = { weapons: sky }; ex().bits = 0;
+    for (const w of sky) Combat.unlocked.delete(w);
+    Combat.loadout = Combat.loadout.filter((w) => !SKY.includes(w)); if (!Combat.loadout.length) { Combat.unlocked.add("spear"); Combat.loadout = ["spear"]; }
+    Combat.cur = Combat.indexOf(Combat.loadout[0]); Combat.ensureOpen && Combat.ensureOpen();
     Gear.changed(); G().refreshGear && G().refreshGear();
   }
-  function giveBack(n) {
-    const st = ex().stolen; if (!st) return [];
-    const back = st.weapons.filter((w) => !Combat.unlocked.has(w)).slice(0, n || 99);
-    for (const w of back) Combat.gain(w);
-    if (!n || back.length === 0) { st.weapons = []; for (const a of st.armors) if (!Gear.state().armors.includes(a)) Gear.state().armors.push(a); Gear.state().worn = st.worn; ex().stolen = null; }
-    Gear.changed(); G().refreshGear && G().refreshGear(); return back;
-  }
+  const stillBroken = () => ((ex().stolen && ex().stolen.weapons) || []).filter((w) => !Combat.unlocked.has(w));
+  function giveOne(w) { Combat.gain(w); if (!Combat.loadout.includes(w) && Combat.loadout.length < (Combat.LOADOUT_MAX || 5)) Combat.loadout.push(w); Gear.changed(); G().refreshGear && G().refreshGear(); }
   // ---------------------------------------------------------------- each frame in the abyss
   const tick0 = Story.levelTick;
   Story.levelTick = function (L, P) {
@@ -191,33 +195,64 @@
     }
     const a = L.arenas[0];
     if (a && a.godArena && !a.hold) a.hold = (a2) => { if (a2.wave === 3 && !F("seen_rift")) { if (!Cine.active) Story.play("rift"); return true; } return false; };
-    // the pieces that drop in the fight, and Kamaka buying back your weapons with them
-    for (const e of L.enemies) if (e.dead && !e._bit && a && a.state === "active") { e._bit = 1; if (Math.random() < 0.6) AS.bits.push({ x: e.x, y: e.y, got: false }); }
-    for (const b of AS.bits) if (!b.got && Math.hypot(P.x - b.x, P.y - b.y) < 20) { b.got = true; ex().bits = (ex().bits || 0) + 1; Combat.nums.push({ x: b.x, y: b.y - 24, v: "+1 piece (" + ex().bits + ")", crit: false, t0: Combat.clock, col: "#e8b04a" }); window.Ambience && Ambience.sfx && Ambience.sfx("pickup"); }
-    const sm2 = NOOK.smith; if (ex().stolen && (ex().bits || 0) >= 3 && Math.hypot(P.x - sm2[0] * T, P.y - sm2[1] * T) < 60) {
-      ex().bits -= 3; const back = giveBack(1);
-      if (back.length) { const w = Combat.weapons[Combat.indexOf(back[0])]; say(L, "KAMAKA REFORGES " + w.name.toUpperCase(), "\"Three pieces of junk and a hot fire. Get back out there.\""); window.Ambience && Ambience.sfx && Ambience.sfx("anvil"); }
-    }
-    // after the fight: the people stay, and Lehua keeps you supplied
+    // Kekoa, Kawika and Pono out on the sand with you (once the games begin)
+    if (F("seen_arena") && !L.alliesIn && a && a.state !== "done" && window.Companions && Companions.join) { L.alliesIn = 1; Companions.join(["warrior", "explorer", "builder"], { boost: 1.8 }); }
+    // the pieces of sky that drop in the fight
+    for (const e of L.enemies) if (e.dead && !e._bit && a && a.state === "active") { e._bit = 1; if (stillBroken().length && Math.random() < 0.6) AS.bits.push({ x: e.x, y: e.y, got: false }); }
+    for (const b of AS.bits) if (!b.got && Math.hypot(P.x - b.x, P.y - b.y) < 20) { b.got = true; ex().bits = (ex().bits || 0) + 1; Combat.nums.push({ x: b.x, y: b.y - 24, v: "+1 piece of sky (" + ex().bits + ")", crit: false, t0: Combat.clock, col: "#c8b4ff" }); window.Ambience && Ambience.sfx && Ambience.sfx("pickup"); if (ex().bits === 3 && !L.bitHint) { L.bitHint = 1; say(L, "THREE PIECES OF SKY", "Take them to Kamaka in the nook"); } }
+    // the Amalgam's end: six shards of night spilled on the sand (they don't fade)
+    for (const e of L.enemies) if (e.type === "amalgam" && e.dead && !e._six) { e._six = 1; for (let k = 0; k < 6; k++) { const an = k / 6 * TAU; L.pickups.push({ x: e.x + Math.cos(an) * 34, y: e.y + Math.sin(an) * 22 - 10, t0: t, vy: -110, el: "celestial", keep: 1, six: 1 }); } }
+    if (a && a.state === "done" && !L.sixSaid && !F("hammerMade")) { L.sixSaid = 1; setTimeout(() => say(L, "SIX SHARDS OF NIGHT", "Gather them and take them to Kamaka"), 4000); }
+    // Lehua, from the nook: when you're hurt she throws you a gourd (it lands at your feet as two hearts)
+    if (a && a.state === "active" && P.hp <= P.maxHp * 0.5 && t - (L.lehuaT ?? -99) > 20) { L.lehuaT = t; const md = NOOK.medic; L.fx.push({ kind: "gourdtoss", x: md[0] * T, y: md[1] * T - 16, x2: P.x + (Math.random() - 0.5) * 20, y2: P.y + 6, t: 0, dur: 1 }); say(L, "", "Lehua throws you a gourd!"); }
+    for (const r of L.fx) if (r.kind === "gourdtoss" && r.t >= r.dur && !r.done) { r.done = 1; Level.dropBerry(r.x2 - 6, r.y2 + 10, t); Level.dropBerry(r.x2 + 6, r.y2 + 10, t); }
+    // talking to them in the nook
+    let near = null, nd = 46; for (const w of PEOPLE) { if (window.Companions && Companions.allies && Companions.allies().some((q) => q.who === w && !q.gone)) continue; const q = NOOK[w], dd = Math.hypot(P.x - q[0] * T, P.y - q[1] * T); if (dd < nd) { nd = dd; near = w; } }
+    if (near && !G().talking()) { const q = NOOK[near]; G().setPrompt(q[0] * T, q[1] * T - 36); if (G().pressedE()) { nookTalk(L, near, a); return true; } }
+    // after the fight: the seal, that only the hammer breaks
     if (a && a.state === "done") {
-      const md = NOOK.medic; if (!L.supplied && Math.hypot(P.x - md[0] * T, P.y - md[1] * T) < 60) { L.supplied = 1; const s = Gear.state(); s.items.tonic = Math.max(s.items.tonic || 0, 3); s.items.salve = Math.max(s.items.salve || 0, 1); Gear.packTidy && Gear.packTidy(true); Gear.changed(); say(L, "LEHUA FILLS YOUR PACK", "Three tonics and a salve. \"Come back to us.\""); }
-      // the seal: only the hammer breaks it
-      const seal = L.props.find((p) => p.k === "aseal" || (p.def && p.def.k === "aseal"));
       const sp = L.def.props.find((p) => p.k === "aseal");
       if (sp && !sp.broken && Math.hypot(P.x - sp.x * T, P.y - sp.y * T) < 64) {
         const wid = Combat.weapons[Combat.cur] && Combat.weapons[Combat.cur].id;
-        if (wid === "hamaa" && Combat.busy) { sp.broken = true; L.solids = L.solids.filter((b) => !b.seal); Combat.shake = 1; Combat.flash = 0.8; Combat.flashCol = "220,240,255"; for (let k = 0; k < 60; k++) Combat.addPart({ x: sp.x * T + (Math.random() - 0.5) * 50, y: sp.y * T - 28 + (Math.random() - 0.5) * 50, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 200, g: 300, life: 1, col: k % 2 ? "#8af8ee" : "#363048", size: 1 + (k % 2), kind: "debris" }); say(L, "THE SEAL BREAKS", "The way down to the great hall"); window.Ambience && Ambience.sfx && Ambience.sfx("glassBreak"); Level.unlock && Level.unlock("hall"); }
-        else if (!L.sealHint || t - L.sealHint > 6) { L.sealHint = t; say(L, "THE SEAL OF THE OLD ONES", wid === "hamaa" ? "Strike it" : "Nothing you carry will touch it. Only the hammer"); }
+        if (wid === "hamaa" && Combat.busy) { sp.broken = true; L.solids = L.solids.filter((b) => !b.seal); Combat.shake = 1; Combat.flash = 0.8; Combat.flashCol = "220,240,255"; for (let k = 0; k < 60; k++) Combat.addPart({ x: sp.x * T + (Math.random() - 0.5) * 50, y: sp.y * T - 28 + (Math.random() - 0.5) * 50, vx: (Math.random() - 0.5) * 300, vy: -Math.random() * 200, g: 300, life: 1, col: k % 2 ? "#e8ecff" : "#8a8aa0", size: 2, kind: "debris" }); window.Ambience && Ambience.sfx && Ambience.sfx("boom"); say(L, "THE SEAL BREAKS", "The way to the great hall is open"); }
+        else if (!L.sealHint || t - L.sealHint > 6) { L.sealHint = t; say(L, "THE SEAL OF THE OLD ONES", wid === "hamaa" ? "Strike it" : F("hammerMade") ? "Only the hammer: take Hāmaʻa Lā in hand" : "Nothing you carry will touch it. Kamaka can make what will"); }
       }
-      void seal;
     }
     return false;
   }
+  // what each of them says in the nook, and what Kamaka makes
+  function nookTalk(L, who, a) {
+    const done = a && a.state === "done", bits = ex().bits || 0, left = stillBroken(), sixHere = L.pickups.some((b) => b.six && !b.got), six = (Gear.state().shards.celestial || 0) >= 6 || (done && !sixHere);
+    const sayG = (lines) => G().say(NAMES[who], lines);
+    if (who === "smith") {
+      if (F("hammerMade")) return sayG(["She's the best thing I've ever made. Don't you dare lose her down there.", "The seal's north. Hit it like it owes you money."]);
+      if (done && six) return Story.play("plasmaForge");
+      if (done) return sayG(["The shards it left: six of them, out on the sand. Every one. Then we talk."]);
+      if (left.length && bits >= 3) { AS.forging = left[0]; return Story.play("kamakaForge"); }
+      if (left.length) return sayG([bits ? "That's " + bits + ". I need three pieces of sky for each weapon. Get back out there." : "Pieces of sky, kid. The things out there carry them. Three, and I'll hammer one of your weapons back together.", left.length + (left.length === 1 ? " weapon" : " weapons") + " still in pieces."]);
+      return sayG(["Everything he broke is whole. Now survive long enough to use it."]);
+    }
+    const lines = {
+      chief: done ? ["You did it. In front of all of us, you did it.", "Go north, to the seal. We'll keep the fire. We always have."] : ["He wants us to watch you die. Don't give him the satisfaction.", "The old ones built that seal at the north end. Whatever's past it is what he serves."],
+      medic: done ? ["Here. Everything I have left."] : ["When you're hurt, I'll throw you what I've got. Stay where I can see you."],
+      vendor: done ? ["I've traded with a lot of people. Never seen anyone do that. Take this; don't argue."] : ["I'd sell my stall for a bow down here. Makani the spectator. I hate it."],
+      builder: ["I let him in. Every one of those things out there is on me."], explorer: ["The flash still works. That's something."], warrior: ["Again. Always again."],
+    }[who] || ["..."];
+    sayG(lines);
+    if (done && who === "medic" && !L.supplied) { L.supplied = 1; const s2 = Gear.state(); s2.items.tonic = Math.max(s2.items.tonic || 0, 3); s2.items.salve = Math.max(s2.items.salve || 0, 1); Gear.packTidy && Gear.packTidy(true); Gear.changed(); say(L, "LEHUA FILLS YOUR PACK", "Three tonics and a salve"); }
+    if (done && who === "vendor" && !L.gifted) { L.gifted = 1; const ks = Object.keys(Gear.TALISMANS), k = ks[(Math.random() * ks.length) | 0]; Level.onItem && Level.onItem(k, G().player, G().player); }
+  }
+  // Lehua's gourd, arcing out of the nook to your feet
+  Enemies.FX.gourdtoss = { draw(ctx, r, ox, oy) {
+    if (r.t >= r.dur) return; const u = r.t / r.dur, x = r.x + (r.x2 - r.x) * u, y = r.y + (r.y2 - r.y) * u - Math.sin(u * Math.PI) * 60;
+    ctx.fillStyle = "rgba(8,6,8,0.3)"; ctx.fillRect(Math.round(r.x + (r.x2 - r.x) * u - ox) - 3, Math.round(r.y + (r.y2 - r.y) * u + 16 - oy), 6, 2);
+    ctx.fillStyle = "#6a4a22"; ctx.fillRect(Math.round(x - ox) - 3, Math.round(y - oy) - 3, 6, 6); ctx.fillStyle = "#c89a4a"; ctx.fillRect(Math.round(x - ox) - 2, Math.round(y - oy) - 3, 3, 3); ctx.fillStyle = "#3a2a14"; ctx.fillRect(Math.round(x - ox), Math.round(y - oy) - 5, 1, 2);
+  } };
   S.trapOffer = async (c) => {
     const ox2 = 40.5 * T, oy2 = 53.6 * T; await c.bars(true); await c.pan(ox2, oy2 - 20, 1);
     await c.say("oldman", "Ah. Another one, walking down into the dark with the whole world on their back.");
-    await c.say("oldman", "Look at you. Weapons, armour, shards rattling in your pack. So heavy, child. Too heavy for a place like this.");
-    await c.say("oldman", "Let an old man carry them a while. Rest your arms. I'll keep them safe. I promise.");
+    await c.say("oldman", "Look at you. And what's that on your back? Weapons made of the sky itself. Starlight in your hands, down here in the dark.");
+    await c.say("oldman", "They're too bright for a place like this, child. They draw things. Let an old man carry them a while. I'll keep them safe. I promise.");
     await c.release(0.6); await c.bars(false);
   };
   S.trapStop = async (c) => {
@@ -244,31 +279,50 @@
     c.flash("90,232,255", 0.8); c.shake(0.6);
     const maui = c.actor("maui", { id: "maui", x: ox2, y: oy2, h: 64, alpha: 1, glow: 1, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }) });
     await c.say("maui", "Thank you. Truly. You can't imagine how tiresome it is to take things from someone who's holding on.");
-    if (ex().brokeStar || true) {
+    await c.say("maui", "Oh, keep the rest. Your little spears, your cloth, your charms and berries. I want a show, not a slaughter.");
+    if ((ex().stolen && ex().stolen.weapons.length) || true) {
       const star = c.fx((ctx, ox, oy, t, gl, age) => { const X = ox2 - ox + 14, Y = oy2 - oy - 44; if (age < 1.2) { for (let k = 0; k < 20; k++) { ctx.fillStyle = "#a8c4ff"; ctx.fillRect(Math.round(X - 10 + k), Math.round(Y + Math.sin(k + t * 4)), 1, 2); } } else for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + t; ctx.fillStyle = "#e8f0ff"; ctx.fillRect(Math.round(X + Math.cos(a) * 8) - 1, Math.round(Y + Math.sin(a) * 5) - 2, 3, 4); } });
-      await c.say("maui", "And this. Hōkū's weapon, made of the sky's own shards. Let's see what's inside it.");
+      await c.say("maui", "But these. Made of the sky's own shards. Let's see what's inside them.");
       c.sfx("glassBreak"); c.flash("200,220,255", 0.6); await c.wait(1.4);
-      await c.say("maui", "Three shards. Only three. Not the one he's looking for, then. Still. He'll want them.");
+      await c.say("maui", "Shards, and pieces of shards. Not the one he's looking for. Still. Let's scatter them about. It'll give you something to play for.");
       star();
     }
     await c.say("maui", "Go on through. Your people are waiting. Everyone is so looking forward to this.");
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; await c.wait(0.04); }
     c.remove("maui"); await c.release(0.6); await c.bars(false);
-    c.do(() => G().banner("EVERYTHING YOU CARRIED IS GONE", "A plain spear in your hand. That's all"));
+    c.do(() => G().banner("YOUR SKY-WEAPONS ARE BROKEN", "He left you the rest. He wants a show"));
   };
   S.arena = async (c) => {
-    const P0 = G().player; await c.bars(true); await c.pan(40 * T, 27 * T, 1.2);
+    await c.bars(true); await c.pan(40 * T, 27 * T, 1.2);
     const maui = c.actor("maui", { id: "maui", x: 40 * T, y: 9 * T, h: 64, alpha: 1, glow: 0.5, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: 1, scale: 1.2 }) });
     await c.pan(10 * T, 26 * T, 1.4);
     c.emote("chief", "!", 1.2); c.emote("medic", "tear", 1.6);
     await c.say("narrator", "In a nook in the arena wall, by a little fire, all of them. Makani, Kamaka, Lehua, Pono, the chiefess. Kawika and Kekoa, bruised. Alive.");
-    await c.say("smith", "Kid! Whatever falls in that arena, bring it to me. I've got a fire and a stone and two good hands.");
+    await c.say("smith", "Kid! He broke your sky-weapons, didn't he. Every piece of sky that falls out there, bring it to me. Three pieces and I'll hammer one back together.");
+    c.emote("warrior", "anger", 1.2);
+    await c.say("warrior", "And we're not sitting in a hole watching. Kawika. Pono. Up.");
+    await c.say("builder", "I let him in. The least I can do is help throw him out.");
+    await c.say("explorer", "My camera's in pieces, but the flash still works. That'll do.");
+    await c.say("medic", "Go. I'll throw you what I've got from here. Don't make me come out there.");
     await c.pan(40 * T, 12 * T, 1.2);
-    await c.say("maui", "The audience is seated! Welcome, welcome, to the Arena of the Gods!", { shout: true });
-    await c.say("maui", "One mortal. No weapons to speak of. Wave after wave of the worst things I could find under this island. Let's see how long kuleana lasts.");
+    await c.say("maui", "Oh, they want to play too! Wonderful. The more on the sand, the better the show.", { shout: true });
+    await c.say("maui", "Welcome, welcome, to the Arena of the Gods! Wave after wave of the worst things I could find under this island. Begin!", { shout: true });
     c.do(() => { maui.glow = 1; }); c.sfx("warcry");
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; await c.wait(0.03); }
     c.remove("maui"); await c.release(0.6); await c.bars(false);
+    c.do(() => G().banner("KEKOA, KAWIKA AND PONO FIGHT WITH YOU", "If one falls, hold E beside them to lift them"));
+  };
+  // ---- Kamaka hammers one sky-weapon back together from three pieces
+  S.kamakaForge = async (c) => {
+    const sx = NOOK.smith[0] * T, sy = NOOK.smith[1] * T, w = AS.forging, W2 = Combat.weapons[Combat.indexOf(w)], name = W2 ? W2.name : w;
+    c.hero(sx + 30, sy + 6, "side"); await c.bars(true); await c.pan(sx, sy - 16, 0.6);
+    await c.say("smith", ["Three pieces. Let's see what they remember.", "Give them here. Hold the light steady.", "Three more. Good. Watch your fingers."][(ex().forged || 0) % 3]);
+    const fx = c.fx((ctx, ox, oy) => { for (let k = 0; k < 10; k++) { const an = Math.random() * TAU; ctx.fillStyle = k % 2 ? "#ffffff" : "#c8b4ff"; ctx.fillRect(Math.round(sx - ox + 6 + Math.cos(an) * 9 * Math.random()), Math.round(sy - oy - 10 + Math.sin(an) * 6 * Math.random()), 1, 1); } });
+    for (let k = 0; k < 3; k++) { c.sfx("anvil"); c.flash("220,210,255", 0.25); c.shake(0.15); await c.wait(0.45); }
+    fx(); c.do(() => { ex().bits = Math.max(0, (ex().bits || 0) - 3); ex().forged = (ex().forged || 0) + 1; giveOne(w); });
+    await c.say("smith", name + ". Whole again. Get back out there.");
+    await c.release(0.5); await c.bars(false);
+    c.do(() => G().banner("KAMAKA REFORGES " + name.toUpperCase(), stillBroken().length ? stillBroken().length + " still in pieces" : "Everything he broke is whole"));
   };
   S.rift = async (c) => {
     const cx = 40 * T, cy = 24 * T; await c.bars(true); await c.pan(cx, cy - 20, 1);
@@ -280,26 +334,45 @@
     c.flash("200,180,255", 1); c.shake(1); await c.wait(1);
     rift(); await c.release(0.6); await c.bars(false);
   };
-  Story.ON_CLEAR.arena = "plasmaForge";
+  // (the hammer is made when you bring Kamaka the six shards and talk to him: nothing plays on its own)
   // the arena's and the hall's endings play right there, a moment after the last blow
   const cleared1 = Story.cleared;
   Story.cleared = function (name) { if (name === "arena" || name === "hall") return; cleared1(name); };
-  Story.BOSS_DOWN.arena = "plasmaForge"; Story.BOSS_DOWN.hall = "ending";
+  delete Story.BOSS_DOWN.arena; Story.BOSS_DOWN.hall = "ending";
   S.plasmaForge = async (c) => {
     const sx = NOOK.smith[0] * T, sy = NOOK.smith[1] * T; c.hero(sx + 30, sy + 6, "side"); await c.bars(true); await c.pan(sx, sy - 20, 1);
-    await c.say("smith", "Six shards of night. Bring them here. All of them.");
+    const sparks = () => c.fx((ctx, ox, oy) => { for (let k = 0; k < 12; k++) { const a = Math.random() * TAU; ctx.fillStyle = k % 2 ? "#ffffff" : "#c8d4ff"; ctx.fillRect(Math.round(sx - ox + Math.cos(a) * 10 * Math.random()), Math.round(sy - oy - 12 + Math.sin(a) * 8 * Math.random()), 1, 1); } });
+    await c.say("smith", "Six shards of night. Put them on the stone. All of them.");
+    const left = stillBroken();
+    if (left.length) {
+      await c.say("smith", "But first, what's yours. A smith finishes the old work before he starts anything new.");
+      for (const w of left) { const W2 = Combat.weapons[Combat.indexOf(w)], st = sparks(); for (let k = 0; k < 3; k++) { c.sfx("anvil"); c.flash("220,210,255", 0.25); await c.wait(0.4); } st(); c.do(() => giveOne(w)); await c.say("smith", (W2 ? W2.name : w) + ". Whole again."); }
+    }
     await c.say("smith", "Every smith on this island learns one thing their master won't let them make. Mine was a hammer. A plasma hammer. She said it'd break things that should stay whole.");
     await c.say("smith", "Well. Something needs breaking.");
     c.sfx("anvil"); c.shake(0.3);
-    const forge = c.fx((ctx, ox, oy, t, gl, age) => { for (let k = 0; k < 12; k++) { const a = Math.random() * TAU; ctx.fillStyle = k % 2 ? "#ffffff" : "#c8d4ff"; ctx.fillRect(Math.round(sx - ox + Math.cos(a) * 10 * Math.random()), Math.round(sy - oy - 12 + Math.sin(a) * 8 * Math.random()), 1, 1); } });
+    const forge = sparks();
     for (let k = 0; k < 5; k++) { c.sfx("anvil"); c.flash("220,230,255", 0.3); await c.wait(0.5); }
     forge();
-    c.do(() => { const s = Gear.state(); s.shards.celestial = Math.max(0, (s.shards.celestial || 0) - 6); Combat.gain("hamaa"); if (!s.armors.includes("cloth_plasma")) s.armors.push("cloth_plasma"); giveBack(0); Gear.changed(); G().refreshGear && G().refreshGear(); });
+    c.do(() => { const s2 = Gear.state(); s2.shards.celestial = Math.max(0, (s2.shards.celestial || 0) - 6); for (const b of Level.cur.pickups) if (b.six) b.got = true; giveOne("hamaa"); if (!s2.armors.includes("cloth_plasma")) s2.armors.push("cloth_plasma"); ex().stolen = null; set("hammerMade"); Gear.changed(); G().refreshGear && G().refreshGear(); });
     await c.say("smith", "Hāmaʻa Lā. And Lehua's been weaving the whole time: white cloth, the same light in it. Put it on.");
-    await c.say("medic", "Everything he took is back in your pack. Kamaka went through the scraps for every last piece.");
-    await c.say("chief", "The seal at the north end. Only that hammer will open it. We'll stay here and keep the fire, and keep you supplied. Go.");
+    await c.say("medic", "We'll stay here and keep the fire. Come and see me before you go; I've saved what I could.");
+    await c.say("chief", "The seal at the north end. Only that hammer will open it. Go.");
     await c.release(0.6); await c.bars(false);
-    c.do(() => G().banner("HĀMAʻA LĀ AND THE KEA CLOTH", "Your gear is returned. The seal waits, north"));
+    c.do(() => G().banner("HĀMAʻA LĀ AND THE KEA CLOTH", "The seal waits, north. Strike it with the hammer"));
+  };
+  // ---- the test world (only): straight to any land of Section 6, its story set up for it
+  Story.testS6 = function (name) {
+    if (!G().test()) return;
+    set("fallen"); set("summitDone"); window.Village && Village.reset && Village.reset();
+    const LAB = ["seen_pitArrive", "scoutsOut", "seen_mauiChamber"].concat(PEOPLE.map((w) => "taken_" + w));
+    const ARE = ["trapSprung", "seen_trapOffer", "seen_trapStop", "seen_trapTake", "seen_arena", "seen_rift", "seen_plasmaForge", "seen_kamakaForge", "hammerMade"];
+    const HALL = ["seen_demigod", "seen_mauiFlees", "seen_ku", "seen_ending"];
+    for (const k of HALL) set(k, 0);
+    if (name === "labyrinth") for (const k of LAB.concat(ARE)) set(k, 0);
+    if (name === "arena") { for (const k of LAB) set(k, 1); for (const k of ARE) set(k, 0); ex().stolen = null; ex().bits = 0; ex().forged = 0; for (const w of SKY.slice(0, 2)) Combat.unlocked.add(w); }
+    if (name === "hall") { for (const k of LAB.concat(ARE)) set(k, 1); ex().stolen = null; Combat.gain("hamaa"); const s2 = Gear.state(); if (!s2.armors.includes("cloth_plasma")) s2.armors.push("cloth_plasma"); }
+    AS.bits = []; Gear.changed(); Level.unlock(name); G().goTo(name);
   };
   // ---- the great hall
   function hallTick(L, P, t) {

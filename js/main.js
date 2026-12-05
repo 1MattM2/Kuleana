@@ -917,6 +917,12 @@
     if (scene !== "level") return;
     const x = d.type === "vine" ? d.rx : d.x, y = d.type === "vine" ? d.ry : d.y;
     if (d.type === "brute") { Level.dropBerry(x - 10, y, time); Level.dropBerry(x + 10, y, time); }     // a tiki brute always leaves two hearts
+    else if (Level.cur && Level.cur.def.zone === 6) {
+      // (the abyss is fought with less than you're used to) every creature leaves a heart, often two, and now and
+      // then one of the talismans it was carrying
+      Level.dropBerry(x - 5, y, time); if (Math.random() < (d.boss ? 1 : 0.4)) Level.dropBerry(x + 6, y, time);
+      if (Math.random() < (d.boss ? 1 : 0.07) && Level.dropItem) { const ks = Object.keys(Gear.TALISMANS); Level.dropItem(x, y + 4, ks[(Math.random() * ks.length) | 0], time); }
+    }
     else if (d.type !== "runner" && d.type !== "rayling" && Math.random() < (d.boss ? 1 : 0.4)) Level.dropBerry(x, y, time);
     // creatures of an element sometimes leave a shard of it
     const el = Gear.ELEMENT_OF[d.type]; if (el && Math.random() < Gear.dropChance()) Level.dropShard(x + 8, y, el, time);
@@ -1266,8 +1272,12 @@
           { name: "Where should the sun take you?", sub: "The sun gate's map of the lands", k: "globe" },
           fl ? { name: "Undo the fall of Kuleana", sub: "The village stands again and the gorge closes; the scenes can play again", k: "unfall" }
              : { name: "The fall of Kuleana (Section 6)", sub: "With its scenes: the summit, the keeper taken, the ward broken, home to the gorge", k: "fall" },
-        ].concat(fl ? [] : [{ name: "The fall of Kuleana, at once", sub: "No scenes: the village falls and the gorge opens now", k: "fallNow" }]),
-        (it) => { if (it.k === "globe") { Level.portalUnlocked = true; openGlobe(); } else if (it.k === "unfall") Story.testUnfall(); else Story.testFall(it.k === "fallNow"); });
+        ].concat(fl ? [] : [{ name: "The fall of Kuleana, at once", sub: "No scenes: the village falls and the gorge opens now", k: "fallNow" }])
+         .concat(Story.testS6 ? [
+          { name: "Section 6: The Labyrinth Below", sub: "Down the gorge, from the start (its story fresh)", k: "s6:labyrinth" },
+          { name: "Section 6: The Arena of the Gods", sub: "From the old man in the antechamber (the trap, the games, the forge)", k: "s6:arena" },
+          { name: "Section 6: The Great Hall", sub: "Past the arena, the hammer in hand (the trickster, then Kū)", k: "s6:hall" }] : []),
+        (it) => { if (it.k === "globe") { Level.portalUnlocked = true; openGlobe(); } else if (it.k === "unfall") Story.testUnfall(); else if (it.k.startsWith("s6:")) Story.testS6(it.k.slice(3)); else Story.testFall(it.k === "fallNow"); });
         return;
       }
       if (window.Story && Story.keeperTalk && Story.keeperTalk()) return;
@@ -2211,7 +2221,7 @@
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
-        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); if (window.Caches) Caches.update(gdt, time, player); if (window.Crafts) Crafts.update(gdt, player); }
+        else { const others = matesHere(), cps = window.Companions ? (Companions.proxies ? Companions.proxies() : [Companions.proxy()].filter(Boolean)) : []; Enemies.update(gdt, time, player, Level.cur, levelApi, others.concat(cps)); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); if (window.Caches) Caches.update(gdt, time, player); if (window.Crafts) Crafts.update(gdt, player); }
         if (Level.cur.banner) { banner = { title: Level.cur.banner.title, sub: Level.cur.banner.sub || "", t0: time }; if (window.Net && Net.isHost()) Net.send({ t: "banner", title: banner.title, sub: banner.sub }); Level.cur.banner = null; }
       }
     }
@@ -2374,6 +2384,8 @@
   Gear.onChange = () => { applyGear(); };
   Level.onUnlock = ((prev) => (n) => { prev && prev(n); setTimeout(() => Game.save(), 50); })(Level.onUnlock);
   // a weapon won by clearing a zone: every hero gets it
+  // a talisman a creature dropped: into your things (and into your pack, if there's room for it)
+  Level.onItem = (k, q, b) => { const S2 = Gear.state(); S2.items[k] = (S2.items[k] || 0) + 1; const pk2 = Gear.pack(); if (!pk2.includes(k) && pk2.length < Gear.PACK) pk2.push(k); Gear.changed(); const T2 = Gear.TALISMANS[k]; Combat.nums.push({ x: b.x, y: b.y - 20, v: "+" + (T2 ? T2.name : k), crit: false, t0: Combat.clock, col: T2 ? Gear.ELEMENTS[T2.el].col : "#ffffff" }); };
   Level.onReward = (r) => { for (const id of [].concat(r)) { grant(id); if (window.Net && Net.isHost()) Net.send({ t: "sync", gift: id }); } setTimeout(() => Game.save(), 50); };
   window.__kuleana = { player, cam, keys, mates, rev, ui: () => ({ globe: globe.open, prep: loadoutUI.open, shop: shopUI.open, inv: invUI.open, dialog: !!dialog, kit: false }), goTo: (s) => goTo(s), dojoCall: (h, k) => dojoCall(h, k), get scene() { return scene; } };
   boot().catch((e) => { console.error(e); document.body.insertAdjacentHTML("beforeend", `<pre style="color:#f88;position:fixed;top:0;left:0">${e.stack || e}</pre>`); });

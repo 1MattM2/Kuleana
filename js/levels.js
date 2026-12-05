@@ -1268,9 +1268,9 @@
       if (b.vy !== undefined) { b.vy += 220 * dt; b.y += b.vy * dt; if (b.vy > 0 && t - b.t0 > 0.3) { delete b.vy; onGround(b); } }
       // picked up from a generous reach, and drawn the last few pixels toward the hero
       for (const q of heroes) { const dd = Math.hypot(q.x - b.x, q.y - 8 - b.y); if (!b.got && !b.reward && !q.dead && dd < 40 && dd > 1 && b.vy === undefined) { const k = Math.min(1, dt * 6); b.x += (q.x - b.x) * k; b.y += (q.y - 8 - b.y) * k; } }
-      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.run) { Level.onRunShell && Level.onRunShell(b, q); api.sfx("pickup"); } else if (b.shell) api.shell(b.shell, q); else { api.heal(2, q); api.sfx("berry"); } }
+      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.run) { Level.onRunShell && Level.onRunShell(b, q); api.sfx("pickup"); } else if (b.shell) api.shell(b.shell, q); else if (b.item) { Level.onItem ? Level.onItem(b.item, q, b) : 0; api.sfx("pickup"); } else { api.heal(2, q); api.sfx("berry"); } }
     }
-    L.pickups = L.pickups.filter((b) => !b.got && (b.beach || b.reward || t - b.t0 < (b.el || b.shell ? 90 : 40)));
+    L.pickups = L.pickups.filter((b) => !b.got && (b.beach || b.reward || b.keep || t - b.t0 < (b.el || b.shell || b.item ? 90 : 40)));
   };
   function rewards(heroes, P0, L, t) {
     const Pc = heroes.find((q) => !q.dead) || P0, nb = 3 + 2 * (heroes.length - 1);
@@ -1434,6 +1434,7 @@
   Level.dropBerry = (x, y, t) => Level.cur.pickups.push({ x, y: y - 10, t0: t, vy: -70 });
   Level.dropShard = (x, y, el, t) => Level.cur.pickups.push({ x, y: y - 10, t0: t, vy: -90, el });
   Level.dropShell = (x, y, k, t) => Level.cur.pickups.push({ x, y: y - 10, t0: t, vy: -80, shell: k });
+  Level.dropItem = (x, y, k, t) => Level.cur.pickups.push({ x, y: y - 10, t0: t, vy: -90, item: k });
   // a berry that lands in rock, a prop or over a drop rolls out to the nearest ground you can stand on
   function onGround(b) {
     const ok = (x, y) => walk(tAt(x, y + 8)) && !Level.solidAt(x, y + 8) && !Level.solidAt(x - 5, y + 8) && !Level.solidAt(x + 5, y + 8);
@@ -1491,7 +1492,7 @@
     eachBridge(ox, oy, LW, LH, (v, X, Y, tx, ty) => { const tm = L.tm, a = v === BH ? tm.at(tx, ty - 1) !== v : tm.at(tx - 1, ty) !== v, b = v === BH ? tm.at(tx, ty + 1) !== v : tm.at(tx + 1, ty) !== v; ctx.drawImage(bridgeTile(v, (tx * 7 + ty * 3) % 3, a, b), X, Y); });
     for (const v of L.vines) if (v.x > ox - 10 && v.x < ox + LW + 10 && v.y > oy - 60 && v.y < oy + LH + 10) Ruins.drawVine(ctx, v.x - ox, v.y - oy, v.len, t, v.ph);
     for (const b of L.pickups) if (b.reward) drawReward(ctx, b, b.x - ox, b.y - oy, t);
-    for (const b of L.pickups) { if (b.reward) continue; const bob = b.vy === undefined ? Math.round(Math.sin(t * 3 + b.x) * 1.5) : 0; if (b.el) drawShard(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.shell) { ctx.drawImage(Gear.shellArt(b.shell), Math.round(b.x - 8 - ox), Math.round(b.y - 12 - oy + bob)); if (Math.sin(t * 3 + b.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(b.x + 3 - ox), Math.round(b.y - 11 - oy + bob), 1, 1); } } else ctx.drawImage(Ruins.berry, Math.round(b.x - 4 - ox), Math.round(b.y - 6 - oy + bob)); }
+    for (const b of L.pickups) { if (b.reward) continue; const bob = b.vy === undefined ? Math.round(Math.sin(t * 3 + b.x) * 1.5) : 0; if (b.el) drawShard(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.item) drawTalisman(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.shell) { ctx.drawImage(Gear.shellArt(b.shell), Math.round(b.x - 8 - ox), Math.round(b.y - 12 - oy + bob)); if (Math.sin(t * 3 + b.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(b.x + 3 - ox), Math.round(b.y - 11 - oy + bob), 1, 1); } } else ctx.drawImage(Ruins.berry, Math.round(b.x - 4 - ox), Math.round(b.y - 6 - oy + bob)); }
   };
   // an elemental shard: a faceted crystal in its element's colour, turning and glinting
   // a reward floating over the ground in a column of sunlight: the weapon itself, the armour on a little
@@ -1507,6 +1508,14 @@
     else if (r.startsWith("rescue:")) { ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 3, Y - 13, 7, 22); ctx.fillStyle = "#ffd27a"; ctx.fillRect(X - 2, Y - 12, 5, 7); ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 1, Y - 10, 3, 3); ctx.fillStyle = "#e8b04a"; ctx.fillRect(X - 1, Y - 5, 3, 12); ctx.fillRect(X + 2, Y + 2, 3, 2); ctx.fillRect(X + 2, Y + 5, 2, 2); }
     else { const w = Combat.weapons.find((q) => q.id === r); if (w && w.icon) ctx.drawImage(w.icon, X - 14, Y - 16); }
     if (Math.sin(t * 5) > 0.7) { ctx.fillStyle = "#ffffff"; ctx.fillRect(X + 6, Y - 14, 1, 1); }
+  }
+  // a talisman dropped by a creature: a carved disc of stone on a cord, its element's light in the carving
+  function drawTalisman(ctx, b, x, y, t) {
+    const tl = Gear.TALISMANS[b.item], col = tl ? Gear.ELEMENTS[tl.el].col : "#e8d8b8", X = Math.round(x), Y = Math.round(y);
+    ctx.fillStyle = "rgba(8,6,10,0.35)"; ctx.fillRect(X - 4, Y + 2, 8, 2);
+    ctx.fillStyle = "#3a2a1e"; ctx.fillRect(X - 1, Y - 12, 2, 3);
+    ctx.fillStyle = "#1e1612"; ctx.fillRect(X - 5, Y - 9, 10, 10); ctx.fillStyle = "#8a7a64"; ctx.fillRect(X - 4, Y - 8, 8, 8); ctx.fillStyle = "#b8a888"; ctx.fillRect(X - 4, Y - 8, 8, 2);
+    ctx.fillStyle = col; ctx.fillRect(X - 2, Y - 6, 4, 1); ctx.fillRect(X - 1, Y - 5, 2, 3); if (Math.sin(t * 4 + x) > 0.5) { ctx.fillStyle = "#ffffff"; ctx.fillRect(X, Y - 5, 1, 1); }
   }
   function drawShard(ctx, b, x, y, t) {
     const X = Math.round(x), Y = Math.round(y - 4);
@@ -1576,7 +1585,7 @@
       for (let k = 0; k < 16; k++) { const u = ((k * 0.137 + t * 0.03) % 1), v = Math.sin(k * 7.1 + t * 0.4) * 0.45, px = x + dx * L2 * u + nx * w * v * (0.35 + u * 0.25), py = y + dy * L2 * u + ny * w * v * (0.35 + u * 0.25); g.fillStyle = `rgba(255,245,210,${0.55 * (1 - u)})`; g.fillRect(Math.round(px), Math.round(py), 1, 1); }
     }
     for (const b of L.pickups) if (b.reward) glowAt(g, b.x - ox, b.y - oy - 14, 46, "255,220,140", 0.55 + 0.15 * Math.sin(t * 2));
-    for (const b of L.pickups) if (!b.reward) glowAt(g, b.x - ox, b.y - oy - 4, b.el ? 22 : 14, b.el ? Gear.ELEMENTS[b.el].glow : b.shell ? "255,240,210" : "255,120,110", b.el ? 0.6 : b.shell ? 0.25 : 0.45);
+    for (const b of L.pickups) if (!b.reward) { const tl = b.item && Gear.TALISMANS[b.item]; glowAt(g, b.x - ox, b.y - oy - 4, b.el || tl ? 22 : 14, b.el ? Gear.ELEMENTS[b.el].glow : tl ? Gear.ELEMENTS[tl.el].glow : b.shell ? "255,240,210" : "255,120,110", b.el || tl ? 0.6 : b.shell ? 0.25 : 0.45); }
     for (const m of L.air.motes) { const x = m.x - ox, y = m.y - oy; if (x < -10 || x > 490 || y < -10 || y > 280) continue; if (Math.sin(t * (m.ember ? 6 : 1.7) + m.ph) > (m.ember ? -0.4 : 0.1)) glowAt(g, x + (m.ember ? 0 : Math.sin(t * 0.4 * m.sp + m.ph) * 10), y, m.ember ? 6 : 5, m.ember ? "255,140,60" : "255,230,140", m.ember ? 0.5 : 0.35); }
     for (const [ex, ey] of L.embers) { if (ex < ox - 30 || ex > ox + 510 || ey < oy - 30 || ey > oy + 300) continue; glowAt(g, ex - ox, ey - oy, 18, "255,110,40", 0.16 + 0.1 * Math.sin(t * 1.3 + ex * 0.1)); }
     if (L.def.ruins && window.Ruins3) Ruins3.drawLight(g, L, ox, oy, t);
