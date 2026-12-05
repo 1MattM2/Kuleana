@@ -103,7 +103,7 @@
   E.SHOT_DRAW.tooth = (ctx, s, x, y) => { const a = Math.atan2(s.vy, s.vx); for (let k = 0; k < 5; k++) { ctx.fillStyle = k < 2 ? "#ffffff" : "#e8dcc8"; ctx.fillRect(Math.round(x - Math.cos(a) * k), Math.round(y - Math.sin(a) * k), Math.max(1, 3 - (k >> 1)), Math.max(1, 3 - (k >> 1))); } };
   E.ON_DEATH.amalgam = (e) => {
     const L = Level.cur; Combat.shake = 1; if (!L) return;
-    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; L.pickups.push({ el: "celestial", x: e.x + Math.cos(a) * 40, y: e.y + Math.sin(a) * 26, t0: Combat.clock, vy: -90 }); }
+    if (!L.def.dojo) for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; L.pickups.push({ el: "celestial", x: e.x + Math.cos(a) * 40, y: e.y + Math.sin(a) * 26, t0: Combat.clock, vy: -90 }); }
     for (let k = 0; k < 120; k++) { const a = Math.random() * TAU, sp = 40 + Math.random() * 240; Combat.addPart({ x: e.x, y: e.y - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, drag: 1.4, life: 1 + Math.random() * 1.5, col: k % 3 ? "#a888ff" : k % 2 ? "#ffd870" : "#ffffff", size: k % 4 ? 1 : 2, kind: "ember", glow: true }); }
     L.banner = { title: "THE SKY FALLS QUIET", sub: "Six shards of night lie on the stone", t0: Combat.clock };
   };

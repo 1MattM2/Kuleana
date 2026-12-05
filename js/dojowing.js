@@ -129,8 +129,13 @@
     ["sentinel"], ["kahuna", "Tiki kahuna"], ["kahuli"], ["aka", "Aka, the spirit"], ["puaa"],
     ["kanapi"], ["nest"], ["mite"], ["brood", "The brood", ["nest", "mite", "mite", "kanapi"]], ["lionsmane"],
     ["glowwisp"], ["revenant"], ["scarab"], ["scarabball"], ["stalker"], ["python"], ["umbra"], ["goblinshark"], ["cursedmanta"], ["triton"], ["oarfish"],
+    // Section 5, the mountain; the Hall of Tikis; Section 6, the abyss
+    ["magmagecko"], ["gila"], ["flametiki"], ["pelican"], ["gargoyle"], ["moai"], ["aqrab"],
+    ["masked"], ["astrasentinel", "Star-touched sentinel"], ["astrakahuli", "Star-touched kāhuli"],
+    ["wallspider"], ["aikanaka"], ["voidstalker"], ["mimic"], ["hogman"], ["greenlady"],
   ];
-  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"], ["kanapinui"], ["bloodbat"], ["orrery"], ["nautilus"]];
+  const BOSSES = [["hydra"], ["hive"], ["spidercrab"], ["giantray"], ["hulinui"], ["anaana"], ["kanapinui"], ["bloodbat"], ["orrery"], ["nautilus"], ["abomination"],
+    ["gilanui"], ["phoenix"], ["mirrorgolem"], ["amalgam"], ["demigod"], ["ku"]];
   const CHALLENGERS = [
     { id: "makani", name: "Makani the merchant", weapon: "pahoa", desc: "Quick as a minnow: flurries of stabs, always slipping aside.", who: "vendor" },
     { id: "kamaka", name: "Kamaka the smith", weapon: "newa", desc: "Slow and strong: a guard you can't go through, and blows that shake the floor.", who: "smith" },
