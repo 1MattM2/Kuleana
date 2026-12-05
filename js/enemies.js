@@ -629,7 +629,7 @@
     else drawTiki(e, ctx, x, y + introY - (e.hopH || 0), t, fl, g);
     ctx.globalAlpha = 1;
     // health after being struck
-    if (e.hp < e.max && e.introT <= 0 && !(e.type === "vine" && (e.rise || 0) < 0.3)) {
+    if (e.hp < e.max && e.introT <= 0 && !e.noBar && !(e.type === "vine" && (e.rise || 0) < 0.3)) {
       const w = 18, bx = Math.round((e.type === "vine" ? e.rx - ox : x) - w / 2), by = Math.round((e.type === "vine" ? e.ry - oy - 74 : e.type === "wisp" ? y - 16 : y - (e.type === "gecko" ? 24 : 42)));
       ctx.fillStyle = css(R().obsidian[0]); ctx.fillRect(bx - 1, by - 1, w + 2, 4); ctx.fillStyle = css(R().hibiscus[0]); ctx.fillRect(bx, by, w, 2); ctx.fillStyle = css(R().hibiscus[3]); ctx.fillRect(bx, by, Math.round(w * Math.max(0, e.hp / e.max)), 2);
     }
