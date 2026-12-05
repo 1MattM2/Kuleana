@@ -62,62 +62,181 @@
   //   much longer than the lower. It feeds by throwing its jaws: they shoot out of its head on folded
   //   ligaments, needle teeth bared, snap, and slide back. Here the star has got into it: violet veins under
   //   the pink, eyes lit.
-  // FIGHT. It circles, then hangs still for a heartbeat (its head tensing, the jaws drawing back) and the jaws
-  //   SHOOT a long way out of its face; or it RUSHES in a short burst.
-  ST.goblinshark = { hp: 120, r: 11, mat: "flesh", kb: 0, noStun: true, aquatic: true, barY: 24, colors: ["#c89090", "#ff8aa8", "#6a3a4a"] };
-  E.SETUP.goblinshark = (e) => { e.va = rnd(0, TAU); e.spd = 0; e.cd = rnd(1.5, 2.5); e.hitSet = {}; e.jaw = 0; e.orb = Math.random() < 0.5 ? 1 : -1; };
+  //   Real goblin sharks hunt by electroreception: the long snout is packed with ampullae that feel the faint
+  //   fields of living things in the dark. Then the jaws are slung out of the head on elastic ligaments
+  //   faster than the eye can follow (the fastest jaw protrusion of any shark).
+  // FIGHT (each attack: what it tests / telegraph / action / opening):
+  //   SENSE + SLINGSHOT (reading a line): the ampullae along its snout light up one by one, and wavering lines
+  //     of its electric sense reach through the water to you, bowed like a field between two poles; they pull
+  //     straight and lock (a ring tightens on the floor where you are going). It hurls itself along the line
+  //     with its jaws catapulted out at the end, a long reach, tearing a wake of cavitation bubbles behind
+  //     it. Sidestep the locked line. OPENING: its jaws hang out slack and it drifts, dazed (takes ×1.5).
+  //   FADE (watching your back): it sinks into the murk until only the faint lights of its snout show,
+  //     glides round behind you, senses again (quicker) and slings.
+  //   FRENZY (spacing): too close, it twists and snaps three times in a rolling arc, each bite leaving a
+  //     crescent of torn water and a pink cloud. Back off, or dodge through.
+  ST.goblinshark = { hp: 130, r: 11, mat: "flesh", kb: 0, noStun: true, aquatic: true, barY: 24, colors: ["#c89090", "#ff8aa8", "#6a3a4a"] };
+  E.SETUP.goblinshark = (e) => { e.va = rnd(0, TAU); e.spd = 0; e.cd = rnd(1.5, 2.5); e.hitSet = {}; e.jaw = 0; e.orb = Math.random() < 0.5 ? 1 : -1; e.fade = 0; e.amp = 0; e.fades = 0; };
+  const GOB_AMP = 0.55;      // how long the field takes to lock
   AI.goblinshark = function (e, dt, t, P, L, api, d) {
-    const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x); e.cd -= dt; e.moving = false; e.jaw = Math.max(0, e.jaw - dt * 3);
+    const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x); e.cd -= dt; e.moving = false;
+    e.armor = st === "hang" ? 1.5 : 1;
+    if (st !== "jaws" && st !== "hang" && st !== "frenzy") e.jaw = Math.max(0, e.jaw - dt * 3);
+    if (st !== "fade") e.fade = Math.max(0, e.fade - dt * 2.5);
+    if (st !== "sense") e.amp = Math.max(0, e.amp - dt * 3);
     if (!e.alerted) { swimTo(e, e.x + Math.cos(e.va + Math.sin(t * 0.3 + e.seed)) * 50, e.y + Math.sin(e.va + Math.sin(t * 0.3 + e.seed)) * 50, 30, 0.8, dt); trail(e, 3, 30); return; }
+    const sling = (quick) => { e.state = "sense"; e.st = quick ? 0.25 : 0; e.hitSet = {}; sfx(api, "zap"); };
     if (st === "idle" || st === "circle") {
-      e.state = "circle"; const a = toP + Math.PI + e.orb * 1.2, R = 76; swimTo(e, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R * 0.8, 70, 2.4, dt);
-      if (e.cd <= 0 && d < 140) { if (Math.random() < 0.65) { e.state = "tense"; e.st = 0; e.aim = toP; sfx(api, "mooHiss"); } else { e.state = "rush"; e.st = 0; e.aim = toP; e.hitSet = {}; sfx(api, "splash"); } }
-    } else if (st === "tense") {
-      // it turns its head to you and goes still: the jaws drawing back into its head
-      e.spd *= Math.exp(-dt * 6); e.va += angDiff(toP, e.va) * Math.min(1, dt * 6); e.aim = e.va;
-      if (u > 0.5) { e.state = "jaws"; e.st = 0; e.hitSet = {}; sfx(api, "bite"); }
+      e.state = "circle"; const a = toP + Math.PI + e.orb * 1.2, R = 96; swimTo(e, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R * 0.8, 70, 2.4, dt);
+      if (e.cd <= 0) {
+        if (d < 56) { e.state = "frenzy"; e.st = 0; e.bites = 0; e.hitSet = {}; e.aim = toP; sfx(api, "mooHiss"); }
+        else if (d < 190 && (e.fades > 0 || Math.random() < 0.68)) { e.fades = 0; sling(false); }
+        else { e.state = "fade"; e.st = 0; e.fades = 1; sfx(api, "water"); }
+      }
+    } else if (st === "sense") {
+      // it hangs in the water, head on to you, the ampullae lighting from the tip back; the field reaches out
+      e.spd *= Math.exp(-dt * 6); const lead = 0.28, tx = P.x + (P.vx || 0) * lead, ty = P.y + (P.vy || 0) * lead;
+      if (u < GOB_AMP) { e.aim = Math.atan2(ty - e.y, tx - e.x); e.lx = tx; e.ly = ty; }
+      e.va += angDiff(e.aim, e.va) * Math.min(1, dt * 8); e.amp = Math.min(1, u / GOB_AMP);
+      if (!e.fieldOn) { e.fieldOn = 1; L.fx.push({ kind: "efield", x: e.x + Math.cos(e.aim) * 12, y: e.y + Math.sin(e.aim) * 9, x2: tx, y2: ty, t: 0, dur: GOB_AMP + 0.35 - u, owner: e.id }); }
+      if (u > GOB_AMP + 0.32) { e.fieldOn = 0; e.state = "jaws"; e.st = 0; e.sx = e.x; e.sy = e.y; sfx(api, "bite"); }
     } else if (st === "jaws") {
-      // out: 34px ahead of the snout in a tenth of a second; held; back
-      e.jaw = u < 0.1 ? u / 0.1 : u < 0.3 ? 1 : Math.max(0, 1 - (u - 0.3) / 0.25);
-      if (u > 0.06 && u < 0.3) hitAny(e, e.x + Math.cos(e.aim) * (16 + 30 * e.jaw), e.y + Math.sin(e.aim) * (12 + 24 * e.jaw) - 4, 13, 2, e.hitSet, "bite");
-      if (u > 0.6) { e.state = "circle"; e.st = 0; e.cd = rnd(1.6, 2.4); }
-    } else if (st === "rush") {
-      e.va += angDiff(e.aim, e.va) * Math.min(1, dt * 8); e.spd = 230 * (1 - sm(u / 0.5)); const nx = e.x + Math.cos(e.va) * e.spd * dt, ny = e.y + Math.sin(e.va) * e.spd * dt; if (swimOK(nx, ny)) { e.x = nx; e.y = ny; }
-      hitAny(e, e.x + Math.cos(e.va) * 14, e.y + Math.sin(e.va) * 10 - 4, 13, 2, e.hitSet, "ram");
-      if (u > 0.55) { e.state = "circle"; e.st = 0; e.cd = rnd(1.2, 2); }
+      // flung along the line: the body for a fifth of a second, the jaws thrown out at the end of it
+      if (u < 0.2) { const sp = 360 * (1 - u / 0.25), nx = e.x + Math.cos(e.aim) * sp * dt, ny = e.y + Math.sin(e.aim) * sp * dt; e.va = e.aim; if (swimOK(nx, ny)) { e.x = nx; e.y = ny; e.moving = true; } }
+      e.jaw = u < 0.12 ? 0 : u < 0.2 ? (u - 0.12) / 0.08 : 1;
+      hitAny(e, e.x + Math.cos(e.aim) * (14 + 30 * e.jaw), e.y + Math.sin(e.aim) * (10 + 22 * e.jaw) - 4, 14, 2, e.hitSet, "bite");
+      if (u > 0.22) { L.fx.push({ kind: "suckwake", x: e.sx, y: e.sy, x2: e.x + Math.cos(e.aim) * 40, y2: e.y + Math.sin(e.aim) * 30, t: 0, dur: 1.1 }); e.state = "hang"; e.st = 0; Combat.shake = Math.min(1, Combat.shake + 0.15); }
+    } else if (st === "hang") {
+      // spent: the jaws hang out of its face, it drifts on, rolling a little; then the ligaments haul them in
+      e.jaw = u < 0.7 ? 1 - u * 0.15 : Math.max(0, 0.9 * (1 - (u - 0.7) / 0.25)); e.spd = 26 * (1 - u); swimTo(e, e.x + Math.cos(e.va) * 30, e.y + Math.sin(e.va) * 30, e.spd, 0.3, dt);
+      if (u > 0.95) { e.state = "circle"; e.st = 0; e.cd = rnd(1.4, 2.2); e.orb = -e.orb; }
+    } else if (st === "fade") {
+      // down into the murk: it glides round to the far side of you, all but its lights gone
+      e.fade = Math.min(1, e.fade + dt * 1.8); const back = Math.atan2(-(P.vy || 0.01), -(P.vx || 0.01)), side = (P.vx || P.vy) ? back : toP + Math.PI;
+      const gx = P.x + Math.cos(side) * 84, gy = P.y + Math.sin(side) * 64; swimTo(e, gx, gy, 150, 3.4, dt);
+      if ((u > 1 && Math.hypot(gx - e.x, gy - e.y) < 30) || u > 2.2) sling(true);
+    } else if (st === "frenzy") {
+      // three snaps in a rolling arc, each a short dart and half the jaw
+      const per = 0.3, k = Math.floor(u / per), f = (u % per) / per;
+      if (k < 3) {
+        if (k !== e.bites) { e.bites = k; e.hitSet = {}; sfx(api, "bite"); }
+        const a = toP + (k === 1 ? 0.55 : k === 2 ? -0.55 : 0) * e.orb; e.va += angDiff(a, e.va) * Math.min(1, dt * 14);
+        e.jaw = f < 0.35 ? f / 0.35 * 0.7 : 0.7 * (1 - (f - 0.35) / 0.65);
+        if (f < 0.4) { const nx = e.x + Math.cos(e.va) * 120 * dt, ny = e.y + Math.sin(e.va) * 120 * dt; if (swimOK(nx, ny)) { e.x = nx; e.y = ny; e.moving = true; } }
+        if (f > 0.2 && f < 0.45) { const bx = e.x + Math.cos(e.va) * (16 + 18 * e.jaw), by = e.y + Math.sin(e.va) * (12 + 14 * e.jaw) - 4; if (hitAny(e, bx, by, 13, 1, e.hitSet, "bite") || !e["bc" + k]) { if (!e["bc" + k]) { e["bc" + k] = 1; L.fx.push({ kind: "bitecrescent", x: bx, y: by + 4, x2: bx + Math.cos(e.va) * 10, y2: by + 4 + Math.sin(e.va) * 10, t: 0, dur: 0.9 }); } } }
+      } else { e.bc0 = e.bc1 = e.bc2 = 0; e.state = "circle"; e.st = 0; e.cd = rnd(1.3, 2); }
     }
     e.face = Math.cos(e.va) >= 0 ? 1 : -1; trail(e, 3, 30);
   };
-  const gW = (s) => (s < 0.12 ? 1.4 + s * 16 : s < 0.22 ? 3.3 + (s - 0.12) * 62 : s < 0.45 ? 9.5 - Math.abs(s - 0.33) * 6 : s < 0.82 ? Math.max(1.6, 8.2 - (s - 0.45) * 17) : 1.6) + (s > 0.3 && s < 0.42 ? 5 * Math.max(0, 1 - Math.abs(s - 0.34) / 0.05) * (s > 0.34 ? 1 : (s - 0.3) / 0.04) : 0) + (s > 0.84 ? Math.pow((s - 0.84) / 0.16, 0.7) * 7 : 0);
+  // (its tail is the goblin shark's own: a long upper lobe and almost no lower one, so from above it runs on,
+  // thin, past where the body ends, with a little keel of fin under the tip)
+  const gW = (s) => (s < 0.12 ? 1.4 + s * 16 : s < 0.22 ? 3.3 + (s - 0.12) * 62 : s < 0.45 ? 9.5 - Math.abs(s - 0.33) * 6 : s < 0.78 ? Math.max(1.6, 8.2 - (s - 0.45) * 17) : Math.max(0.7, 2.6 - (s - 0.78) * 7)) + (s > 0.3 && s < 0.42 ? 5 * Math.max(0, 1 - Math.abs(s - 0.34) / 0.05) * (s > 0.34 ? 1 : (s - 0.3) / 0.04) : 0) + (s > 0.6 && s < 0.68 ? 2.5 * (1 - Math.abs(s - 0.64) / 0.04) : 0) + (s > 0.86 && s < 0.97 ? 2.2 * Math.sin((s - 0.86) / 0.11 * Math.PI) : 0);
+  const GOB_PINK = ["#3a1424", "#7a2a44", "#b84a6a", "#e47c98", "#ffc2d2", "#fff2f6"];
   E.DRAW.goblinshark = (e, ctx, ox, oy, t, g, introY, fl) => {
     const T2 = e.tr || trail(e, 3, 30), n = Math.min(T2.length, 30), pts = [];
     for (let i = 0; i < n; i++) { const s = i / 29, p = T2[i], q = T2[Math.min(n - 1, i + 1)], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, w = Math.sin(s * 6 - t * 6) * 2.4 * s * s * (e.moving ? 1 : 0.4); pts.push([p[0] - dy / l * w, p[1] + dx / l * w + introY, s]); }
     // the snout reaches ahead of where it has been
     const ca = Math.cos(e.va), sa = Math.sin(e.va); pts.unshift([e.x + ca * 10, e.y + sa * 10 + introY, -0.12]);
     for (const p of pts) p[2] = (p[2] + 0.12) / 1.12;
-    F.shadow(ctx, e.x - ox, e.y - oy + 10, 14, 3, 0.3);
-    body(e, "_gb", ctx, ox, oy, pts, gW, (s, v, al, lit, x, y) => {
-      if (s > 0.9 && Math.abs(v) < 0.5) return null;                                                  // the tail forked
-      let c = lit > 0.6 ? [226, 186, 190] : lit > 0.2 ? [190, 146, 156] : lit > -0.2 ? [150, 106, 122] : [104, 70, 90];
-      if (s < 0.13) c = mixRGB(c, [210, 170, 176], 0.4);                                                  // the blade of the snout, paler
-      const vein = Math.abs(Math.sin(al * 0.35 + v * 3 + Math.sin(al * 0.11) * 2)) < 0.08; if (vein && s > 0.15) c = mixRGB(c, [150, 80, 220], 0.7);   // the star in its veins
-      if (s > 0.28 && s < 0.4 && Math.abs(v) > 0.75) c = mixRGB(c, [120, 80, 100], 0.4);                // the pectoral fins
-      if (Math.abs(v) > 0.88) c = mixRGB(c, [60, 30, 50], 0.5);
-      return pk(c[0] * 0.92, c[1] * 0.96, c[2] * 1.04);
-    }, fl);
-    // the eyes (lit), and the jaws thrown out of its head
-    const hx = e.x - ox + ca * 2, hy = e.y - oy + sa * 2 + introY;
-    for (const sd of [-1, 1]) { ctx.fillStyle = "#c8a0ff"; ctx.fillRect(Math.round(hx - sa * sd * 4), Math.round(hy + ca * sd * 4), 1, 1); }
-    if (e.jaw > 0.02 || e.state === "tense") {
-      const j = e.state === "tense" ? -0.15 * sm(e.st / 0.5) : e.jaw, jx = hx + ca * (10 + 30 * j), jy = hy + sa * (8 + 24 * j);
-      // the ligaments stretched out to the jaw, then the jaw itself: gums red, teeth like needles
-      for (let k = 0; k < 6; k++) { const f = k / 5; ctx.fillStyle = "#a05868"; ctx.fillRect(Math.round(hx + (jx - hx) * f - sa * 2), Math.round(hy + (jy - hy) * f + ca * 2), 1, 1); ctx.fillRect(Math.round(hx + (jx - hx) * f + sa * 2), Math.round(hy + (jy - hy) * f - ca * 2), 1, 1); }
-      for (let k = -4; k <= 4; k++) { const bx = jx - sa * k, by = jy + ca * k; ctx.fillStyle = "#7a1a2a"; ctx.fillRect(Math.round(bx), Math.round(by), 2, 2); ctx.fillStyle = "#f4ecdc"; ctx.fillRect(Math.round(bx + ca * 2), Math.round(by + sa * 2), 1, 1); }
+    const fade = e.fade || 0, amp = e.amp || 0;
+    if (fade < 0.92) {
+      const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (1 - fade * 0.9);
+      body(e, "_gb", ctx, ox, oy, pts, gW, (s, v, al, lit, x, y) => {
+        let c = lit > 0.6 ? [226, 186, 190] : lit > 0.2 ? [190, 146, 156] : lit > -0.2 ? [150, 106, 122] : [104, 70, 90];
+        if (s < 0.13) c = mixRGB(c, [210, 170, 176], 0.4);                                                  // the blade of the snout, paler
+        const vein = Math.abs(Math.sin(al * 0.35 + v * 3 + Math.sin(al * 0.11) * 2)) < 0.08; if (vein && s > 0.15) c = mixRGB(c, [150, 80, 220], 0.7);   // the star in its veins
+        if (s > 0.28 && s < 0.4 && Math.abs(v) > 0.75) c = mixRGB(c, [120, 80, 100], 0.4);                // the pectoral fins
+        if (Math.abs(v) > 0.88) c = mixRGB(c, [60, 30, 50], 0.5);
+        if (e.state === "hang" && s > 0.1 && s < 0.5) c = mixRGB(c, [255, 230, 240], 0.12 * (1 + Math.sin(t * 12)));   // dazed: blood up under the skin
+        return pk(c[0] * 0.92, c[1] * 0.96, c[2] * 1.04);
+      }, fl);
+      ctx.globalAlpha = ga;
     }
-    if (e.state === "tense") telegraph(ctx, hx, hy - 18, t);
-    if (g) L0.glow(g, hx, hy, 14, "170,110,255", 0.2);
+    // the ampullae: pores along the underside of the blade, lighting from the tip back as it senses
+    const hx = e.x - ox + ca * 2, hy = e.y - oy + sa * 2 + introY;
+    for (let k = 0; k < 6; k++) for (const sd of [-1, 1]) {
+      const on = amp * 6 - (5 - k), lv = Math.max(fade * 0.5, Math.min(1, on)); if (lv <= 0.05) continue;
+      const px2 = hx + ca * (4 + k * 1.3) - sa * sd * (1 + k * 0.12), py2 = hy + sa * (4 + k * 1.3) + ca * sd * (1 + k * 0.12);
+      ctx.fillStyle = lv > 0.75 ? "#ffffff" : lv > 0.4 ? "#e8b8ff" : "#9a6ad8"; ctx.fillRect(Math.round(px2), Math.round(py2), 1, 1);
+      if (g && lv > 0.5 && k % 2 === 0) L0.glow(g, px2, py2, 6, "220,170,255", 0.35 * lv);
+    }
+    // the eyes (lit), and the jaws thrown out of its head
+    for (const sd of [-1, 1]) { ctx.fillStyle = fade > 0.5 ? "#ffffff" : "#c8a0ff"; ctx.fillRect(Math.round(hx - sa * sd * 4), Math.round(hy + ca * sd * 4), 1, 1); }
+    if (fade < 0.6 && (e.jaw > 0.02 || e.state === "sense")) {
+      const j = e.state === "sense" ? -0.15 * sm(e.st / GOB_AMP) : e.jaw, jx = hx + ca * (10 + 30 * j), jy = hy + sa * (8 + 22 * j);
+      // the ligaments stretched out to the jaw (pale and taut while it flies, slack after), then the jaw:
+      // a ring of red gum, needle teeth in rows, the tongue dark inside
+      const slack = e.state === "hang" ? Math.sin(t * 7) * 1.5 : 0;
+      for (let k = 0; k < 9; k++) { const f = k / 8, sg = Math.sin(f * Math.PI) * slack; for (const sd of [-1, 1]) { ctx.fillStyle = k % 3 === 0 ? "#c87888" : "#a05868"; ctx.fillRect(Math.round(hx + (jx - hx) * f - sa * (sd * 2.2 + sg)), Math.round(hy + (jy - hy) * f + ca * (sd * 2.2 + sg)), 1, 1); } }
+      if (j > 0.05) {
+        const op = Math.min(1, j * 1.4);
+        for (let k = -5; k <= 5; k++) { const curve = (k * k) / 25 * 3, bx = jx - sa * k * 0.9 - ca * curve, by = jy + ca * k * 0.9 - sa * curve; ctx.fillStyle = Math.abs(k) > 3 ? "#5a1020" : "#8a1e30"; ctx.fillRect(Math.round(bx), Math.round(by), 2, 2); ctx.fillStyle = "#f4ecdc"; ctx.fillRect(Math.round(bx + ca * 2), Math.round(by + sa * 2), 1, 1); if (k % 2 === 0 && op > 0.5) ctx.fillRect(Math.round(bx + ca * 3), Math.round(by + sa * 3), 1, 1); }
+        ctx.fillStyle = "#2a0810"; ctx.fillRect(Math.round(jx - ca * 2) - 1, Math.round(jy - sa * 2) - 1, 2, 2);
+      }
+    }
+    if (e.state === "sense") telegraph(ctx, hx, hy - 18, t);
+    if (g) L0.glow(g, hx, hy, 14, "170,110,255", 0.2 + amp * 0.3);
   };
-  E.NET.goblinshark = { ser: (q, o) => { o.va = r2(q.va); o.jw = r2(q.jaw); }, app: (e, o) => { e.va = o.va; e.jaw = o.jw; }, tick: (e) => trail(e, 3, 30) };
+  // the electric sense: three lines of force bowed out between its snout and you, pulses running along them;
+  // they pull straight as it locks, and a ring tightens on the floor where it means to strike
+  E.FX.efield = {
+    draw(ctx, r, ox, oy, t) {
+      const lock = Math.min(1, r.t / Math.max(0.05, GOB_AMP)), x0 = r.x - ox, y0 = r.y - oy, x1 = r.x2 - ox, y1 = r.y2 - oy, dx = x1 - x0, dy = y1 - y0, Ld = Math.hypot(dx, dy) || 1, nx = -dy / Ld, ny = dx / Ld;
+      const fadeOut = r.t > r.dur - 0.15 ? (r.dur - r.t) / 0.15 : 1;
+      for (let ln = -1; ln <= 1; ln++) {
+        const bow = ln * (1 - lock) * Math.min(40, Ld * 0.3), N = Math.ceil(Ld / 2.2);
+        for (let k = 0; k <= N; k++) {
+          const f = k / N, wob = Math.sin(f * 12 + t * 14 + ln * 2) * (1 - lock) * 2.5, b = Math.sin(f * Math.PI) * bow + wob, X = x0 + dx * f + nx * b, Y = y0 + dy * f + ny * b;
+          const pulse = ((f * 4 - t * 3.5 + ln * 0.3) % 1 + 1) % 1, bright = pulse < 0.12 ? 1 : 0;
+          if (!bright && (k + ((t * 30) | 0)) % (lock > 0.95 ? 1 : 3)) continue;
+          ctx.globalAlpha = fadeOut * (bright ? 0.95 : 0.35 + lock * 0.45); ctx.fillStyle = bright ? "#ffffff" : lock > 0.95 ? "#f0c8ff" : "#b07ae8"; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1);
+        }
+      }
+      // the floor mark: a ripple ring tightening on the spot, two ticks closing on it
+      const R = 18 - lock * 9; ctx.globalAlpha = fadeOut * (0.3 + lock * 0.5);
+      for (let k = 0; k < 20; k++) { const a = k / 20 * TAU + t * 1.5; if (k % 5 === 0) continue; ctx.fillStyle = lock > 0.95 ? "#ffd8ff" : "#c890ff"; ctx.fillRect(Math.round(x1 + Math.cos(a) * R), Math.round(y1 + 6 + Math.sin(a) * R * 0.55), 1, 1); }
+      ctx.globalAlpha = 1;
+    },
+    glow(g, r, ox, oy) { const lock = Math.min(1, r.t / GOB_AMP); L0.glow(g, r.x2 - ox, r.y2 - oy + 4, 22, "210,150,255", 0.15 + lock * 0.3); },
+  };
+  // the wake of the slingshot: the water torn open along its path collapsing in a line of bubbles that
+  // wobble upward and pop, streaks of torn water fading, silt kicked up at the start, a pink cloud at the bite
+  E.FX.suckwake = {
+    draw(ctx, r, ox, oy, t) {
+      const u = r.t / r.dur, dx = r.x2 - r.x, dy = r.y2 - r.y, Ld = Math.hypot(dx, dy) || 1, nx = -dy / Ld, ny = dx / Ld;
+      // the cavitation core: a white line racing out, gone in a blink
+      if (u < 0.18) { const v = u / 0.18; ctx.globalAlpha = 1 - v; for (let k = 0; k < Ld; k += 1.5) { if (k / Ld > v * 1.4) break; ctx.fillStyle = k / Ld > v * 1.4 - 0.2 ? "#ffffff" : "#e8d0ff"; ctx.fillRect(Math.round(r.x - ox + dx * k / Ld), Math.round(r.y - oy + dy * k / Ld - 4), 1, 1); } ctx.globalAlpha = 1; }
+      // torn streaks either side, peeling away
+      for (let k = 0; k < 10; k++) { const f = (k + 0.5) / 10, sd = k % 2 ? 1 : -1, off = sd * (4 + u * 10 + K.hash2(k, 3, 7) * 4), L2 = 6 * (1 - u); if (L2 < 1) break; ctx.globalAlpha = 0.6 * (1 - u); ctx.fillStyle = "#bfe8ff"; const bx = r.x + dx * f + nx * off - ox, by = r.y + dy * f + ny * off - oy - 4; for (let s2 = 0; s2 < L2; s2++) ctx.fillRect(Math.round(bx - dx / Ld * s2), Math.round(by - dy / Ld * s2), 1, 1); }
+      // the bubbles: born along the path, rising and wobbling, growing, popping into a ring
+      for (let k = 0; k < 26; k++) {
+        const f = K.hash2(k, 11, 3), born = f * 0.2, age = (u - born) * r.dur; if (age < 0) continue;
+        const life = 0.45 + K.hash2(k, 12, 3) * 0.5; if (age > life) continue;
+        const sz = K.hash2(k, 13, 3) > 0.7 ? 2 : 1, bx = r.x + dx * f + nx * (K.hash2(k, 14, 3) - 0.5) * 10 + Math.sin(age * 14 + k) * 1.5, by = r.y + dy * f + ny * (K.hash2(k, 15, 3) - 0.5) * 8 - 4 - age * 34;
+        ctx.globalAlpha = 0.85; if (age > life - 0.06) { ctx.fillStyle = "#e8f8ff"; ctx.fillRect(Math.round(bx - ox) - 1, Math.round(by - oy), 1, 1); ctx.fillRect(Math.round(bx - ox) + sz, Math.round(by - oy), 1, 1); continue; }
+        ctx.fillStyle = "#7ac8e8"; ctx.fillRect(Math.round(bx - ox), Math.round(by - oy), sz + 1, sz + 1); ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(bx - ox), Math.round(by - oy), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      // silt kicked up where it launched; the pink cloud at the end of the bite, spreading and thinning
+      VX.puff(ctx, r.x - ox, r.y - oy + 2, 4 + u * 10, ["#141c20", "#24343a", "#3a5058", "#56707a"], 0.5 * (1 - u), 0.2);
+      VX.puff(ctx, r.x2 - ox, r.y2 - oy - 2, 3 + u * 12, GOB_PINK, 0.75 * (1 - u) * Math.min(1, u * 8), 0.4);
+      VX.puff(ctx, r.x2 - ox + 6, r.y2 - oy - 6 - u * 8, 2 + u * 8, GOB_PINK, 0.5 * (1 - u) * Math.min(1, u * 6), 0.6);
+    },
+    glow(g, r, ox, oy) { const u = r.t / r.dur; if (u < 0.3) L0.glow(g, r.x2 - ox, r.y2 - oy, 26, "255,160,210", 0.4 * (1 - u / 0.3)); },
+  };
+  // a snap of the frenzy: a crescent of white water torn where the jaws shut, teeth marks in it, bubbles
+  // spilling off its horns, a little pink in the water
+  E.FX.bitecrescent = {
+    draw(ctx, r, ox, oy, t) {
+      const u = r.t / r.dur, a = Math.atan2(r.y2 - r.y, r.x2 - r.x), X = r.x - ox, Y = r.y - oy - 4, R = 9 + u * 6;
+      for (let k = -8; k <= 8; k++) { const th = a + k * 0.16, thick = 1 + (1 - Math.abs(k) / 8) * 2 * (1 - u); for (let w = 0; w < thick; w++) { const rr = R - w; ctx.globalAlpha = (1 - u) * (w === 0 ? 0.95 : 0.55); ctx.fillStyle = w === 0 ? "#ffffff" : "#a8e0f8"; ctx.fillRect(Math.round(X + Math.cos(th) * rr), Math.round(Y + Math.sin(th) * rr * 0.8), 1, 1); } }
+      if (u < 0.5) for (let k = -3; k <= 3; k++) { const th = a + k * 0.3; ctx.globalAlpha = 1 - u * 2; ctx.fillStyle = "#f4ecdc"; ctx.fillRect(Math.round(X + Math.cos(th) * (R - 3)), Math.round(Y + Math.sin(th) * (R - 3) * 0.8), 1, 2); }
+      for (let k = 0; k < 8; k++) { const sd = k % 2 ? 1 : -1, th = a + sd * (1.3 + K.hash2(k, 4, 9) * 0.3), age = u * r.dur, bx = X + Math.cos(th) * R + Math.sin(age * 12 + k) * 1.2, by = Y + Math.sin(th) * R * 0.8 - age * (26 + k * 3); ctx.globalAlpha = 0.8 * (1 - u); ctx.fillStyle = "#cfefff"; ctx.fillRect(Math.round(bx), Math.round(by), 1, 1); }
+      ctx.globalAlpha = 1;
+      VX.puff(ctx, X + Math.cos(a) * 4, Y + Math.sin(a) * 3, 3 + u * 7, GOB_PINK, 0.55 * (1 - u), 0.5);
+    },
+  };
+  E.NET.goblinshark = { ser: (q, o) => { o.va = r2(q.va); o.jw = r2(q.jaw); o.fd = r2(q.fade); o.am = r2(q.amp); }, app: (e, o) => { e.va = o.va; e.jaw = o.jw; e.fade = o.fd; e.amp = o.am; }, tick: (e) => trail(e, 3, 30) };
 
   // ================================================================== the cursed manta
   // TRUTH. A giant manta ray: a great diamond of wings, a span many times a man's height, the curled horns of
@@ -156,8 +275,6 @@
   // drawn in its own frame (u along its heading, v across), its wingbeat a slow wave out to the tips
   E.DRAW.cursedmanta = (e, ctx, ox, oy, t, g, introY, fl) => {
     const x = e.x - ox, y = e.y - oy + introY, z = e.z || 18, ca = Math.cos(e.va), sa = Math.sin(e.va), beat = Math.sin(e.flap * TAU / 2), span = 62 * (1 - 0.08 * Math.abs(beat)), Lb = 30;
-    // its shadow on the floor (smaller and sharper the lower it flies)
-    const sh = 1 - Math.min(0.5, z / 140); ctx.fillStyle = `rgba(4,6,16,${0.42 * sh})`; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), span * sh, span * 0.42 * sh, e.va, 0, TAU); ctx.fill();
     let B = e._mb; const S = 150; if (!B) { const [cv, cx] = K.canvas(S, S), img = cx.createImageData(S, S); B = e._mb = { cv, cx, img, d: new Uint32Array(img.data.buffer) }; }
     B.d.fill(0); const C = S / 2, drift = Math.floor(t * 2);
     for (let Y = 0; Y < S; Y++) for (let X = 0; X < S; X++) {
@@ -177,10 +294,22 @@
       B.d[Y * S + X] = fl ? 0xffffffff : pk(c[0], c[1], c[2]);
     }
     B.cx.putImageData(B.img, 0, 0);
-    ctx.drawImage(B.cv, Math.round(x - C), Math.round(y - z - C * 0.8));
-    // the cephalic horns curled in front, the whip of the tail
+    // the tail first (under the body): a whip as long as the body, simulated as a chain hanging off the root
+    // of the tail between the pelvic fins; it trails the path the manta flies and lags in its turns
+    const rx = e.x - ca * (Lb * 0.75 - 3), ry = e.y - z - sa * (Lb * 0.75 - 3) * 0.8, NT = 22, SEGL = 1.7;
+    let ch = e._tail; if (!ch || ch.length !== NT) { ch = e._tail = []; for (let k = 0; k < NT; k++) ch.push([rx - ca * k * SEGL, ry - sa * k * SEGL * 0.8, rx - ca * k * SEGL, ry - sa * k * SEGL * 0.8]); }
+    const tdt = Math.min(0.05, Math.max(0.001, t - (e._tailT || t - 0.016))); e._tailT = t;
+    ch[0][0] = ch[0][2] = rx; ch[0][1] = ch[0][3] = ry;
+    for (let k = 1; k < NT; k++) { const q = ch[k], vx = (q[0] - q[2]) * 0.9, vy = (q[1] - q[3]) * 0.9; q[2] = q[0]; q[3] = q[1]; q[0] += vx + Math.sin(t * 3.2 - k * 0.45) * 0.05 * k * tdt * 30; q[1] += vy; }
+    for (let it = 0; it < 3; it++) for (let k = 1; k < NT; k++) { const a = ch[k - 1], b = ch[k], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, f = (l - SEGL) / l; if (k === 1) { b[0] -= dx * f; b[1] -= dy * f; } else { a[0] += dx * f * 0.5; a[1] += dy * f * 0.5; b[0] -= dx * f * 0.5; b[1] -= dy * f * 0.5; } }
+    // a gentle pull straight back along the body keeps the root of the whip in line with the spine
+    for (let k = 1; k < 5; k++) { ch[k][0] += (rx - ca * k * SEGL - ch[k][0]) * 0.35; ch[k][1] += (ry - sa * k * SEGL * 0.8 - ch[k][1]) * 0.35; }
+    for (let k = 0; k < NT - 1; k++) { const a = ch[k], b = ch[k + 1], w = k < 3 ? 2 : k < 9 ? 1.5 : 1; const sx = a[0] - ox, sy = a[1] - oy; ctx.fillStyle = k % 7 === 3 ? "#8a7ac8" : k < 4 ? "#24183e" : "#1a1030"; ctx.fillRect(Math.round(sx - (w > 1.6 ? 1 : 0)), Math.round(sy), Math.round(w), Math.round(w)); const mx = (a[0] + b[0]) / 2 - ox, my = (a[1] + b[1]) / 2 - oy; ctx.fillRect(Math.round(mx), Math.round(my), 1, 1); }
+    ctx.fillStyle = "#c8b8ff"; const tp = ch[NT - 1]; ctx.fillRect(Math.round(tp[0] - ox), Math.round(tp[1] - oy), 1, 1);
+    // the body: the buffer's centre is the manta's centre (its rows are already squashed by 0.8 for the view)
+    ctx.drawImage(B.cv, Math.round(x - C), Math.round(y - z - C));
+    // the cephalic horns curled in front
     for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) { const a = e.va + sd * (0.5 - k * 0.12), r = Lb * 0.5 + k; ctx.fillStyle = k > 3 ? "#c8b8ff" : "#2a1e4a"; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y - z + Math.sin(a) * r * 0.8), 1, 1); }
-    for (let k = 0; k < 26; k++) { const w = Math.sin(t * 3 - k * 0.3) * k * 0.08; ctx.fillStyle = k % 6 === 0 ? "#8a7ac8" : "#1a1030"; ctx.fillRect(Math.round(x - ca * (Lb * 0.75 + k * 1.4) - sa * w), Math.round(y - z - (sa * (Lb * 0.75 + k * 1.4) - ca * w) * 0.8), 1, 1); }
     if (g) L0.glow(g, x, y - z, 50, "150,120,255", 0.2);
     if (e.state === "line" || e.state === "rise") telegraph(ctx, x, y - z - 30, t);
     if (e.state === "rise" && e.st > 0.6) { ctx.strokeStyle = "rgba(200,180,255,0.7)"; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.ellipse(Math.round(e.tx === undefined ? x : x), Math.round(y), 40, 26, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
@@ -295,7 +424,7 @@
   //   after another from head to tail, and each fires a bolt of starlight at you. LASH: it surges through in a
   //   long S and its whole body burns to touch. MAW: up close the head lunges, the mouth opening four ways.
   ST.oarfish = { hp: 420, r: 12, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 30, barY: 30, colors: ["#d8dce8", "#c8203a", "#8a6ae0"] };
-  const OLEN = 70, OSEG = 4.2;
+  const OLEN = 124, OSEG = 4.2;   // a ribbon over 500px long: it should take the whole screen to pass
   E.SETUP.oarfish = (e) => { e.va = rnd(0, TAU); e.spd = 30; e.cd = rnd(2, 3); e.hitSet = {}; e.eyes = 0; e.orb = Math.random() < 0.5 ? 1 : -1; };
   AI.oarfish = function (e, dt, t, P, L, api, d) {
     const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x); e.cd -= dt; e.moving = false;
@@ -307,8 +436,8 @@
     } else if (st === "eyes") {
       e.spd *= Math.exp(-dt * 2); swimTo(e, e.x + Math.cos(e.va) * 20, e.y + Math.sin(e.va) * 20, 16, 0.5, dt);
       e.eyes = Math.min(1, u / 0.5);
-      const n = 9, per = 0.14, k = Math.floor((u - 0.5) / per);
-      if (u > 0.5 && k < n && k >= e.shot) { e.shot = k + 1; const p = T2[Math.min(T2.length - 1, 4 + k * 7)]; if (p) { const a = Math.atan2(P.y - 8 - p[1], P.x - p[0]); L.shots.push({ kind: "starbolt", x: p[0], y: p[1] - 4, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, t: 0, life: 2, r: 6, dmg: 1 }); } sfx(api, "zap"); }
+      const n = 12, per = 0.12, k = Math.floor((u - 0.5) / per);
+      if (u > 0.5 && k < n && k >= e.shot) { e.shot = k + 1; const p = T2[Math.min(T2.length - 1, 4 + k * 9)]; if (p) { const a = Math.atan2(P.y - 8 - p[1], P.x - p[0]); L.shots.push({ kind: "starbolt", x: p[0], y: p[1] - 4, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, t: 0, life: 2, r: 6, dmg: 1 }); } sfx(api, "zap"); }
       if (u > 0.5 + n * per + 0.4) { e.eyes = 0; e.state = "drift"; e.st = 0; e.cd = rnd(1.8, 2.6); }
     } else if (st === "lash") {
       // a surge through you in a long S, the body burning
@@ -326,7 +455,7 @@
     e.hx = e.x; e.hy = e.y; if (best) { e._hit = best; }
   };
   E.SHOT_DRAW.starbolt = (ctx, s, x, y, t) => { const a = Math.atan2(s.vy, s.vx); for (let k = 1; k < 7; k++) { ctx.fillStyle = k < 3 ? STAR[4] : STAR[2]; ctx.fillRect(Math.round(x - Math.cos(a) * k * 1.6), Math.round(y - Math.sin(a) * k * 1.6), 1, 1); } ctx.fillStyle = STAR[1]; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); ctx.fillStyle = STAR[4]; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); ctx.fillStyle = STAR[5]; ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 1); };
-  const oW = (s) => (s < 0.03 ? 3.5 + s * 100 : s < 0.9 ? 6.5 - s * 1.6 : Math.max(1, 5 * (1 - (s - 0.9) / 0.1)));
+  const oW = (s) => (s < 0.02 ? 4 + s * 180 : s < 0.92 ? 7.6 - s * 2.2 : Math.max(1, 5.6 * (1 - (s - 0.92) / 0.08)));
   E.DRAW.oarfish = (e, ctx, ox, oy, t, g, introY, fl) => {
     const T2 = e.tr || trail(e, OSEG, OLEN), n = T2.length, pts = [];
     for (let i = 0; i < n; i++) { const s = i / (n - 1), p = T2[i], q = T2[Math.min(n - 1, i + 1)], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, w = Math.sin(s * 9 - t * 3) * 2 * Math.min(1, s * 4); pts.push([p[0] - dy / l * w, p[1] + dx / l * w + introY, s]); }
@@ -342,7 +471,7 @@
     }, fl);
     // the eyes along its body: closed seams, opening (white-violet) for the volley
     const open = e.eyes || 0;
-    for (let k = 0; k < 9; k++) { const p = pts[Math.min(n - 1, 4 + k * 7)]; if (!p) continue; const lit = open > 0 && (e.shot || 0) > k ? 0.4 : open; ctx.fillStyle = lit > 0.5 ? "#ffffff" : lit > 0.1 ? "#c8b8ff" : "#4a3a6a"; ctx.fillRect(Math.round(p[0] - ox) - 1, Math.round(p[1] - oy), 3, lit > 0.3 ? 2 : 1); if (g && lit > 0.3) L0.glow(g, p[0] - ox, p[1] - oy, 10, "200,180,255", 0.4); }
+    for (let k = 0; k < 12; k++) { const p = pts[Math.min(n - 1, 4 + k * 9)]; if (!p) continue; const lit = open > 0 && (e.shot || 0) > k ? 0.4 : open; ctx.fillStyle = lit > 0.5 ? "#ffffff" : lit > 0.1 ? "#c8b8ff" : "#4a3a6a"; ctx.fillRect(Math.round(p[0] - ox) - 1, Math.round(p[1] - oy), 3, lit > 0.3 ? 2 : 1); if (g && lit > 0.3) L0.glow(g, p[0] - ox, p[1] - oy, 10, "200,180,255", 0.4); }
     // the head: the crest of long red rays lifting and crackling; the mouth (split four ways in the maw)
     const h0 = pts[0], h1 = pts[3], ha = Math.atan2(h0[1] - h1[1], h0[0] - h1[0]), ca = Math.cos(ha), sa = Math.sin(ha), hx = h0[0] - ox, hy = h0[1] - oy;
     for (let k = 0; k < 7; k++) { const a = ha + Math.PI + (k - 3) * 0.18, L2 = 10 + (k % 3) * 4; for (let s = 0; s < L2; s++) { const w = Math.sin(t * 6 + k + s * 0.4) * s * 0.06; ctx.fillStyle = s > L2 - 3 ? (Math.random() < 0.3 ? "#ffffff" : "#ff8a9a") : "#c8203a"; ctx.fillRect(Math.round(hx - sa * 3 + Math.cos(a + w) * s), Math.round(hy + ca * 3 - 2 + Math.sin(a + w) * s * 0.7 - s * 0.4), 1, 1); } }

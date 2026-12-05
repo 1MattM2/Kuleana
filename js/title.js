@@ -150,6 +150,7 @@
   }
   // joining a friend's game from the title: start straight into their world (an unsaved guest session)
   Title.quickStart = () => { if (Title.open && Title.isReady) start(0, null); };
+  Title.testStart = () => { if (Title.open && Title.isReady) start(0, null, { test: true }); };
   Title.show = () => { Title.open = true; el.style.display = "block"; requestAnimationFrame(() => el.classList.remove("gone")); mode = "menu"; el.classList.remove("slotsOpen"); buildMenu(); };
   Title.live = () => el.classList.add("live");
   Title.ready = () => { Title.isReady = true; Title.progress(1, "Ready"); setTimeout(() => { el.classList.add("ready"); buildMenu(); }, 250); };

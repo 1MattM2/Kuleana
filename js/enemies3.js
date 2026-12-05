@@ -576,6 +576,7 @@
   function drawShark(e, ctx, ox, oy, t, g, fl) {
     const thermal = e.type === "tshark", big = e.type === "bigshark", S = e.S, W = S.w, cx = W / 2, cy = W / 2, sc = e.sc || 1;
     const full = e.state === "leap" || e.state === "beach" || e.state === "stranded" || e.state === "flop" || e.state === "landfight" || e.state === "landbite", out = full || e.state === "lunge" && e.st > 0.15 || e.state === "thrash" || !!(Level.cur && Level.cur.def.underwater);
+    const deep = !!(Level.cur && Level.cur.def.underwater);   // under the sea there is no surface to hide below: the whole shark, every frame
     const pts = [], h = e.hist.length ? e.hist : [[e.x, e.y]], LEN = e.L;
     let acc = 0, hi = 0; pts.push([e.x + Math.cos(e.va) * 6 * sc, e.y + Math.sin(e.va) * 6 * sc, 0]);
     for (let s = 1; s <= 10; s++) {
@@ -612,9 +613,10 @@
       const w = (sharkBody(bs) + sharkFins(bs)) * sc;
       if (!(best <= w)) continue;
       const i = y * W + x;
-      if (out && (full || bs < 0.42)) {
+      if (out && (full || deep || bs < 0.42)) {
         const n = best / Math.max(0.1, sharkBody(bs) * sc), up = side < 0;
-        let c = PAL.pk(n > 0.8 ? TOP[2] : up ? TOP[1] : n > 0.35 ? TOP[0] : BELLY);
+        if (deep && (bs > 0.997 || (bs > 0.93 && best < w * 0.7 * ((bs - 0.93) / 0.07)))) continue;        // the tail's fork, seen from above
+        let c = PAL.pk(deep && n > 1.05 ? (best > w - 1 ? TOP[2] : TOP[0]) : n > 0.8 ? TOP[2] : up ? TOP[1] : n > 0.35 ? TOP[0] : BELLY);
         if (big && bs > 0.15 && bs < 0.8 && Math.sin(bs * 70 + (side > 0 ? 1 : 0)) > 0.55 && n > 0.3) c = PAL.pk(TOP[2]);           // a tiger's stripes
         if (bs > 0.1 && bs < 0.14 && n > 0.45 && n < 0.85) c = PAL.pk([12, 12, 18]);
         if (bs < 0.07 && n < 0.55) c = PAL.pk(e.state === "lunge" || e.state === "beach" || e.state === "leap" ? [170, 40, 50] : [60, 40, 48]);
@@ -656,9 +658,26 @@
   // a stingray from above: a rounded diamond disc whose wing edges ripple, two eye bumps, and a long
   // whip of a tail with its barb
   const RAY_SPR = new Map();
-  function drawRay(ctx, x, y, va, t, ph, scale, alpha, charge, fl) {
+  // a stingray seen whole (under the sea, where nothing hides it): a domed disc lit from the top-left, the
+  // grey-brown of a southern stingray cooled by the water, darker mottling and a scatter of pale spots fixed
+  // to its skin, a paler margin round the wings, the spiracles behind the eyes; the charge runs blue through it
+  const RAY_RAMP = [[22, 30, 38], [38, 50, 58], [58, 72, 78], [82, 98, 100], [112, 128, 124], [150, 164, 156]];
+  function rayTexel(u, v, av, front, dx, dy, RR, charge) {
+    const n = Math.min(1, av + front), dome = Math.sqrt(Math.max(0, 1 - n * n));
+    const lit = dome * 0.75 + (-(dx + dy) / (RR * 1.6)) * 0.55 + 0.1;
+    let k = lit > 0.86 ? 4 : lit > 0.64 ? 3 : lit > 0.4 ? 2 : lit > 0.18 ? 1 : 0;
+    const mot = K.noise(u * 0.34 + 11, v * 0.34 + 3);
+    if (mot > 0.66 && n < 0.85) k = Math.max(0, k - 1);
+    if (K.hash2(Math.round(u * 0.9), Math.round(v * 0.9), 77) > 0.93 && n < 0.8 && n > 0.15) k = Math.min(5, k + 2);
+    if (n > 0.86) k = Math.min(5, k + 1);                     // the thin pale margin of the wing
+    if (n > 0.97) k = 0;                                       // and its dark edge
+    let c = RAY_RAMP[k];
+    if (charge > 0) { const f = charge * (0.35 + 0.4 * dome); c = [c[0] + (150 - c[0]) * f, c[1] + (210 - c[1]) * f, c[2] + (255 - c[2]) * f]; }
+    return (255 << 24) | ((c[2] | 0) << 16) | ((c[1] | 0) << 8) | (c[0] | 0);
+  }
+  function drawRay(ctx, x, y, va, t, ph, scale, alpha, charge, fl, tex) {
     const ca = Math.cos(va), sa = Math.sin(va), span = 11 * scale, len = 9 * scale;
-    const col = fl ? "255,255,255" : charge > 0 ? `${20 + 120 * charge | 0},${50 + 160 * charge | 0},${80 + 170 * charge | 0}` : "6,30,46";
+    const col = fl ? "255,255,255" : tex ? "tex" + Math.round(charge * 6) : charge > 0 ? `${20 + 120 * charge | 0},${50 + 160 * charge | 0},${80 + 170 * charge | 0}` : "6,30,46";
     // filled pixel by pixel (mapped back into the ray's own frame, so it has no holes at any angle), once per
     // heading (64 of them), wing phase (16) and colour; after that it is one stamp. (It was a canvas call per
     // pixel, every ray, every frame: the whole storm school cost more than everything else on screen.)
@@ -667,23 +686,30 @@
     let spr = RAY_SPR.get(key);
     if (!spr) {
       const qa = (ai / 64) * TAU, qc = Math.cos(qa), qs = Math.sin(qa), qp = (pi / 16) * TAU, N = RR * 2 + 1, [cv, cx2] = K.canvas(N, N), im = cx2.createImageData(N, N), d = new Uint32Array(im.data.buffer);
-      const rgbv = col.split(",").map(Number), pix = (255 << 24) | (rgbv[2] << 16) | (rgbv[1] << 8) | rgbv[0];
+      const rgbv = tex && !fl ? [0, 0, 0] : col.split(",").map(Number), pix = (255 << 24) | (rgbv[2] << 16) | (rgbv[1] << 8) | rgbv[0];
       for (let dy = -RR; dy <= RR; dy++) for (let dx = -RR; dx <= RR; dx++) {
         const u0 = qc * dx + qs * dy, v = -qs * dx + qc * dy, av = Math.abs(v) / span;
         if (av > 1.05) continue;
         const u = u0 - Math.sin(qp - av * 2.4) * av * av * 1.1 * scale;
         const front = u > 0 ? Math.pow(u / (len * 0.75), 1.6) : Math.pow(-u / len, 1.15);
         if (av + front > 1.02 || u > len * 0.75 || u < -len) continue;
-        d[(dy + RR) * N + dx + RR] = pix;
+        d[(dy + RR) * N + dx + RR] = tex && !fl ? rayTexel(u, v, av, front, dx, dy, RR, Math.round(charge * 6) / 6) : pix;
       }
       cx2.putImageData(im, 0, 0); spr = cv;
       if (RAY_SPR.size > 2400) RAY_SPR.clear();
       RAY_SPR.set(key, spr);
     }
     const ga = ctx.globalAlpha; ctx.globalAlpha = ga * alpha; ctx.drawImage(spr, X0 - RR, Y0 - RR); ctx.globalAlpha = ga;
+    if (tex && !fl) {
+      // the eyes raised on the head, the spiracles just behind them; the tail tapering from a thick root to a
+      // whip, dark above, the barb pale a third of the way down
+      for (const sg of [-1, 1]) { const ex = x + ca * len * 0.38 - sa * sg * 2.4 * scale, ey = y + sa * len * 0.38 + ca * sg * 2.4 * scale; ctx.fillStyle = "#0c1216"; ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1); ctx.fillStyle = "#9cb0aa"; ctx.fillRect(Math.round(ex - ca), Math.round(ey - sa - 1), 1, 1); ctx.fillStyle = "#1a242a"; ctx.fillRect(Math.round(ex - ca * 2.6), Math.round(ey - sa * 2.6), 1, 1); }
+      for (let k = 0; k < 17 * scale; k++) { const w = Math.sin(t * 4.5 + ph - k * 0.35) * Math.min(1, k / 6) * 1.6, tx = x - ca * (len - 1 + k) - sa * w, ty = y - sa * (len - 1 + k) + ca * w; ctx.fillStyle = k < 4 ? "#3a4c54" : k < 9 ? "#2a3a42" : "#1c282e"; ctx.fillRect(Math.round(tx), Math.round(ty), 1, 1); if (k < 3) { ctx.fillRect(Math.round(tx - sa), Math.round(ty + ca), 1, 1); } if (k === 6) { ctx.fillStyle = "#d8dccc"; ctx.fillRect(Math.round(tx + sa), Math.round(ty - ca), 1, 1); } }
+    } else {
     ctx.fillStyle = `rgba(${col},${Math.min(1, alpha * 1.25)})`;
     for (const sg of [-1, 1]) ctx.fillRect(Math.round(x + ca * len * 0.35 - sa * sg * 2.2 * scale), Math.round(y + sa * len * 0.35 + ca * sg * 2.2 * scale), 1, 1);
     for (let k = 0; k < 15 * scale; k++) { const w = Math.sin(t * 4.5 + ph - k * 0.35) * Math.min(1, k / 6) * 1.6; ctx.fillRect(Math.round(x - ca * (len + k) - sa * w), Math.round(y - sa * (len + k) + ca * w), 1, 1); }
+    }
     if (charge > 0) for (let k = 0; k < 6; k++) { const a = K.hash2(k, (t * 20) | 0, 9) * TAU, r = span * (0.6 + K.hash2(k, 3, (t * 20) | 0) * 0.8); ctx.fillStyle = "rgba(220,240,255,0.95)"; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.7), 1, 1); }
   }
   // It flies through the water rather than steers: velocity eases toward where it wants to be, its heading
@@ -761,7 +787,8 @@
   };
   E.DRAW.ray = (e, ctx, ox, oy, t, g, introY, fl) => {
     const ch = e.state === "charge" ? Math.min(1, e.st / 0.9) : e.state === "current" ? Math.min(1, e.st / 0.75) : e.state === "windRush" ? Math.min(1, e.st / 0.7) : e.state === "rush" ? 1 : 0;
-    drawRay(ctx, e.x - ox, e.y - oy, e.va, e.flp !== undefined ? e.flp : t, e.ph, 1.15, 0.66, ch, fl);
+    const deep = !!(Level.cur && Level.cur.def.underwater);
+    drawRay(ctx, e.x - ox, e.y - oy, e.va, e.flp !== undefined ? e.flp : t, e.ph, deep ? 1.3 : 1.15, deep ? 1 : 0.66, ch, fl, deep);
     if (ch > 0) { telegraph(ctx, e.x - ox, e.y - oy - 16, t); if (g) glow(g, e.x - ox, e.y - oy, 30 + ch * 34, "140,200,255", 0.3 + ch * 0.45); }
     // the line it's about to charge along, crackling on the water
     if (e.state === "windRush") { const u = Math.min(1, e.st / 0.7), len = Math.min(170, Math.hypot((e.tx ?? e.x) - e.x, (e.ty ?? e.y) - e.y)) * u; for (let s2 = 14; s2 < len; s2 += 5) { const x2 = e.x + Math.cos(e.aim) * s2 - ox, y2 = e.y + Math.sin(e.aim) * s2 - oy + (K.hash2(s2, (t * 20) | 0, 3) - 0.5) * 2; px(ctx, x2, y2, 2, 1, `rgba(200,236,255,${0.8 * (1 - s2 / (len + 14))})`); } }
