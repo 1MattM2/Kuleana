@@ -43,9 +43,14 @@
   }
   // (remade) everything is built from structure in world space, so it never repeats and lines up across tiles:
   // cells of a Voronoi pattern for stones, plates and pillows; hexes for the column tops; fracture planes for walls
+  // (each pattern keeps the nine seeds round the last cell it was asked about: neighbouring pixels share them)
+  const cellCache = {};
   function cell(x, y, s, seed) {
-    const gx = Math.floor(x / s), gy = Math.floor(y / s); let f1 = 1e9, f2 = 1e9, id = 0, dx = 0, dy = 0;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + 0.15 + H2(gx + i, gy + j, seed) * 0.7) * s, cy = (gy + j + 0.15 + H2(gx + i, gy + j, seed + 1) * 0.7) * s, d = Math.hypot(x - cx, y - cy); if (d < f1) { f2 = f1; f1 = d; id = (gx + i) * 7919 + (gy + j) * 104729; dx = x - cx; dy = y - cy; } else if (d < f2) f2 = d; }
+    const gx = Math.floor(x / s), gy = Math.floor(y / s), key = s * 1000 + seed; let C2 = cellCache[key];
+    if (!C2) C2 = cellCache[key] = { gx: 1e9, gy: 1e9, sx: new Float32Array(9), sy: new Float32Array(9), id: new Float64Array(9) };
+    if (C2.gx !== gx || C2.gy !== gy) { C2.gx = gx; C2.gy = gy; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++, n++) { C2.sx[n] = (gx + i + 0.15 + H2(gx + i, gy + j, seed) * 0.7) * s; C2.sy[n] = (gy + j + 0.15 + H2(gx + i, gy + j, seed + 1) * 0.7) * s; C2.id[n] = (gx + i) * 7919 + (gy + j) * 104729; } }
+    let f1 = 1e9, f2 = 1e9, id = 0, dx = 0, dy = 0;
+    for (let n = 0; n < 9; n++) { const ex = x - C2.sx[n], ey = y - C2.sy[n], d = Math.sqrt(ex * ex + ey * ey); if (d < f1) { f2 = f1; f1 = d; id = C2.id[n]; dx = ex; dy = ey; } else if (d < f2) f2 = d; }
     return { f1, f2, id, dx, dy };
   }
   const BAS = [[14, 13, 17], [24, 22, 28], [35, 32, 39], [48, 44, 52], [63, 58, 67], [80, 74, 83], [100, 94, 102]];
@@ -148,7 +153,7 @@
   R3.KIND = R3.KIND || {};
   const K5 = (R3.KIND.magma = {
     floor(R, t, x, y, at) { return floorAt(R, t, x, y, at); },
-    overlay(R, c, t, x, y, at) { if (fireField(x, y, at) > 0) return floorAt(R, t, x, y, at); const [L1, T1] = R.lightAt ? R.lightAt(x, y) : [1, 0]; return light(floorAt(R, t, x, y, at), L1, T1, x, y, R); },
+    overlay(R, c, t, x, y, at) { if (Level.T_.isWet(t) && fireField(x, y, at) > 0) return c; const [L1, T1] = R.lightAt ? R.lightAt(x, y) : [1, 0]; return light(c, L1, T1, x, y, R); },
     wall(R, x, y, d, F, at) { return wallAt(R, x, y, d, F, at); },
     void(R, x, y, k) { const f = Math.max(0, 1 - k / 40); return pk(60 * f + 6, 14 * f + 4, 8 * f + 6); },
     lights(add, def, tm, T2) {
@@ -223,6 +228,8 @@
       if (H.ashT <= 0 && !H.ashOn) { H.ashOn = 1; H.ashPh = 0; H.ashDir = Math.random() < 0.5 ? 1 : -1; api.sfx && api.sfx("whoosh"); }
       if (H.ashOn) { H.ashPh += dt; H.ash = H.ashPh < 1.8 ? 0 : H.ashPh < 3 ? (H.ashPh - 1.8) / 1.2 : H.ashPh < 7 ? 1 : Math.max(0, 1 - (H.ashPh - 7) / 2); if (H.ashPh > 9) { H.ashOn = 0; H.ash = 0; H.ashT = 16 + Math.random() * 8; } }
     }
+    // the ash drafts shove you about too
+    if (def.ash && H.ash > 0.01) { if (H.gustA === undefined || !H.ashGustSet) { H.gustA = H.ashDir > 0 ? 0 : Math.PI; H.ashGustSet = 1; } H.wind = H.ash * (0.65 + 0.35 * Math.sin(t * 7) * Math.sin(t * 2.9)); H.gustA += Math.sin(t * 1.9) * 0.4 * dt; pushHeroes(H, heroes, 90, dt); } else if (def.ash) { H.ashGustSet = 0; if (def.magma !== "ascent") H.wind = 0; }
     // the tubes: stalactites of glass, now and then over you (and whenever a great beast roars)
     if (def.magma === "tubes" && P) {
       H.glassT -= dt; const roar = L.quakeT && t - L.quakeT < 0.1;
@@ -236,11 +243,17 @@
       H.rockT -= dt * (0.6 + high);
       if (H.rockT <= 0) { H.rockT = 5 + Math.random() * 4; const x = P.x + (Math.random() - 0.5) * 160, y = P.y - 200; L.fx.push({ kind: "rockfall", x, y, x2: x + (Math.random() - 0.5) * 60, y2: P.y + 120, t: -1.2, dur: 3.2, dmg: 2, R: 9 }); api.sfx && api.sfx("stoneGrind"); }
       if (high > 0.55) { H.bombT -= dt * (0.5 + high * 1.5); if (H.bombT <= 0) { H.bombT = 3 + Math.random() * 2; for (let k = 0; k < 1 + (high > 0.8 ? 1 : 0); k++) { const x = P.x + (Math.random() - 0.5) * 160, y = P.y + (Math.random() - 0.5) * 100; if (!Level.solidAt(x, y)) L.fx.push({ kind: "lavabomb", x, y, t: -1.1 - k * 0.4, dur: 1.8, dmg: 2, R: 16 }); } } }
-      H.windT -= dt; if (H.windT <= 0 && high > 0.4) { H.windT = 6 + Math.random() * 5; H.windDir = Math.random() < 0.5 ? 1 : -1; H.windOn = 2.4; api.sfx && api.sfx("whoosh"); }
-      if (H.windOn > 0) { H.windOn -= dt; H.wind = Math.min(1, H.windOn) * high; if (!P.isRemote && !P.dead) { const nx = P.x + H.windDir * 34 * H.wind * dt; if (!Level.solidAt(nx, P.y)) P.x = nx; } } else H.wind = 0;
+      H.windT -= dt; if (H.windT <= 0 && high > 0.3) { H.windT = 5 + Math.random() * 4; H.windDir = Math.random() < 0.5 ? 1 : -1; H.gustA = (H.windDir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.8; H.windOn = 2.8; H.windDur = 2.8; api.sfx && api.sfx("whoosh"); api.sfx && api.sfx("windGust"); }
+      if (H.windOn > 0) { H.windOn -= dt; const u = 1 - H.windOn / H.windDur; H.wind = (u < 0.15 ? u / 0.15 : u > 0.85 ? (1 - u) / 0.15 : 0.7 + 0.3 * Math.sin(t * 9) * Math.sin(t * 3.7)) * (0.5 + high * 0.5); H.gustA += Math.sin(t * 2.3) * 0.6 * dt; } else H.wind = 0;
+      pushHeroes(H, heroes, 170, dt);
       // the hollow behind the cascade: when the crater's fight is won, its fall cools to stone
       if (!H.hollowOpen && L.arenas.some((a) => a.final && a.state === "done")) { H.hollowOpen = 1; L.solids = L.solids.filter((b) => !b.hollow); api.sfx && api.sfx("stone"); }
     }
+  }
+  // a gust: everyone not rolling is shoved along it (step by step, never through a wall)
+  function pushHeroes(H, heroes, sp, dt) {
+    if (!(H.wind > 0.02)) return; const vx = Math.cos(H.gustA) * sp * H.wind * dt, vy = Math.sin(H.gustA) * sp * H.wind * dt * 0.7;
+    for (const q of heroes) { if (q.isRemote || q.dead) continue; const k = q.rolling ? 0.3 : 1; const nx = q.x + vx * k, ny = q.y + vy * k; if (!Level.solidAt(nx, q.y) && !Level.solidAt(nx + Math.sign(vx) * 5, q.y)) q.x = nx; if (!Level.solidAt(q.x, ny)) q.y = ny; }
   }
   function crustAt(L, x, y) { if (!L.crust) return false; const c = L.crust.get(Math.floor(x / T) + "," + Math.floor(y / T)); return !!(c && c.t > 0.9 && c.t < 7.5); }
   function distPoly(pts, x, y) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1; let u = ((x - ax) * dx + (y - ay) * dy) / l; u = Math.max(0, Math.min(1, u)); d = Math.min(d, Math.hypot(ax + dx * u - x, ay + dy * u - y)); } return d; }
@@ -276,27 +289,38 @@
   function drawAir(ctx, L, ox, oy, t, LW, LH) {
     for (let k = 0; k < 14; k++) { const ph = (t * 0.12 + H2(k, 1, 5)) % 1, x = (H2(k, 2, 5) * LW + Math.sin(ph * 6 + k) * 10 + t * 4) % LW, y = LH - ph * LH * 1.2; ctx.fillStyle = ph < 0.6 ? "rgba(255,190,90,0.8)" : "rgba(255,120,50,0.5)"; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
     const H = L.haz; if (!H) return;
-    if (H.ash > 0.01 || (H.ashOn && H.ashPh < 1.8)) {
-      // the warning: embers swirling in on the draft
-      if (H.ashOn && H.ashPh < 1.8) for (let k = 0; k < 30; k++) { const u = (H.ashPh * 0.8 + k / 30) % 1, x = H.ashDir > 0 ? u * LW : LW - u * LW, y = (H2(k, 3, 8) * LH + Math.sin(u * 9 + k) * 12); ctx.fillStyle = k % 3 ? "#ffb060" : "#d0c8c0"; ctx.fillRect(Math.round(x), Math.round(y), 2, 1); }
-      if (H.ash > 0.01) {
-        if (!ashCv || ashCv.width !== LW || ashCv.height !== LH) [ashCv, ashCx] = K.canvas(LW, LH);
-        const c = ashCx; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, LW, LH);
-        c.fillStyle = `rgba(40,36,38,${0.86 * H.ash})`; c.fillRect(0, 0, LW, LH);
-        // the ash's texture, drifting with the draft
-        for (let k = 0; k < 60; k++) { const x = ((H2(k, 1, 3) * LW + t * 60 * H.ashDir) % LW + LW) % LW, y = H2(k, 2, 3) * LH; c.fillStyle = `rgba(120,112,110,${0.35 * H.ash})`; c.fillRect(Math.round(x), Math.round(y), 14, 2); }
-        // sight near the glow: the lava, the slag, the lanterns, and a little round you
-        c.globalCompositeOperation = "destination-out";
-        const hole = (x, y, r) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
-        const P = window.__G && __G.player; if (P) hole(P.x - ox, P.y - oy - 10, 58);
-        for (const p of L.def.props) if (p.k === "mlantern") hole(p.x * T - ox, p.y * T - oy, 110);
-        const tm = L.r3.tm, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
-        for (let ty = y0; ty < y0 + LH / T + 2; ty++) for (let tx = x0; tx < x0 + LW / T + 2; tx++) { const v = tm.at(tx, ty); if (v >= 11 && v <= 13 && (tx + ty) % 2 === 0) hole(tx * T + 16 - ox, ty * T + 16 - oy, 64); }
-        c.globalCompositeOperation = "source-over";
-        ctx.drawImage(ashCv, 0, 0);
-      }
+    // ---- an ash draft: the warning (embers swirling in on it), then clouds of ash rolling through in layers, the
+    // dark closing in round you (but never a flat sheet: you see the clouds themselves, and the glow through them)
+    if (H.ashOn && H.ashPh < 1.8) for (let k = 0; k < 30; k++) { const u = (H.ashPh * 0.8 + k / 30) % 1, x = H.ashDir > 0 ? u * LW : LW - u * LW, y = (H2(k, 3, 8) * LH + Math.sin(u * 9 + k) * 12); ctx.fillStyle = k % 3 ? "#ffb050" : "#ff7a2a"; ctx.fillRect(Math.round(x), Math.round(y), 2, 1); }
+    if (H.ash > 0.01) {
+      if (!ashCv || ashCv.width !== LW || ashCv.height !== LH) [ashCv, ashCx] = K.canvas(LW, LH);
+      const c = ashCx; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, LW, LH);
+      // a light dimming, darker at the edges of the view
+      const vg = c.createRadialGradient(LW / 2, LH / 2, LH * 0.25, LW / 2, LH / 2, LW * 0.7); vg.addColorStop(0, `rgba(30,26,28,${0.25 * H.ash})`); vg.addColorStop(1, `rgba(16,14,16,${0.7 * H.ash})`); c.fillStyle = vg; c.fillRect(0, 0, LW, LH);
+      // the clouds: three layers of billowing puffs at different speeds (the near ones bigger and faster)
+      for (let layer = 0; layer < 3; layer++) { const sp = (60 + layer * 70) * H.ashDir, n = 10 + layer * 4, sz = 10 + layer * 8; for (let k = 0; k < n; k++) { const bx = ((H2(k, layer, 31) * (LW + 160) + t * sp) % (LW + 160) + LW + 160) % (LW + 160) - 80, by = H2(k, layer + 5, 31) * LH + Math.sin(t * 0.8 + k) * 10; VX.puff(c, bx, by, sz * (0.8 + H2(k, 9, layer) * 0.5), "ash", (0.35 + layer * 0.12) * H.ash, k + layer * 20); } }
+      // sight near the glow: the lava, the lanterns, and a little round you
+      c.globalCompositeOperation = "destination-out";
+      const hole = (x, y, r) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(0,0,0,0.9)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
+      const P = window.__G && __G.player; if (P) hole(P.x - ox, P.y - oy - 10, 64);
+      for (const p of L.def.props) if (p.k === "mlantern") hole(p.x * T - ox, p.y * T - oy, 110);
+      const tm = L.r3.tm, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
+      for (let ty = y0; ty < y0 + LH / T + 2; ty++) for (let tx = x0; tx < x0 + LW / T + 2; tx++) { const v = tm.at(tx, ty); if (v >= 11 && v <= 13 && (tx + ty) % 2 === 0) hole(tx * T + 16 - ox, ty * T + 16 - oy, 60); }
+      c.globalCompositeOperation = "source-over";
+      ctx.drawImage(ashCv, 0, 0);
     }
-    if (H.wind > 0.05) for (let k = 0; k < 24; k++) { const u = (t * 1.6 + k / 24) % 1, x = H.windDir > 0 ? u * LW : LW - u * LW, y = H2(k, 9, 3) * LH; ctx.fillStyle = `rgba(220,210,200,${0.45 * H.wind})`; ctx.fillRect(Math.round(x), Math.round(y), 10, 1); }
+    // ---- the wind: streamlines curving along the gust (wavering as it buffets), grit and ash torn along it
+    if (H.wind > 0.05) {
+      const a = H.gustA || 0, ca = Math.cos(a), sa = Math.sin(a) * 0.7, n = Math.round(18 + H.wind * 30);
+      for (let k = 0; k < n; k++) {
+        const len = 40 + H2(k, 4, 9) * 60, u = (t * (1.1 + H2(k, 5, 9) * 0.8) + k / n) % 1, sx = H2(k, 6, 9) * (LW + 200) - 100, sy = H2(k, 7, 9) * (LH + 100) - 50, travel = (u - 0.5) * (LW + 200);
+        for (let s2 = 0; s2 < len; s2 += 2) { const f = s2 / len, wv = Math.sin(t * 6 + k + s2 * 0.08) * 4 * H.wind, px = sx + ca * (travel + s2) - sa * wv, py = sy + sa * (travel + s2) + ca * wv; ctx.fillStyle = `rgba(214,204,196,${0.78 * H.wind * Math.sin(f * Math.PI) * (0.6 + 0.4 * H2(k, 8, 9))})`; ctx.fillRect(Math.round(px), Math.round(py), k % 3 ? 2 : 3, 1); }
+      }
+      // in the strong of it, drifts of ash torn along
+      if (H.wind > 0.4) for (let k = 0; k < 8; k++) { const u = (t * 0.9 + k / 8) % 1, bx = H2(k, 1, 77) * LW + Math.cos(a) * (u - 0.5) * LW * 1.4, by = H2(k, 2, 77) * LH + sa * (u - 0.5) * LH; VX.puff(ctx, bx, by, 8 + H2(k, 3, 77) * 8, "ash", 0.4 * H.wind * Math.sin(u * Math.PI), k); }
+      // grit flying past
+      if (Math.random() < H.wind * 0.9) { const P = window.__G && __G.player; if (P) Combat.addPart({ x: P.x - ca * 140 + (Math.random() - 0.5) * 40, y: P.y - 20 + (Math.random() - 0.5) * 120, vx: ca * (260 + Math.random() * 120), vy: sa * 200 + (Math.random() - 0.5) * 40, g: 40, life: 1, col: Math.random() < 0.5 ? "#5a5258" : "#8a8288", size: 1, kind: "dust" }); }
+    }
   }
   // ================================================================== the hazards' own effects
   const E = window.Enemies, VX = window.VFX, L0 = () => E.lib;
