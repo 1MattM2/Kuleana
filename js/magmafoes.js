@@ -41,6 +41,42 @@
   E.ALIAS.magmagecko = { base: "firegecko", astra: false, hp: 2.1, setup: (e) => { e.magma = 1; e.spdMul = 1.3; } };
   E.ALIAS.gila = { base: "moo", astra: false, hp: 2.2, setup: (e) => { e.gila = 1; } };
   E.ALIAS.gilanui = { base: "mooalii", astra: false, hp: 1.72, setup: (e) => { e.gila = 1; e.name = "MOʻO-AHI, THE GIANT GILA MONSTER"; } };
+  // ---- the Gila monsters, more dangerous: quicker in everything; their venom burns in (a heart more over a few
+  // breaths, from the tongue, the bite and the spat venom); and the small one has the real Gila's bite: it lunges,
+  // clamps on and will not let go, chewing the venom in, until you tear free with a roll
+  const mooAI0 = AI.moo, maAI0 = AI.mooalii;
+  const venomous = (q) => { if (!q || !q._api || q._api._gilaW) return; const h0 = q._api.hurt; q._api.hurt = function (dmg, x, y, src) { const r = h0.apply(this, arguments); if (r && /venom|tongue|bite|spit/.test(String(src)) && Level.cur && Level.cur.enemies.some((e) => e.gila && !e.dead && Math.hypot(e.x - x, e.y - y) < 260)) E.burn(q, 2); return r; }; q._api._gilaW = 1; };
+  AI.moo = function (e, dt, t, P, L, api, d, live) {
+    if (!e.gila) return mooAI0.call(this, e, dt, t, P, L, api, d, live);
+    for (const q of E.alive || []) venomous(q);
+    const st = e.state, u = e.st;
+    if (st === "windLatch") { e.va += angDiff(Math.atan2(P.y - e.y, P.x - e.x), e.va) * Math.min(1, dt * 10); e.dew = 1; if (u > 0.32) { e.state = "lunge"; e.st = 0; e.hitSet = {}; sfx(api, "bite"); } e.body && (e.body[0].x = e.x, e.body[0].y = e.y); return; }
+    if (st === "lunge") {
+      const k = 1 - Math.min(1, u / 0.2); tryMove(e, Math.cos(e.va) * 260 * k * dt, Math.sin(e.va) * 260 * k * dt);
+      if (e.held < 0 || e.held === undefined) for (const q of E.alive || []) if (!q.rolling && Math.hypot(q.x - (e.x + Math.cos(e.va) * 8), q.y - 6 - (e.y + Math.sin(e.va) * 6)) < 14) { e.held = q.isRemote ? q.slot : window.Net && Net.active() ? Net.slot || 0 : 0; e.heldQ = q; e.chewT = 0; q._api.hurt(2, e.x, e.y, "bite"); Combat.shake = Math.min(1, Combat.shake + 0.2); break; }
+      if (e.held >= 0) { e.state = "latched"; e.st = 0; } else if (u > 0.4) { e.state = "hunt"; e.st = 0; e.cd = rnd(0.7, 1.1); }
+      return mooAI0.call(this, e, 0.0001, t, P, L, api, d, live);
+    }
+    if (st === "latched") {
+      const q = e.heldQ; e.moving = false;
+      if (!q || q.dead || q.rolling || u > 1.8) { if (q && q.rolling) for (let k = 0; k < 8; k++) Combat.addPart({ x: q.x + rnd(-6, 6), y: q.y - 10, vx: rnd(-60, 60), vy: rnd(-60, 10), life: 0.45, col: k % 2 ? "#e86a4a" : "#3a1a1a", size: 1, kind: "spark" }); e.held = -1; e.heldQ = null; e.state = "hunt"; e.st = 0; e.cd = rnd(0.9, 1.4); return; }
+      // it holds on: dragged with you, shaking its head, chewing
+      if (!q.isRemote) { const hx = e.x + Math.cos(e.va) * 10, hy = e.y + Math.sin(e.va) * 8 + 6; q.x += (hx - q.x) * Math.min(1, dt * 8); q.y += (hy - q.y) * Math.min(1, dt * 8); }
+      e.va += Math.sin(t * 18) * 0.06; e.chewT -= dt;
+      if (e.chewT <= 0) { e.chewT = 0.45; q._api.hurt(1, e.x, e.y, "bite"); E.burn(q, 2); sfx(api, "bite"); for (let k = 0; k < 4; k++) Combat.addPart({ x: q.x + rnd(-4, 4), y: q.y - 8, vx: rnd(-30, 30), vy: rnd(-40, -10), g: 200, life: 0.5, col: k % 2 ? "#e8a040" : "#ff6a4a", size: 1, kind: "spark" }); }
+      return mooAI0.call(this, e, 0.0001, t, P, L, api, d, live);
+    }
+    if (st === "hunt" && !e.onWall && e.cd <= 0 && d < 54 && Math.random() < 0.5) { e.state = "windLatch"; e.st = 0; e.held = -1; sfx(api, "mooHiss"); return; }
+    return mooAI0.call(this, e, dt * 1.3, t, P, L, api, d, live);
+  };
+  AI.mooalii = function (e, dt, t, P, L, api, d, live) {
+    if (!e.gila) return maAI0.call(this, e, dt, t, P, L, api, d, live);
+    for (const q of E.alive || []) venomous(q);
+    if (e.state === "windTongue" && !e._tb) { e._tb = 1; e.tongues = (e.tongues || 1) + 1; } else if (e.state !== "windTongue" && e.state !== "tongue") e._tb = 0;
+    return maAI0.call(this, e, dt * 1.2, t, P, L, api, d, live);
+  };
+  // (held by a Gila's bite: you hardly move)
+  { const ls1 = E.latchSlow; E.latchSlow = function () { const me = window.Net && Net.active() ? Net.slot || 0 : 0, L = Level.cur; let h = 0; if (L) for (const q of L.enemies) if (!q.dead && q.gila && q.state === "latched" && q.held === me) h = 0.9; return Math.min(0.97, (ls1 ? ls1() : 0) + h); }; }
   // the magma gecko leaves its rolling trail burning longer, and it rolls faster (its AI, a little faster)
   const geckoAI = AI.firegecko;
   if (geckoAI) AI.firegecko = function (e, dt, ...rest) { return geckoAI.call(this, e, dt * (e.spdMul || 1), ...rest); };
