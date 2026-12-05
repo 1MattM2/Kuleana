@@ -415,72 +415,222 @@
   E.NET.triton = { ser: (q, o) => { o.am = r2(q.aim); o.cb = q.combo; o.z = r1(q.z); }, app: (e, o) => { e.aim = o.am; e.combo = o.cb; e.z = o.z; } };
 
   // ================================================================== the oarfish
-  // TRUTH. The oarfish is the longest bony fish: a silver ribbon many times a man's length, flattened, with a
-  //   crimson fin running the whole length of its back (it swims by rippling that fin, the body held almost
-  //   still) and a crest of long red rays on its head; big flat eyes. This one has been changed by the star:
-  //   eyes have opened all along its body, its mouth splits four ways round a nest of tendrils, the starlight
-  //   crackles in its crest.
-  // FIGHT. It drifts, long and slow, round the edge of things. EYE VOLLEY: the eyes along its body open, one
-  //   after another from head to tail, and each fires a bolt of starlight at you. LASH: it surges through in a
-  //   long S and its whole body burns to touch. MAW: up close the head lunges, the mouth opening four ways.
-  ST.oarfish = { hp: 420, r: 12, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 30, barY: 30, colors: ["#d8dce8", "#c8203a", "#8a6ae0"] };
-  const OLEN = 124, OSEG = 4.2;   // a ribbon over 500px long: it should take the whole screen to pass
-  E.SETUP.oarfish = (e) => { e.va = rnd(0, TAU); e.spd = 30; e.cd = rnd(2, 3); e.hitSet = {}; e.eyes = 0; e.orb = Math.random() < 0.5 ? 1 : -1; };
+  // TRUTH. The oarfish is the longest bony fish: a silver ribbon many times a man's length, flattened. It does
+  //   not swim like a snake: it holds its body nearly STRAIGHT and drives itself with waves running down the
+  //   long crimson fin on its back (amiiform swimming), the body itself only rippling; it turns in long slow
+  //   arcs. A crest of long red rays on its head; big flat eyes. In the deep dark it is something else (the
+  //   user's reference, assets/glowing_oarfish_example.png): an indigo body you can half see through, rimmed in
+  //   cold light, short luminous dashes scattered down its flanks, a great ringed eye, and the crest's fine
+  //   rays beaded with glowing orange.
+  // CHARACTER. A king that drifts. Then, in the dark, a blade.
+  // FIGHT.
+  //   SILVER (in the light): EYE VOLLEY (eyes open down its length, head to tail, each firing a bolt of
+  //     starlight: keep moving across the line); MAW (up close the head lunges, its mouth splitting four ways).
+  //   It DARKENS (every quarter of its life lost, or after a while): the dark runs down it from the head and
+  //     its lights wake in sequence. While dark:
+  //   THE BLADE (reading a sweep): its body goes rigid, straightens, and folds in on itself into the shape of
+  //     a great dark sword (the crest splays into the crossguard, the luminous dashes become a line of glyphs
+  //     down the fuller, the cold rim its edge). It draws back and SLASHES round its head in one huge arc. The
+  //     arc it will cut is shown on the floor first. It knows the walls: the blade stops short of the reef
+  //     (sparks where it would have struck), never through it. Then it lets go and is a fish again (slowly:
+  //     hit it then).
+  //   LURE VOLLEY: the photophores along its flanks pulse and fire slow homing motes of cold light.
+  ST.oarfish = { hp: 460, r: 12, mat: "flesh", kb: 0, noStun: true, aquatic: true, big: 30, barY: 30, colors: ["#d8dce8", "#c8203a", "#8a6ae0"] };
+  const OLEN = 124, OSEG = 4.2, BLADE = 236, ST_K = 0.86;
+  E.SETUP.oarfish = (e) => { e.va = rnd(0, TAU); e.spd = 30; e.cd = rnd(2, 3); e.hitSet = {}; e.eyes = 0; e.orb = Math.random() < 0.5 ? 1 : -1; e.dark = 0; e.darkT = rnd(14, 18); e.sw = 0; e.ba = 0; e.hpMark = 1; };
+  // the spine: not a rope following the head's path (that is a snake) but a long body held straight, bowed
+  // into a gentle arc only while it turns (its curvature eased toward the turn rate, and never more than a
+  // slight bend over its whole length); it ripples along that line as it swims
+  function oSpine(e) {
+    let P = e.sp; const n = OLEN; if (!P || P.length !== n) { P = e.sp = []; for (let k = 0; k < n; k++) P.push([0, 0]); }
+    let ang = e.va + Math.PI, x = e.x, y = e.y; const kv = e.curv || 0;
+    for (let k = 0; k < n; k++) { P[k][0] = x; P[k][1] = y; ang -= kv * OSEG; x += Math.cos(ang) * OSEG; y += Math.sin(ang) * OSEG; }
+    return P;
+  }
+  // can a blade from the head along angle a reach its full length without touching rock?
+  const bladeClear = (x, y, a, len) => { for (let s2 = 16; s2 <= len; s2 += 7) if (Level.solidAt(x + Math.cos(a) * s2, y + Math.sin(a) * s2)) return false; return true; };
+  const O_ST = { stiff: 0.55, fold: 0.35, draw: 0.45, hold: 0.14, slash: 0.24, after: 0.4, unfold: 0.6 };
   AI.oarfish = function (e, dt, t, P, L, api, d) {
     const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x); e.cd -= dt; e.moving = false;
-    const T2 = trail(e, OSEG, OLEN);
+    const dark = e.darkWant ? 1 : 0; e.dark += (dark - e.dark) * Math.min(1, dt * 1.4); e.darkT -= dt;
+    // it darkens each time it loses a quarter of its life, or when it has been in the light a while
+    const frac = e.hp / e.max; if (frac < e.hpMark - 0.25 && !e.darkWant && st === "drift") { e.hpMark -= 0.25; e.darkWant = 1; e.darkT = rnd(12, 15); sfx(api, "jellyPulse"); }
+    if (e.darkT <= 0 && st === "drift") { e.darkWant = e.darkWant ? 0 : 1; e.darkT = e.darkWant ? rnd(12, 15) : rnd(14, 18); sfx(api, e.darkWant ? "jellyPulse" : "water"); }
+    e.armor = st === "unfold" ? 1.4 : 1;
+    // how hard it is turning bows the body (eased; a slight bend at most)
+    const w = angDiff(e.va, e._pva ?? e.va) / Math.max(0.001, dt); e._pva = e.va;
+    const kt = Math.max(-0.0022, Math.min(0.0022, w / Math.max(25, e.spd || 0))); e.curv = (e.curv || 0) + (kt - (e.curv || 0)) * Math.min(1, dt * 1.2);
+    const Sp = st === "sword" || st === "unfold" || st === "slash" ? e.sp || oSpine(e) : oSpine(e);
+    const turnRate = 0.4;
     if (!e.alerted || st === "idle" || st === "drift") {
       e.state = e.alerted ? "drift" : "idle";
-      const a = Math.atan2(e.y - P.y, e.x - P.x) + e.orb * 0.6, R = 150; swimTo(e, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R * 0.8, 52, 1.1, dt);
-      if (e.alerted && e.cd <= 0) { const r = Math.random(); if (d < 80 && r < 0.5) { e.state = "maw"; e.st = 0; e.aim = toP; e.hitSet = {}; sfx(api, "mooShriek"); } else if (r < 0.55) { e.state = "eyes"; e.st = 0; e.shot = 0; sfx(api, "skullCast"); } else { e.state = "lash"; e.st = 0; e.hitSet = {}; sfx(api, "mooRoar"); } }
+      const a = Math.atan2(e.y - P.y, e.x - P.x) + e.orb * 0.55, R = 170; swimTo(e, P.x + Math.cos(a) * R, P.y + Math.sin(a) * R * 0.8, 48, turnRate, dt);
+      if (e.alerted && e.cd <= 0) {
+        const r = Math.random();
+        if (e.darkWant && e.dark > 0.8 && d < 260 && r < 0.62) { const as = this_blade(e, P); if (as) { e.state = "sword"; e.st = 0; e.a0 = as[0]; e.a1 = as[1]; e.aimA = toP; e.hitSet = {}; e.bladeStart = Math.atan2(Sp[OLEN - 1][1] - e.y, Sp[OLEN - 1][0] - e.x); e.ba = e.bladeStart; sfx(api, "stoneWake"); L.fx.push({ kind: "bladearc", x: e.x, y: e.y, x2: as[0], y2: as[1], t: -O_ST.stiff - O_ST.fold, dur: O_ST.stiff + O_ST.fold + O_ST.draw + O_ST.hold + O_ST.slash + 0.25, R: BLADE }); } }
+        else if (e.darkWant && e.dark > 0.8) { e.state = "lure"; e.st = 0; e.shot = 0; sfx(api, "jellyPulse"); }
+        else if (d < 90 && r < 0.45) { e.state = "maw"; e.st = 0; e.aim = toP; e.hitSet = {}; sfx(api, "mooShriek"); }
+        else { e.state = "eyes"; e.st = 0; e.shot = 0; sfx(api, "skullCast"); }
+      }
     } else if (st === "eyes") {
-      e.spd *= Math.exp(-dt * 2); swimTo(e, e.x + Math.cos(e.va) * 20, e.y + Math.sin(e.va) * 20, 16, 0.5, dt);
+      e.spd *= Math.exp(-dt * 2); swimTo(e, e.x + Math.cos(e.va) * 20, e.y + Math.sin(e.va) * 20, 14, 0.3, dt);
       e.eyes = Math.min(1, u / 0.5);
       const n = 12, per = 0.12, k = Math.floor((u - 0.5) / per);
-      if (u > 0.5 && k < n && k >= e.shot) { e.shot = k + 1; const p = T2[Math.min(T2.length - 1, 4 + k * 9)]; if (p) { const a = Math.atan2(P.y - 8 - p[1], P.x - p[0]); L.shots.push({ kind: "starbolt", x: p[0], y: p[1] - 4, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, t: 0, life: 2, r: 6, dmg: 1 }); } sfx(api, "zap"); }
+      if (u > 0.5 && k < n && k >= e.shot) { e.shot = k + 1; const p = Sp[Math.min(OLEN - 1, 4 + k * 9)]; if (p) { const a = Math.atan2(P.y - 8 - p[1], P.x - p[0]); L.shots.push({ kind: "starbolt", x: p[0], y: p[1] - 4, vx: Math.cos(a) * 170, vy: Math.sin(a) * 170, t: 0, life: 2, r: 6, dmg: 1 }); } sfx(api, "zap"); }
       if (u > 0.5 + n * per + 0.4) { e.eyes = 0; e.state = "drift"; e.st = 0; e.cd = rnd(1.8, 2.6); }
-    } else if (st === "lash") {
-      // a surge through you in a long S, the body burning
-      const a = toP + Math.sin(u * 7) * 0.9; swimTo(e, e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60, 170, 4, dt);
-      for (const q of E.alive || []) { const kq = keyOf(q); if (e.hitSet[kq]) continue; for (let i = 0; i < T2.length; i += 5) if (Math.hypot(T2[i][0] - q.x, T2[i][1] - q.y + 3) < 9) { if (q._api.hurt(1, T2[i][0], T2[i][1], "lash")) e.hitSet[kq] = 1; break; } }
-      if (u > 2) { e.state = "drift"; e.st = 0; e.cd = rnd(1.6, 2.4); e.orb = -e.orb; }
+    } else if (st === "lure") {
+      // the dark king's lights: they pulse down its flanks and slow motes of cold light drift out after you
+      e.spd *= Math.exp(-dt * 2); swimTo(e, e.x + Math.cos(e.va) * 20, e.y + Math.sin(e.va) * 20, 12, 0.3, dt);
+      const k = Math.floor((u - 0.6) / 0.22);
+      if (u > 0.6 && k < 6 && k >= e.shot) { e.shot = k + 1; const p = Sp[Math.min(OLEN - 1, 10 + k * 18)]; if (p) { const a = Math.atan2(P.y - 8 - p[1], P.x - p[0]) + rnd(-0.5, 0.5); L.shots.push({ kind: "lurelight", x: p[0], y: p[1] - 4, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, t: 0, life: 4, r: 6, dmg: 1, home: 1 }); } sfx(api, "wispPulse"); }
+      if (u > 0.6 + 6 * 0.22 + 0.5) { e.state = "drift"; e.st = 0; e.cd = rnd(1.6, 2.4); }
     } else if (st === "maw") {
-      if (u < 0.4) { e.va += angDiff(toP, e.va) * Math.min(1, dt * 6); e.aim = e.va; e.spd *= 0.9; swimTo(e, e.x, e.y, 0, 0, dt); }
-      else if (u < 0.6) { const nx = e.x + Math.cos(e.aim) * 300 * dt, ny = e.y + Math.sin(e.aim) * 300 * dt; if (swimOK(nx, ny)) { e.x = nx; e.y = ny; } hitAny(e, e.x + Math.cos(e.aim) * 8, e.y + Math.sin(e.aim) * 6 - 4, 14, 2, e.hitSet, "bite"); }
+      if (u < 0.4) { e.va += angDiff(toP, e.va) * Math.min(1, dt * 4); e.aim = e.va; e.spd *= 0.9; swimTo(e, e.x, e.y, 0, 0, dt); }
+      else if (u < 0.6) { const nx = e.x + Math.cos(e.aim) * 280 * dt, ny = e.y + Math.sin(e.aim) * 280 * dt; if (swimOK(nx, ny)) { e.x = nx; e.y = ny; } hitAny(e, e.x + Math.cos(e.aim) * 8, e.y + Math.sin(e.aim) * 6 - 4, 14, 2, e.hitSet, "bite"); }
       if (u > 1) { e.state = "drift"; e.st = 0; e.cd = rnd(1.4, 2); }
+    } else if (st === "sword") {
+      // stiffen (the body straightens out behind the head), fold into the blade, draw it back to the start of
+      // the arc, a held beat, then the slash
+      const T1 = O_ST.stiff, T2 = T1 + O_ST.fold, T3 = T2 + O_ST.draw, T4 = T3 + O_ST.hold;
+      e.spd = 0; e.sw = u < T1 ? 0 : Math.min(1, (u - T1) / O_ST.fold);
+      if (u > T2 && u <= T3) { const f = sm((u - T2) / O_ST.draw); e.ba = e.bladeStart + angDiff(e.a0, e.bladeStart) * f; }
+      if (u > T4) { e.state = "slash"; e.st = 0; e.prevBa = e.a0; e.ba = e.a0; sfx(api, "slash"); }
+    } else if (st === "slash") {
+      // the arc, fast, eased; it stops where the rock would be (it was measured as it was drawn back)
+      const f = sm(Math.min(1, u / O_ST.slash)), want = e.a0 + angDiff(e.a1, e.a0) * f;
+      if (bladeClear(e.x, e.y, want, BLADE)) { e.prevBa = e.ba; e.ba = want; }
+      else if (!e.clang) { e.clang = 1; const tx = e.x + Math.cos(e.ba) * BLADE, ty = e.y + Math.sin(e.ba) * BLADE; for (let k = 0; k < 14; k++) Combat.addPart({ x: tx, y: ty - 4, vx: rnd(-90, 90), vy: rnd(-90, 40), life: 0.4, col: k % 2 ? "#bff4ff" : "#ffffff", size: 1, kind: "spark", glow: true }); Combat.shake = Math.min(1, Combat.shake + 0.3); sfx(api, "guardHit"); }
+      // a hero between where the blade was and where it is (within its length) is cut
+      for (const q of E.alive || []) { const kq = keyOf(q); if (e.hitSet[kq]) continue; const dq = Math.hypot(q.x - e.x, q.y - 6 - e.y); if (dq < 18 || dq > BLADE + 8) continue; const aq = Math.atan2(q.y - 6 - e.y, q.x - e.x), s0 = angDiff(aq, e.prevBa), s1 = angDiff(aq, e.ba); if ((s0 <= 0.12 && s1 >= -0.12) || (s0 >= -0.12 && s1 <= 0.12) || Math.abs(s1) < 0.08) { if (q._api.hurt(2, e.x + Math.cos(e.ba) * dq, e.y + Math.sin(e.ba) * dq, "blade")) e.hitSet[kq] = 1; } }
+      if (u > O_ST.slash) { e.prevBa = e.ba; }
+      if (u > O_ST.slash + O_ST.after) { e.state = "unfold"; e.st = 0; e.clang = 0; e.uba = e.ba; const sv = e.va; e.va = e.ba + Math.PI; e.curv = 0; oSpine(e); e.va = sv; }
+    } else if (st === "unfold") {
+      // it lets go: the blade softens back into the fish, lying along where the blade pointed
+      e.sw = 1 - sm(u / O_ST.unfold);
+      if (u > O_ST.unfold) { e.sw = 0; e.va = e.uba + Math.PI; e._pva = e.va; e.curv = 0; oSpine(e); e.state = "drift"; e.st = 0; e.cd = rnd(1.6, 2.4); }
     }
     e.face = Math.cos(e.va) >= 0 ? 1 : -1;
-    // the body is struck wherever it is nearest you
-    let best = null, bd = 1e9; for (let i = 0; i < T2.length; i += 3) { const dd = Math.hypot(T2[i][0] - P.x, T2[i][1] - P.y); if (dd < bd) { bd = dd; best = T2[i]; } }
+    // the body is struck wherever it is nearest you (the blade, while it is one)
+    let best = null, bd = 1e9; const B2 = e.sw > 0.5 ? bladePts(e) : Sp; for (let i = 0; i < B2.length; i += 3) { const dd = Math.hypot(B2[i][0] - P.x, B2[i][1] - P.y); if (dd < bd) { bd = dd; best = B2[i]; } }
     e.hx = e.x; e.hy = e.y; if (best) { e._hit = best; }
   };
+  // where to cut: an arc of up to 150 degrees round the head, centred on you, from the side it can swing
+  // from; both ends pulled in until the whole blade is clear of rock (none if less than 50 degrees is left)
+  function this_blade(e, P) {
+    const aim = Math.atan2(P.y - 6 - e.y, P.x - e.x), side = e.orb, half = 1.3;
+    if (!bladeClear(e.x, e.y, aim, Math.min(BLADE, 60))) return null;
+    let a0 = aim, a1 = aim;
+    for (let s2 = 0.05; s2 <= half; s2 += 0.05) { if (!bladeClear(e.x, e.y, aim - side * s2, BLADE)) break; a0 = aim - side * s2; }
+    for (let s2 = 0.05; s2 <= half; s2 += 0.05) { if (!bladeClear(e.x, e.y, aim + side * s2, BLADE)) break; a1 = aim + side * s2; }
+    if (Math.abs(angDiff(a1, a0)) < 0.9) return null;
+    return [a0, a1];
+  }
+  // the blade's points from the hilt (the head) to its point, BLADE long
+  function bladePts(e) { const n = OLEN, out = []; for (let k = 0; k < n; k++) { const f = k / (n - 1); out.push([e.x + Math.cos(e.ba) * f * BLADE, e.y + Math.sin(e.ba) * f * BLADE]); } return out; }
   E.SHOT_DRAW.starbolt = (ctx, s, x, y, t) => { const a = Math.atan2(s.vy, s.vx); for (let k = 1; k < 7; k++) { ctx.fillStyle = k < 3 ? STAR[4] : STAR[2]; ctx.fillRect(Math.round(x - Math.cos(a) * k * 1.6), Math.round(y - Math.sin(a) * k * 1.6), 1, 1); } ctx.fillStyle = STAR[1]; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); ctx.fillStyle = STAR[4]; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); ctx.fillStyle = STAR[5]; ctx.fillRect(Math.round(x), Math.round(y) - 1, 1, 1); };
+  // a lure light: a slow bead of cold light, a halo breathing round it, a faint trail; it drifts after you
+  E.SHOT_TICK.lurelight = (s, L) => { const q = (E.alive || [])[0]; if (!q) return; const a = Math.atan2(q.y - 8 - s.y, q.x - s.x), sp = Math.hypot(s.vx, s.vy); const cur = Math.atan2(s.vy, s.vx), na = cur + Math.max(-0.03, Math.min(0.03, angDiff(a, cur))); const v2 = Math.min(95, sp + 0.6); s.vx = Math.cos(na) * v2; s.vy = Math.sin(na) * v2; };
+  E.SHOT_DRAW.lurelight = (ctx, s, x, y, t) => {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 9 + s.x * 0.1);
+    for (let k = 1; k < 6; k++) { ctx.globalAlpha = 0.5 - k * 0.08; ctx.fillStyle = "#3ad8ff"; ctx.fillRect(Math.round(x - s.vx * 0.012 * k), Math.round(y - s.vy * 0.012 * k), 1, 1); }
+    ctx.globalAlpha = 0.35 + pulse * 0.3; ctx.fillStyle = "#1a6aa8"; for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * 2; ctx.fillRect(Math.round(x + Math.cos(a) * (4 + pulse)), Math.round(y + Math.sin(a) * (4 + pulse)), 1, 1); }
+    ctx.globalAlpha = 1; ctx.fillStyle = "#7ae8ff"; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  };
+  // the arc of the cut, shown on the floor: a dark fan that fills from the start of the arc as the blade is
+  // drawn back, its rim a line of cold light; at the slash a white crescent tears across it, then fades
+  E.FX.bladearc = {
+    draw(ctx, r, ox, oy, t) {
+      const a0 = r.x2, a1 = r.y2, span = angDiff(a1, a0), X = r.x - ox, Y = r.y - oy, slashAt = r.dur - 0.25 - O_ST.slash;
+      if (r.t < 0) return;
+      const show = Math.min(1, r.t / 0.5), after = r.t > slashAt ? (r.t - slashAt) / (r.dur - slashAt) : 0;
+      const n = Math.ceil(Math.abs(span) * r.R / 3);
+      for (let k = 0; k <= n; k++) {
+        const f = k / n, a = a0 + span * f, ca = Math.cos(a), sa = Math.sin(a);
+        if (f > show) break;
+        for (let rr = 26; rr < r.R; rr += 6) { if (PAL.bayer(k, rr >> 1) + 0.5 > 0.35 + after * 0.6) continue; ctx.globalAlpha = 0.22 * (1 - after); ctx.fillStyle = "#04121e"; ctx.fillRect(Math.round(X + ca * rr), Math.round(Y + sa * rr), 2, 2); }
+        ctx.globalAlpha = (0.5 + 0.4 * Math.sin(t * 10 + k * 0.3)) * (1 - after); ctx.fillStyle = "#5ad8ff"; ctx.fillRect(Math.round(X + ca * r.R), Math.round(Y + sa * r.R), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      if (after > 0 && after < 0.6) { const lead = a0 + span * Math.min(1, after / 0.25); VX.smear(ctx, X, Y, 30, r.R, a0, lead, ["#04121e", "#0a2a44", "#14506e", "#2a90b8", "#8ae8ff", "#ffffff"], 1); }
+    },
+    glow(g, r, ox, oy) { const slashAt = r.dur - 0.25 - O_ST.slash; if (r.t > slashAt) L0.glow(g, r.x - ox + Math.cos(r.y2) * r.R * 0.6, r.y - oy + Math.sin(r.y2) * r.R * 0.6, 80, "120,220,255", 0.4 * (1 - (r.t - slashAt) / 0.5)); },
+  };
+  // widths: the fish (a ribbon, thickest behind the head) and the blade (a grip, a crossguard, then a broad
+  // double edge tapering to the point)
   const oW = (s) => (s < 0.02 ? 4 + s * 180 : s < 0.92 ? 7.6 - s * 2.2 : Math.max(1, 5.6 * (1 - (s - 0.92) / 0.08)));
+  const bW = (s) => (s < 0.05 ? 2.6 : s < 0.075 ? 12 : s < 0.1 ? 5 : s < 0.82 ? 8.5 - (s - 0.1) * 2.5 : Math.max(0.6, 6.7 * (1 - (s - 0.82) / 0.18)));
+  const DARK = { rim: [120, 226, 255], dash: [150, 240, 255], body: [[10, 12, 34], [20, 22, 58], [34, 36, 88], [56, 58, 128]], bead: ["#ff9a3a", "#ffd27a"] };
   E.DRAW.oarfish = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const T2 = e.tr || trail(e, OSEG, OLEN), n = T2.length, pts = [];
-    for (let i = 0; i < n; i++) { const s = i / (n - 1), p = T2[i], q = T2[Math.min(n - 1, i + 1)], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, w = Math.sin(s * 9 - t * 3) * 2 * Math.min(1, s * 4); pts.push([p[0] - dy / l * w, p[1] + dx / l * w + introY, s]); }
-    F.shadow(ctx, e.x - ox, e.y - oy + 8, 10, 3, 0.25);
-    // the crimson fin along its back (drawn first, rippling), the silver body, eyes along it
-    for (let i = 1; i < n - 1; i += 1) { const p = pts[i], q = pts[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, side = ny < 0 ? 1 : -1, h = 6 + Math.sin(i * 0.9 - t * 9) * 2.5; for (let k = 0; k < h; k++) { ctx.fillStyle = k > h - 2 ? "#ff6a7a" : (i + k) % 3 ? "#c8203a" : "#8a1028"; ctx.fillRect(Math.round(p[0] - ox + nx * side * (5 + k)), Math.round(p[1] - oy + ny * side * (5 + k)), 2, 1); } }
-    body(e, "_ob", ctx, ox, oy, pts, oW, (s, v, al, lit) => {
+    const Sp = e.sp || oSpine(e), n = Sp.length, sw = sm(e.sw || 0), dk = e.dark || 0, moving = e.state === "drift" || e.state === "idle";
+    const B2 = sw > 0 ? bladePts(e) : null, pts = [];
+    // the ripple: small, fast, running down a body held straight (the fin does the swimming)
+    for (let i = 0; i < n; i++) {
+      const s = i / (n - 1), p = Sp[i], q = Sp[Math.min(n - 1, i + 1)], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1;
+      const w = Math.sin(s * 34 - t * (moving ? 7 : 3)) * 1.3 * Math.min(1, s * 6) * (1 - sw);
+      let x = p[0] - dy / l * w, y = p[1] + dx / l * w;
+      if (B2) { x += (B2[i][0] - x) * sw; y += (B2[i][1] - y) * sw; }
+      pts.push([x, y + introY, s]);
+    }
+    const wAt = (s) => oW(s) * (1 - sw) + bW(s) * sw;
+    // the crimson fin along its back, rippling (it is what drives it); in the dark a faint veil with a lit edge
+    if (sw < 0.7) for (let i = 1; i < n - 1; i++) {
+      const p = pts[i], q = pts[i - 1], dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, side = ny < 0 ? 1 : -1, h = (6 + Math.sin(i * 0.9 - t * 9) * 2.5) * (1 - sw);
+      for (let k = 0; k < h; k++) {
+        if (dk > 0.5) { if (k < h - 1 && (i + k) % 2) continue; ctx.globalAlpha = k >= h - 1 ? 0.9 : 0.25; ctx.fillStyle = k >= h - 1 ? "#7ad8ff" : "#2a3a7a"; }
+        else ctx.fillStyle = k > h - 2 ? "#ff6a7a" : (i + k) % 3 ? "#c8203a" : "#8a1028";
+        ctx.fillRect(Math.round(p[0] - ox + nx * side * (5 + k)), Math.round(p[1] - oy + ny * side * (5 + k)), 2, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // the body: silver in the light; in the dark, indigo you can half see through, a cold rim, luminous
+    // dashes scattered down the flanks (in the blade they gather into a line of glyphs down the fuller)
+    const ga = ctx.globalAlpha; if (dk > 0.5 && sw < 0.5) ctx.globalAlpha = ga * (0.92 - (dk - 0.5) * 0.3);
+    body(e, "_ob", ctx, ox, oy, pts, wAt, (s, v, al, lit) => {
+      const av = Math.abs(v);
       let c = lit > 0.75 ? [240, 244, 255] : lit > 0.35 ? [196, 204, 222] : lit > -0.1 ? [144, 152, 176] : [90, 96, 120];
-      if (Math.abs(v) < 0.2 && s > 0.04) c = mixRGB(c, [60, 66, 96], 0.4);                                 // the dark line down its middle
-      if (Math.abs(Math.sin(al * 0.21 + v * 2)) < 0.05 && s > 0.1) c = [150, 110, 255];                     // the star in it
-      if (((al / 9) | 0) % 2 && Math.abs(v + 0.4) < 0.2) c = mixRGB(c, [60, 70, 110], 0.6);                // dark spots along its flank
+      if (av < 0.2 && s > 0.04) c = mixRGB(c, [60, 66, 96], 0.4);
+      if (Math.abs(Math.sin(al * 0.21 + v * 2)) < 0.05 && s > 0.1) c = [150, 110, 255];
+      if (((al / 9) | 0) % 2 && Math.abs(v + 0.4) < 0.2) c = mixRGB(c, [60, 70, 110], 0.6);
+      if (dk > 0.02) {
+        const B = DARK.body, k = lit > 0.6 ? 3 : lit > 0.2 ? 2 : lit > -0.2 ? 1 : 0; let d = B[k];
+        if (av > 0.82) d = mixRGB(DARK.rim, B[2], (1 - av) * 2.5);                                            // the cold rim
+        const dash = sw > 0.5 ? (av < 0.14 && s > 0.12 && s < 0.8 && (((al / 5) | 0) % 3 === 0)) : (s > 0.06 && H2(Math.round(al / 3), Math.round(v * 3), 91) > 0.9 && av > 0.25 && av < 0.75);
+        if (dash) d = DARK.dash;
+        if (sw > 0.5 && s > 0.05 && s < 0.1) d = [64, 40, 30];                                                  // the crossguard: dark gristle
+        if (sw > 0.5 && s < 0.05) d = ((al | 0) % 3 === 0) ? [140, 40, 50] : [30, 20, 36];                       // the grip, wrapped in the crimson of the crest
+        c = mixRGB(c, d, Math.min(1, dk * 1.15));
+      }
       return pk(c[0], c[1], c[2]);
     }, fl);
+    ctx.globalAlpha = ga;
     // the eyes along its body: closed seams, opening (white-violet) for the volley
     const open = e.eyes || 0;
-    for (let k = 0; k < 12; k++) { const p = pts[Math.min(n - 1, 4 + k * 9)]; if (!p) continue; const lit = open > 0 && (e.shot || 0) > k ? 0.4 : open; ctx.fillStyle = lit > 0.5 ? "#ffffff" : lit > 0.1 ? "#c8b8ff" : "#4a3a6a"; ctx.fillRect(Math.round(p[0] - ox) - 1, Math.round(p[1] - oy), 3, lit > 0.3 ? 2 : 1); if (g && lit > 0.3) L0.glow(g, p[0] - ox, p[1] - oy, 10, "200,180,255", 0.4); }
-    // the head: the crest of long red rays lifting and crackling; the mouth (split four ways in the maw)
+    if (sw < 0.3 && dk < 0.6) for (let k = 0; k < 12; k++) { const p = pts[Math.min(n - 1, 4 + k * 9)]; if (!p) continue; const lit = open > 0 && (e.shot || 0) > k ? 0.4 : open; ctx.fillStyle = lit > 0.5 ? "#ffffff" : lit > 0.1 ? "#c8b8ff" : "#4a3a6a"; ctx.fillRect(Math.round(p[0] - ox) - 1, Math.round(p[1] - oy), 3, lit > 0.3 ? 2 : 1); if (g && lit > 0.3) L0.glow(g, p[0] - ox, p[1] - oy, 10, "200,180,255", 0.4); }
+    // in the dark: the photophores' glow, pulsing down its length (and racing down the blade)
+    if (g && dk > 0.3) for (let k = 0; k < 10; k++) { const p = pts[Math.min(n - 1, 8 + k * 12)]; const pu = 0.5 + 0.5 * Math.sin(t * 3 - k * 0.7 + (e.state === "lure" ? t * 6 : 0)); L0.glow(g, p[0] - ox, p[1] - oy, 14 + sw * 6, "90,210,255", (0.12 + pu * 0.2) * dk); }
+    // the head: the crest of long rays (crimson in the light; in the dark fine translucent rays beaded with
+    // glowing orange), the great eye; the mouth split four ways in the maw. In the blade the crest is the guard.
     const h0 = pts[0], h1 = pts[3], ha = Math.atan2(h0[1] - h1[1], h0[0] - h1[0]), ca = Math.cos(ha), sa = Math.sin(ha), hx = h0[0] - ox, hy = h0[1] - oy;
-    for (let k = 0; k < 7; k++) { const a = ha + Math.PI + (k - 3) * 0.18, L2 = 10 + (k % 3) * 4; for (let s = 0; s < L2; s++) { const w = Math.sin(t * 6 + k + s * 0.4) * s * 0.06; ctx.fillStyle = s > L2 - 3 ? (Math.random() < 0.3 ? "#ffffff" : "#ff8a9a") : "#c8203a"; ctx.fillRect(Math.round(hx - sa * 3 + Math.cos(a + w) * s), Math.round(hy + ca * 3 - 2 + Math.sin(a + w) * s * 0.7 - s * 0.4), 1, 1); } }
-    for (const sd of [-1, 1]) { ctx.fillStyle = "#101018"; ctx.fillRect(Math.round(hx - sa * sd * 3) - 1, Math.round(hy + ca * sd * 3) - 1, 3, 3); ctx.fillStyle = "#e8e0ff"; ctx.fillRect(Math.round(hx - sa * sd * 3), Math.round(hy + ca * sd * 3) - 1, 1, 1); }
-    if (e.state === "maw") { const op = e.st > 0.3 ? Math.min(1, (e.st - 0.3) / 0.15) : e.st / 0.3 * 0.3; for (let k = 0; k < 4; k++) { const a = ha + (k - 1.5) * 0.7 * op; for (let s = 0; s < 6; s++) { ctx.fillStyle = s > 3 ? "#e0d8c8" : "#5a1020"; ctx.fillRect(Math.round(hx + ca * 3 + Math.cos(a) * s), Math.round(hy + sa * 3 + Math.sin(a) * s), 1, 1); } } for (let k = 0; k < 8; k++) { const a = ha + (k - 3.5) * 0.25; const L2 = 4 + Math.sin(t * 20 + k) * 2; for (let s = 0; s < L2 * op; s++) { ctx.fillStyle = "#b84a6a"; ctx.fillRect(Math.round(hx + ca * 4 + Math.cos(a) * s * 1.4), Math.round(hy + sa * 4 + Math.sin(a) * s * 1.4), 1, 1); } } if (e.st < 0.4) telegraph(ctx, hx, hy - 18, t); }
-    if (e.state === "eyes" && e.st < 0.5) telegraph(ctx, hx, hy - 18, t);
-    if (g) L0.glow(g, hx, hy, 20, "255,120,140", 0.25);
+    for (let k = 0; k < 7; k++) {
+      const spread = sw > 0.3 ? (k - 3) * 0.42 * sw + (1 - sw) * (k - 3) * 0.18 : (k - 3) * 0.18;
+      const a = sw > 0.3 ? e.ba + Math.PI / 2 * (k < 3 ? -1 : k > 3 ? 1 : 0) + (k - 3) * 0.1 : ha + Math.PI + spread, L2 = sw > 0.3 ? 8 + Math.abs(k - 3) * 2 : 12 + (k % 3) * 5 + dk * 6;
+      for (let s2 = 0; s2 < L2; s2++) {
+        const w = Math.sin(t * (dk > 0.5 ? 2.5 : 6) + k + s2 * 0.4) * s2 * 0.06 * (1 - sw), X = hx - sa * 3 * (1 - sw) + Math.cos(a + w) * s2, Y = hy + ca * 3 * (1 - sw) - 2 + Math.sin(a + w) * s2 * 0.7 - s2 * 0.4 * (1 - sw);
+        if (dk > 0.5) { const bead = s2 > 2 && (s2 + k) % 4 === 0; ctx.globalAlpha = bead ? 1 : 0.4; ctx.fillStyle = bead ? DARK.bead[s2 > L2 - 4 ? 1 : 0] : "#6a5a8a"; if (bead && g) L0.glow(g, X, Y, 4, "255,150,60", 0.35); }
+        else ctx.fillStyle = s2 > L2 - 3 ? (Math.random() < 0.3 ? "#ffffff" : "#ff8a9a") : "#c8203a";
+        ctx.fillRect(Math.round(X), Math.round(Y), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (const sd of [-1, 1]) { const ex = Math.round(hx - sa * sd * 3) - 1, ey = Math.round(hy + ca * sd * 3) - 1; ctx.fillStyle = dk > 0.5 ? "#b8c8e8" : "#101018"; ctx.fillRect(ex, ey, 3, 3); ctx.fillStyle = dk > 0.5 ? "#0a0a18" : "#e8e0ff"; ctx.fillRect(ex + 1, ey + (dk > 0.5 ? 1 : 0), 1, 1); if (dk > 0.5 && g) L0.glow(g, ex + 1, ey + 1, 6, "200,230,255", 0.4); }
+    if (e.state === "maw") { const op = e.st > 0.3 ? Math.min(1, (e.st - 0.3) / 0.15) : e.st / 0.3 * 0.3; for (let k = 0; k < 4; k++) { const a = ha + (k - 1.5) * 0.7 * op; for (let s2 = 0; s2 < 6; s2++) { ctx.fillStyle = s2 > 3 ? "#e0d8c8" : "#5a1020"; ctx.fillRect(Math.round(hx + ca * 3 + Math.cos(a) * s2), Math.round(hy + sa * 3 + Math.sin(a) * s2), 1, 1); } } for (let k = 0; k < 8; k++) { const a = ha + (k - 3.5) * 0.25; const L2 = 4 + Math.sin(t * 20 + k) * 2; for (let s2 = 0; s2 < L2 * op; s2++) { ctx.fillStyle = "#b84a6a"; ctx.fillRect(Math.round(hx + ca * 4 + Math.cos(a) * s2 * 1.4), Math.round(hy + sa * 4 + Math.sin(a) * s2 * 1.4), 1, 1); } } if (e.st < 0.4) telegraph(ctx, hx, hy - 18, t); }
+    // the blade's edge catching the light as it cuts: a white glint running from the guard to the point
+    if (e.state === "slash" && e.st < O_ST.slash + 0.1) { const f = Math.min(1, e.st / O_ST.slash); for (let s2 = 0; s2 < 16; s2++) { const d2 = BLADE * (0.15 + f * 0.85) - s2 * 3; if (d2 < 20) break; ctx.fillStyle = s2 < 3 ? "#ffffff" : "#bff4ff"; ctx.globalAlpha = 1 - s2 / 16; ctx.fillRect(Math.round(e.x - ox + Math.cos(e.ba) * d2), Math.round(e.y - oy + Math.sin(e.ba) * d2), 2, 1); } ctx.globalAlpha = 1; }
+    if ((e.state === "eyes" || e.state === "lure") && e.st < 0.5) telegraph(ctx, hx, hy - 18, t);
+    if (e.state === "sword" && e.st < O_ST.stiff + O_ST.fold) telegraph(ctx, hx, hy - 18, t);
+    if (g) L0.glow(g, hx, hy, 20, dk > 0.5 ? "120,200,255" : "255,120,140", 0.25);
   };
-  E.NET.oarfish = { ser: (q, o) => { o.va = r2(q.va); o.ey = r2(q.eyes); o.sh = q.shot; }, app: (e, o) => { e.va = o.va; e.eyes = o.ey; e.shot = o.sh; }, tick: (e) => trail(e, OSEG, OLEN) };
+  E.NET.oarfish = { ser: (q, o) => { o.va = r2(q.va); o.ey = r2(q.eyes); o.sh = q.shot; o.dk = r2(q.dark); o.sw = r2(q.sw); o.ba = r2(q.ba); o.cv = Math.round((q.curv || 0) * 1e5); }, app: (e, o) => { e.va = o.va; e.eyes = o.ey; e.shot = o.sh; e.dark = o.dk; e.sw = o.sw; e.ba = o.ba; e.curv = (o.cv || 0) / 1e5; }, tick: (e) => { if (!(e.sw > 0)) oSpine(e); } };
 
   // ================================================================== THE NEBULA NAUTILUS
   // TRUTH. A chambered nautilus: a coiled shell growing in a logarithmic spiral (each turn wider by the same

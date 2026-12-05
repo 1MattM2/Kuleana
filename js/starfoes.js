@@ -135,7 +135,7 @@
   //   into an S and STRIKES a long way along a line; it COILS round you at speed, leaving a gap that closes as
   //   the head chases the tail, and SQUEEZES whoever is still inside; it WHIPS its tail at anyone behind it.
   //   After a strike its head lies on the ground (hit it then: the head takes double).
-  ST.python = { hp: 900, r: 14, mat: "flesh", kb: 0, noStun: true, boss: true, big: 30, name: "NAHEKA-NUI, THE GREAT PYTHON", colors: ["#5a5a2a", "#c8b060", "#20180c"] };
+  ST.python = { hp: 300, r: 14, mat: "flesh", kb: 0, noStun: true, big: 30, barY: 30, colors: ["#5a5a2a", "#c8b060", "#20180c"] };
   const PLEN = 270, PSEG = 3;
   E.SETUP.python = (e) => { e.hx = e.x; e.hy = e.y; e.va = rnd(0, TAU); e.trail = []; for (let i = 0; i <= PLEN / PSEG; i++) e.trail.push([e.x - Math.cos(e.va) * i * PSEG, e.y - Math.sin(e.va) * i * PSEG]); e.cd = rnd(1.5, 2.5); e.hitSet = {}; e.tongue = 0; e.orb = 1; };
   // the trail: the head's path, kept at even spacing (the body lies along it)
