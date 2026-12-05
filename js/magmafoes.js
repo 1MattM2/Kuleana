@@ -486,6 +486,19 @@
     else if (st === "slam") { e.rise = Math.max(0, 1 - u / 0.15); if (u > 0.2) { e.state = "slammed"; e.st = 0; } }
     else if (st === "slammed") { if (u > 0.9) { e.state = "watch"; e.st = 0; e.cd = rnd(1.2, 2); } }
     e.face = Math.cos(toP) >= 0 ? 1 : -1;
+    // the head grinds round to follow you (slowly; stone)
+    const wantYaw = Math.max(-1.1, Math.min(1.1, Math.atan2(P.x - e.x, (P.y - e.y) + 60) * 0.9));
+    const oy0 = e.yaw || 0; e.yaw = oy0 + Math.max(-dt * 0.8, Math.min(dt * 0.8, wantYaw - oy0)); if (Math.abs(e.yaw - oy0) > dt * 0.4 && Math.random() < dt * 3) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y - 40, vx: rnd(-6, 6), vy: 10, g: 60, life: 0.6, col: "#8a7a68", size: 1, kind: "dust" });
+  };
+  // the topple: wounded, it throws itself flat along a line like a felled moai, crushing what's under it, and grinds up again
+  const moaiAI0 = AI.moai;
+  AI.moai = function (e, dt, t, P, L, api, d) {
+    const st = e.state, u = e.st;
+    if (st === "windTopple") { e.aim += angDiff(Math.atan2(P.y - e.y, P.x - e.x), e.aim) * Math.min(1, dt * 2); if (u > 0.9) { e.state = "topple"; e.st = 0; e.hitSet = {}; sfx(api, "stoneGrind"); } return; }
+    if (st === "topple") { if (u > 0.3 && !e.fell) { e.fell = 1; Combat.shake = Math.min(1, Combat.shake + 0.7); sfx(api, "stone"); for (let s2 = 20; s2 <= 104; s2 += 14) { const x2 = e.x + Math.cos(e.aim) * s2, y2 = e.y + Math.sin(e.aim) * s2; hitAny(e, x2, y2, 16, 2, e.hitSet, "rock"); VX.billow(x2, y2, 2, "dust", { sp: 30, rise: 8, size: 2.5, grow: 4 }); } } if (u > 0.4) { e.state = "toppled"; e.st = 0; e.fell = 0; } return; }
+    if (st === "toppled") { e.armor = 1.6; if (u > 1.5) { e.state = "watch"; e.st = 0; e.cd = rnd(1.2, 2); } return; }
+    if ((st === "watch") && e.alerted && e.cd <= 0 && e.hp < e.max * 0.5 && d < 110 && Math.random() < 0.35) { e.state = "windTopple"; e.st = 0; e.aim = Math.atan2(P.y - e.y, P.x - e.x); sfx(api, "stoneWake"); return; }
+    return moaiAI0.call(this, e, dt, t, P, L, api, d);
   };
   // the pukao, rolling: a cylinder of red scoria tumbling end over end, bouncing off the rock
   E.SHOT_TICK.pukao = (s, L, dt) => {
@@ -503,46 +516,109 @@
   };
   // the cracks where it will rise: a ring that opens and glows
   E.FX.risecrack = { draw(ctx, r, ox, oy, t) { const u = r.t / r.dur; VX.cracks(ctx, r.x - ox, r.y - oy, r.R, u, ["#0a0806", "#2a1a12", "#5a3a2a", "#ff8a3a"], 9, 7, [255, 140, 60]); ctx.strokeStyle = `rgba(255,150,70,${0.3 + u * 0.5})`; ctx.beginPath(); ctx.ellipse(Math.round(r.x - ox), Math.round(r.y - oy), r.R * (1.4 - u * 0.4), r.R * 0.55 * (1.4 - u * 0.4), 0, 0, TAU); ctx.stroke(); } };
-  // the moai: the head (and as it heaves, the torso with its long hands carved flat on the belly) of grey-brown
-  // tuff, pitted, lichened, lit from the top-left; the pukao red on top; the eyes white coral round black
-  const TF = [[46, 40, 38], [74, 64, 58], [104, 92, 82], [138, 124, 110], [172, 158, 140]];
-  function paintMoai(e) {
-    const key = "_mo"; let B2 = e[key]; if (!B2) { const [cv, cx] = K.canvas(48, 96); B2 = e[key] = { cv, cx }; }
-    const c = B2.cx; c.clearRect(0, 0, 48, 96);
-    const put = (x, y, k) => { c.fillStyle = css(TF[Math.max(0, Math.min(4, k))]); c.fillRect(x, y, 1, 1); };
-    // torso (below the head, revealed as it rises)
-    for (let y = 56; y < 96; y++) for (let x = 8; x < 40; x++) { const lx = (x - 24) / 16; if (Math.abs(lx) > 1) continue; const l = -lx * 0.5 + (y < 60 ? 0.3 : 0) + (K.hash2(x, y, 3) - 0.5) * 0.2; put(x, y, l > 0.45 ? 3 : l > 0 ? 2 : 1); }
-    for (const side of [-1, 1]) for (let k = 0; k < 18; k++) { put(24 + side * (14 - k * 0.5), 68 + k * 0.6, 0); put(24 + side * (13 - k * 0.5), 68 + k * 0.6, 3); }   // the long hands carved on the belly
-    // the head: tall, the brow overhanging, the nose long, the chin jutting, the ears long
-    for (let y = 10; y < 58; y++) for (let x = 8; x < 40; x++) {
-      const lx = (x - 24) / 15, ly = (y - 34) / 24; if (Math.abs(lx) > 1 - Math.max(0, ly - 0.6) * 0.5 || Math.abs(ly) > 1) continue;
-      let l = -lx * 0.55 - ly * 0.2 + 0.1 + (K.noise(x / 3, y / 3) - 0.5) * 0.3;
-      if (y > 22 && y < 26) l -= 0.6;                                            // the shadow under the brow
-      if (y > 25 && y < 44 && Math.abs(x - 24) < 3) l += x < 24 ? 0.5 : -0.3;     // the nose
-      if (y > 47 && y < 49 && Math.abs(x - 24) < 6) l -= 0.7;                    // the thin mouth
-      put(x, y, l > 0.55 ? 4 : l > 0.2 ? 3 : l > -0.2 ? 2 : l > -0.55 ? 1 : 0);
-      if (K.hash2(x, y, 7) > 0.96) put(x, y, 0); if (K.hash2(x >> 1, y >> 1, 9) > 0.93 && l > 0) { c.fillStyle = "#7a8a5a"; c.fillRect(x, y, 1, 1); }   // pits and lichen
+  // the moai, as a carved thing in the round: the head a block of tuff with rounded edges that TURNS to follow you
+  // (the face and its features moving across the turning block, an ear coming into view on the side), the brow a
+  // shelf over deep sockets, the nose long with flared nostrils, the upper lip pouting, the chin jutting; below it
+  // (as it heaves) the neck and the narrow torso, the long hands carved flat on the belly. Rano Raraku tuff, grey-
+  // gold: rain streaks running down it, pits, lichen in orange and grey-green. The pukao of red scoria on top.
+  // Below half its life, cracks of fire open across it.
+  const TFR = [[40, 34, 30], [66, 58, 50], [96, 86, 72], [130, 118, 98], [164, 150, 124], [194, 180, 150], [220, 208, 178]];
+  const SCO = [[56, 18, 12], [100, 34, 22], [146, 56, 34], [186, 86, 52], [214, 124, 82]];
+  // the cross-section of a block with rounded edges (a superellipse), turned by yaw: for each screen column the
+  // nearest surface point, its normal, and where it is on the block (X across, Z front to back)
+  function section(a, b, yaw, out) {
+    const N = 96, cy = Math.cos(yaw), sy = Math.sin(yaw); out.length = 0;
+    for (let i = 0; i < N; i++) { const p = i / N * TAU, c = Math.cos(p), s = Math.sin(p), X = a * Math.sign(c) * Math.sqrt(Math.abs(c)), Z = b * Math.sign(s) * Math.sqrt(Math.abs(s)), sx = X * cy + Z * sy, depth = -X * sy + Z * cy; let nx = Math.sign(X) * X * X * X / (a * a * a * a), nz = Math.sign(Z) * Z * Z * Z / (b * b * b * b); nx = X * X * X / Math.pow(a, 4); nz = Z * Z * Z / Math.pow(b, 4); const l = Math.hypot(nx, nz) || 1; out.push({ sx, depth, X, Z, nx: (nx / l) * cy + (nz / l) * sy }); }
+    return out;
+  }
+  const secA = [], secB = [];
+  function columns(a, b, yaw, cols, sec) {
+    section(a, b, yaw, sec); const W = Math.ceil(Math.max(a, b) * 1.5); cols.length = 0;
+    for (let x = -W; x <= W; x++) { let best = null; for (let k = 0; k < sec.length; k++) { const q = sec[k], n = sec[(k + 1) % sec.length]; if ((q.sx - x - 0.5) * (n.sx - x - 0.5) <= 0) { const f = Math.abs(n.sx - q.sx) > 1e-4 ? (x + 0.5 - q.sx) / (n.sx - q.sx) : 0, d = q.depth + (n.depth - q.depth) * f; if (!best || d > best.depth) best = { x, depth: d, X: q.X + (n.X - q.X) * f, Z: q.Z + (n.Z - q.Z) * f, nx: q.nx + (n.nx - q.nx) * f }; } } if (best) cols.push(best); }
+    return cols;
+  }
+  const colsH = [], colsT = [];
+  function drawMoaiInto(B, e, t, show) {
+    const yaw = e.yaw || 0, cr = e.hp < e.max * 0.5, ey = e.eyes || 0, base = B.H - 8;
+    const put = (x, y, c) => B.put(B.C + x, y, c);
+    // ---- the torso (narrow, the hands on the belly), only when it heaves up
+    const torsoH = Math.max(0, show - 64);
+    if (torsoH > 0) {
+      columns(15, 10, yaw, colsT, secB);
+      for (const c of colsT) for (let yy = 0; yy < torsoH; yy++) {
+        const y = base - yy, f = yy / 46, front = c.Z > 4;
+        let l = 0.5 - c.nx * 0.35 + (K.noise(c.X * 0.6, 0.3) - 0.5) * 0.25 - f * 0.1;
+        // the long hands carved flat on the belly, fingers almost meeting
+        if (front && yy > 8 && yy < 18 && Math.abs(Math.abs(c.X) - (7 - (yy - 8) * 0.4)) < 1.2) l -= 0.28;
+        if (front && yy > 8 && yy < 18 && Math.abs(Math.abs(c.X) - (8.5 - (yy - 8) * 0.4)) < 0.6) l += 0.2;
+        if (front && yy > 3 && yy < 6 && Math.abs(c.X) < 9) l -= 0.15;                // the hami, the loincloth's band
+        put(c.x, y, RS.shade(TFR, l, c.x, y));
+      }
     }
-    for (const side of [-1, 1]) for (let k = 0; k < 16; k++) put(24 + side * 16, 22 + k, side < 0 ? 3 : 1);   // the ears
-    // the pukao
-    const pk2 = e.pukao || 0; if (pk2 > 0.05) { const h = Math.round(8 * pk2); for (let y = 10 - h; y < 11; y++) for (let x = 12; x < 36; x++) { const l = -(x - 24) / 12; c.fillStyle = l > 0.3 ? "#d8583a" : l > -0.2 ? "#b83a22" : "#8a2a1a"; c.fillRect(x, y, 1, 1); } }
-    // the eyes: white coral, the obsidian pupils, lighting as it gazes
-    const ey = e.eyes || 0; for (const side of [-1, 1]) { const ex = 24 + side * 6; c.fillStyle = "#f4f0e8"; c.fillRect(ex - 2, 23, 5, 3); c.fillStyle = ey > 0.3 ? "#fff6b0" : "#1a1418"; c.fillRect(ex - 1, 23, 3, 2); }
-    return B2.cv;
+    // ---- the head
+    const top = base - show, hh = Math.min(64, show);
+    columns(13, 11, yaw, colsH, secA);
+    for (const c of colsH) for (let yy = 0; yy < hh; yy++) {
+      const y = base - torsoH - yy, hy = 64 - yy;                      // hy: 0 at the crown .. 64 at the chin's foot
+      if (hy < 0) continue;
+      const front = c.Z > 6, side = Math.abs(c.X) > 10, X = c.X;
+      // the jaw narrows a touch at the bottom; the crown rounds off
+      if (hy > 58 && Math.abs(X) > 11) continue; if (hy < 3 && Math.abs(X) > 9 + hy) continue;
+      let l = 0.44 - c.nx * 0.42 - (hy < 6 ? -0.12 : 0) + (K.noise(X * 0.55 + 7, hy * 0.06) - 0.5) * 0.16;
+      if (front) {
+        const ax = Math.abs(X);
+        if (hy > 13 && hy < 17) l += 0.32;                                                    // the brow's lit shelf
+        if (hy >= 17 && hy < 27 && ax > 2.5 && ax < 10.5) l -= hy < 21 ? 0.75 : 0.5;          // the sockets, deep under it
+        if (hy >= 17 && hy < 42 && ax < 3.4) l += X < 0 ? 0.38 : -0.3;                        // the long nose, lit on one side
+        if (hy >= 38 && hy < 42 && ax > 2 && ax < 5.5) l -= 0.45;                             // its flared nostrils
+        if (hy >= 43 && hy < 46) l += 0.25;                                                   // the upper lip, pouting
+        if (hy >= 46 && hy < 48 && ax < 7.5) l -= 0.8;                                        // the thin mouth
+        if (hy > 49 && hy < 58 && ax < 8) l += 0.2 - (hy - 49) * 0.03;                         // the jutting chin
+        if (hy > 57) l -= 0.3;                                                                // the shadow under it
+        // the eyes: white coral and obsidian, lit when it gazes
+        if (hy >= 20 && hy < 24 && ax > 4 && ax < 9 && ey > 0.05) { const pupil = Math.abs(ax - 6.5) < 1.2; put(c.x, y, pupil ? (ey > 0.4 ? [255, 246, 176] : [20, 16, 20]) : [236, 230, 214]); continue; }
+      }
+      if (side && hy > 16 && hy < 44) { const ex = 15 - Math.abs(X); if (ex < 3.5) l += hy < 20 || hy > 40 ? -0.1 : (Math.abs(hy - 30) < 6 ? -0.3 : 0.12); }   // the long ear and its lobe
+      // rain streaks down it, pits, lichen
+      l -= Math.max(0, K.noise(X * 1.3 + 30, 0.5) - 0.62) * 0.9 * Math.min(1, hy / 20);
+      let col = RS.shade(TFR, l, c.x, y);
+      if (K.hash2(Math.round(X * 2) + 99, hy, 7) > 0.965) col = TFR[1];
+      const lich = K.noise(X * 0.5 + 11, hy * 0.2 + 3); if (lich > 0.83 && hy > 6 && hy < 14 || lich > 0.88 && (hy > 50 || Math.abs(X) > 11)) col = lich > 0.9 ? [150, 112, 60] : [98, 106, 76];
+      if (c === colsH[0] || c === colsH[colsH.length - 1]) col = TFR[0];
+      // cracks of fire, once it's wounded
+      if (cr && Math.abs(K.noise(X * 0.25 + 50, hy * 0.08) - 0.5) < 0.018 && hy > 8) col = Math.sin(t * 6 + hy) > 0 ? [255, 190, 90] : [230, 100, 40];
+      put(c.x, y, col);
+    }
+    // the pukao: a cylinder of red scoria on the crown, pitted, its top lit
+    const pk2 = e.pukao || 0; if (pk2 > 0.05 && show > 56) { const h = Math.round(13 * pk2), y0 = base - torsoH - 64; for (let yy = 0; yy < h; yy++) for (let xx = -12; xx <= 12; xx++) { const r = yy === h - 1 ? Math.abs(xx) / 12 : 0, top2 = yy >= h - 3; if (Math.abs(xx) > 12 - (top2 ? (yy - (h - 3)) : 0)) continue; const l = top2 ? 0.85 - Math.abs(xx) * 0.02 : 0.6 - xx / 12 * 0.4; let col = RS.shade(SCO, l, xx, yy); if (K.hash2(xx + 40, yy + (e.id || 0), 5) > 0.88) col = SCO[0]; void r; put(xx, y0 - yy, col); } }
   }
   E.DRAW.moai = (e, ctx, ox, oy, t, g, introY, fl) => {
     const x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY), sink = e.sink || 0, rise = e.rise || 0;
-    const show = Math.round((1 - sink) * (52 + rise * 30)), cv = paintMoai(e);           // how much stands above the ground
-    if (show > 2) { ctx.fillStyle = "rgba(10,6,6,0.35)"; ctx.beginPath(); ctx.ellipse(x, y, 16, 5, 0, 0, TAU); ctx.fill(); ctx.drawImage(fl ? Combat.whiteOf(cv) : cv, 0, 10, 48, show, x - 24, y - show, 48, show); }
+    const show = Math.round((1 - sink) * (64 + rise * 46));            // how much stands above the ground
+    if (e.state === "topple" || e.state === "toppled") { drawTopple(e, ctx, x, y, t, fl); return; }
+    if (show > 2) {
+      ctx.fillStyle = "rgba(10,6,6,0.38)"; ctx.beginPath(); ctx.ellipse(x + 3, y, 20, 6, 0, 0, TAU); ctx.fill();
+      const B = RS.buf(e, "_mb", 72, 140); B.clear(); B.fl = fl; drawMoaiInto(B, e, t, show); B.draw(ctx, x, y - B.H / 2 + 8);
+    }
     // the ash heaped round where it stands, and the ripple when it travels under
-    ctx.fillStyle = "#4a4044"; ctx.beginPath(); ctx.ellipse(x, y, 18, 4, 0, Math.PI, TAU); ctx.fill();
-    if (e.state === "under") for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * 3; ctx.fillStyle = "#6a6064"; ctx.fillRect(Math.round(x + Math.cos(a) * 10), Math.round(y + Math.sin(a) * 3), 2, 1); }
-    // the gaze: a beam of pale fire from the eyes across the ground, the stone it touches scorched white
-    if (e.state === "gaze") { const ca = Math.cos(e.gazeA), sa = Math.sin(e.gazeA), len = e.gazeLen || 180; VX.beam(ctx, x, y - show + 23, e.gazeA, len, 3, ["#5a4a2a", "#a88a4a", "#e8d08a", "#fff2b0", "#fffbe8", "#ffffff"], t, 3, 0.8); if (g) for (let s = 0; s < len; s += 30) glow(g, x + ca * s, y - show + 23 + sa * s * 0.8, 20, "255,236,170", 0.4); }
-    if (e.state === "windGaze" && g) for (const side of [-1, 1]) glow(g, x + side * 6, y - show + 24, 10, "255,236,170", 0.5 * (e.eyes || 0));
-    if (e.state === "windGaze" || e.state === "heave" || e.state === "launch" && e.st < 0.4) telegraph(ctx, x, y - show - 10, t);
+    for (let k = 0; k < 22; k++) { const a = Math.PI + k / 21 * Math.PI, r = 19 + K.hash2(k, 3, 2) * 3; ctx.fillStyle = k % 3 ? "#3a3236" : "#5a4e50"; ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.3), 3, 2); }
+    if (e.state === "under") for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + t * 3; ctx.fillStyle = k % 2 ? "#6a6064" : "#8a7e78"; ctx.fillRect(Math.round(x + Math.cos(a) * 12), Math.round(y + Math.sin(a) * 4), 2, 1); }
+    // the gaze: a beam of pale fire from the eyes across the ground
+    if (e.state === "gaze") { const len = e.gazeLen || 180; VX.beam(ctx, x, y - show + 22, e.gazeA, len, 3, ["#5a4a2a", "#a88a4a", "#e8d08a", "#fff2b0", "#fffbe8", "#ffffff"], t, 3, 0.8); if (g) for (let s = 0; s < len; s += 30) glow(g, x + Math.cos(e.gazeA) * s, y - show + 22 + Math.sin(e.gazeA) * s * 0.8, 20, "255,236,170", 0.35); }
+    if (e.state === "windGaze" && g) for (const side of [-1, 1]) glow(g, x + side * 6, y - show + 22, 10, "255,236,170", 0.5 * (e.eyes || 0));
+    if (e.hp < e.max * 0.5 && g && show > 10) glow(g, x, y - show * 0.5, 30, "255,120,50", 0.18);
+    if (e.state === "windGaze" || e.state === "heave" || e.state === "windTopple" || e.state === "launch" && e.st < 0.4) telegraph(ctx, x, y - show - 22, t);
+    if (e.state === "windTopple") { // the strip it will fall across, darkening on the ground
+      const u = Math.min(1, e.st / 0.9), ca = Math.cos(e.aim), sa = Math.sin(e.aim); for (let s2 = 10; s2 < 110 * u; s2 += 3) for (let o = -12; o <= 12; o += 3) { ctx.fillStyle = `rgba(20,8,6,${0.18 + u * 0.3})`; ctx.fillRect(Math.round(x + ca * s2 - sa * o), Math.round(y + sa * s2 * 0.8 + ca * o * 0.6), 3, 2); }
+    }
   };
-  E.NET.moai = { ser: (q, o) => { o.sk = r2(q.sink); o.ey = r2(q.eyes); o.pk = r2(q.pukao); o.rs = r2(q.rise); o.ga = r2(q.gazeA); o.gl = r1(q.gazeLen); }, app: (e, o) => { e.sink = o.sk; e.eyes = o.ey; e.pukao = o.pk; e.rise = o.rs; e.gazeA = o.ga; e.gazeLen = o.gl; } };
+  // fallen on its face: the whole carving lying across the ground the way it fell, then grinding back upright
+  function drawTopple(e, ctx, x, y, t, fl) {
+    const u = e.state === "topple" ? Math.min(1, e.st / 0.35) : 1 - Math.max(0, (e.st - 0.9) / 0.6), ang = e.aim, ca = Math.cos(ang), sa = Math.sin(ang), L2 = 104 * sm(u);
+    ctx.fillStyle = "rgba(10,6,6,0.4)"; for (let s2 = 0; s2 < L2; s2 += 2) { ctx.fillRect(Math.round(x + ca * s2 - 10), Math.round(y + sa * s2 * 0.8 - 3), 20, 6); }
+    for (let s2 = 0; s2 < L2; s2 += 1) for (let o = -11; o <= 11; o++) { const f = s2 / 104, l = 0.55 - o / 11 * 0.3 + (K.noise(s2 * 0.2, o * 0.3) - 0.5) * 0.3 - (f > 0.62 ? 0 : 0.1); ctx.fillStyle = fl ? "#fff" : css(RS.shade(f > 0.92 ? SCO : TFR, l, s2, o)); ctx.fillRect(Math.round(x + ca * s2 - sa * o * 0.6), Math.round(y - 8 + sa * s2 * 0.8 + ca * o * 0.5 - (1 - u) * 30 * (1 - f)), 1, 1); }
+  }
+  E.NET.moai = { ser: (q, o) => { o.yw = r2(q.yaw); o.am = r2(q.aim); o.sk = r2(q.sink); o.ey = r2(q.eyes); o.pk = r2(q.pukao); o.rs = r2(q.rise); o.ga = r2(q.gazeA); o.gl = r1(q.gazeLen); }, app: (e, o) => { e.yaw = o.yw; e.aim = o.am; e.sink = o.sk; e.eyes = o.ey; e.pukao = o.pk; e.rise = o.rs; e.gazeA = o.ga; e.gazeLen = o.gl; } };
 
   // ================================================================== the aqrabuamelu: its venom (the creature itself is js/aqrab.js)
   E.SHOT_DRAW.venomglob = (ctx, s, x, y) => { ctx.fillStyle = "#3a5a10"; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); ctx.fillStyle = "#9ad040"; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 2, 3, 3); ctx.fillStyle = "#e8ffb0"; ctx.fillRect(Math.round(x), Math.round(y) - 2, 1, 1); };
