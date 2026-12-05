@@ -166,4 +166,85 @@
   };
   const nGL = E.NET.greenlady; E.NET.greenlady = { ser: (q, o) => { nGL.ser(q, o); o.ln = r2(q.lean); o.ls = r2(q.lash); o.am = r2(q.aim); }, app: (e, o) => { nGL.app(e, o); e.lean = o.ln; e.lash = o.ls; e.aim = o.am; } };
   E.NET.hogman = { ser: (q, o) => { o.mn = r2(q.mane); o.fo = r2(q.fours); o.gp = r2(q.gp); o.hk = r2(q.hook); o.am = r2(q.aim); }, app: (e, o) => { e.mane = o.mn; e.fours = o.fo; e.gp = o.gp; e.hook = o.hk; e.aim = o.am; } };
+
+  // ================================================================== the wall spider (a huntsman)
+  // TRUTH: a huntsman spider (Heteropoda), the size of a man: flat, so it lives in cracks in the walls; its legs
+  //   splay out to the SIDES like a crab's (laterigrade), long and hairy, the front pairs reaching forward, the back
+  //   pairs back; it runs in bursts faster than you can follow, then freezes; two alternating sets of four legs.
+  //   A cephalothorax with grooves radiating from its centre, a row of eyes at the front, the chelicerae and
+  //   their fangs; an oval abdomen striped with chevrons (glowing teal down here in the dark). Seen from above.
+  // FIGHT: it drops on its thread when you pass under; the REAR and BITE (forelegs up, fangs out, a lunge); the
+  //   WEB spat in three; new: the AMBUSH (a burst sideways round you, faster than a run, then a bite from the
+  //   flank). Killed, its brood pours out of the split abdomen.
+  const SPI = [[10, 8, 14], [22, 16, 28], [36, 28, 44], [54, 44, 62], [80, 68, 88], [110, 98, 118]];
+  const SHIP = [[2, 3], [0, 4], [-2, 4], [-4, 3]], SREST = [[13, 15], [4, 19], [-6, 19], [-15, 14]];
+  const wsAI0 = AI.wallspider, msAI0 = AI.minispider;
+  function spiderSim(e, dt, sc) {
+    // the heading follows where it moves; the legs plant and step in alternating sets
+    if (e._px !== undefined) { const dx = e.x - e._px, dy = e.y - e._py; if (Math.hypot(dx, dy) > 0.15) { const a = Math.atan2(dy, dx); e.va = (e.va || 0) + angDiff(a, e.va || 0) * Math.min(1, dt * 10); e.gp2 = (e.gp2 || 0) + Math.hypot(dx, dy) / (11 * sc); } }
+    e._px = e.x; e._py = e.y; if (!e.feet2) e.feet2 = [];
+    const c = Math.cos(e.va || 0), s2 = Math.sin(e.va || 0), cyc = (e.gp2 || 0) % 1;
+    for (let k = 0; k < 4; k++) for (const sd of [1, -1]) {
+      const i = k * 2 + (sd > 0 ? 0 : 1), set = (k + (sd > 0 ? 0 : 1)) % 2, R = SREST[k];
+      const tx = e.x + (R[0] * c - sd * R[1] * s2) * sc, ty = e.y + (R[0] * s2 + sd * R[1] * c) * sc;
+      let F = e.feet2[i]; if (!F) F = e.feet2[i] = { x: tx, y: ty, sw: 0 };
+      const far = Math.hypot(tx - F.x, ty - F.y);
+      if (F.sw > 0) { F.sw = Math.min(1, F.sw + dt * 12); const k2 = sm(F.sw); F.x = F.sx + (tx - F.sx) * k2; F.y = F.sy + (ty - F.sy) * k2; F.lift = Math.sin(F.sw * Math.PI) * 3 * sc; if (F.sw >= 1) F.sw = 0; }
+      else if ((((set === 0) === (cyc < 0.5)) && far > 3 * sc) || far > 12 * sc) { F.sw = 0.001; F.sx = F.x; F.sy = F.y; }
+    }
+  }
+  AI.wallspider = function (e, dt, t, P, L, api, d) {
+    const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x);
+    if (st === "ambush") {
+      // round your flank in a burst
+      e.dir = e.dir || 1; e.ang = (e.ang || 0) + e.dir * dt * 4.2; const R = 46, gx = P.x + Math.cos(e.ang) * R, gy = P.y + Math.sin(e.ang) * R * 0.8, dx = gx - e.x, dy = gy - e.y, dd = Math.hypot(dx, dy) || 1;
+      e.moving = tryMove(e, dx / dd * Math.min(dd, 330 * dt), dy / dd * Math.min(dd, 330 * dt)); spiderSim(e, dt, 1.5);
+      if (u > 0.55) { e.state = "rear"; e.st = 0.25; e.aim = toP; sfx(api, "hiss"); }
+      return;
+    }
+    if (st === "stalk" && e.cd <= 0 && d > 50 && d < 130 && Math.random() < 0.4) { e.state = "ambush"; e.st = 0; e.ang = Math.atan2(e.y - P.y, e.x - P.x); e.dir = Math.random() < 0.5 ? 1 : -1; sfx(api, "skitter"); return; }
+    wsAI0.call(this, e, dt, t, P, L, api, d); spiderSim(e, dt, 1.5);
+    if (e.state === "rear" || e.state === "spitW") e.va = (e.va || 0) + angDiff(e.aim || toP, e.va || 0) * Math.min(1, dt * 8);
+  };
+  AI.minispider = function (e, dt, t, P, L, api, d) { msAI0.call(this, e, dt, t, P, L, api, d); spiderSim(e, dt, 0.5); };
+  function drawSpider(e, ctx, ox, oy, t, g, introY, fl, sc, key) {
+    const S = Math.round(110 * sc + 20), B = RS.buf(e, key, S, S); B.clear(); B.fl = fl;
+    const C = B.C, X0 = e.x, Y0 = e.y, z = e.z || 0, va = e.va || 0, c = Math.cos(va), s2 = Math.sin(va), SQ2 = 0.66, rear = e.state === "rear" ? Math.min(1, e.st / 0.35) : e.state === "bite" ? 1 - Math.min(1, e.st / 0.25) : 0;
+    const pj = (x, y, h) => [C + (x - X0), C + (y - Y0) * SQ2 - h];
+    const bp = (u, v, h) => pj(X0 + (u * c - v * s2) * sc, Y0 + (u * s2 + v * c) * sc, h * sc);
+    // the legs: femur up to a high knee, then down and out along the ground, hairy
+    const legs = [];
+    for (let k = 0; k < 4; k++) for (const sd of [1, -1]) {
+      const F = e.feet2 && e.feet2[k * 2 + (sd > 0 ? 0 : 1)]; if (!F) continue;
+      const hip = bp(SHIP[k][0], sd * SHIP[k][1], 4), foot = pj(F.x, F.y, (F.lift || 0) + (k === 0 ? rear * 12 * sc : 0)), mid = [(hip[0] + foot[0]) / 2, (hip[1] + foot[1]) / 2 - (7 + k * 0.5) * sc];
+      legs.push({ hip, mid, foot, depth: F.y, sd, k });
+    }
+    legs.sort((a, b) => a.depth - b.depth);
+    const drawLeg = (l) => { RS.seg(B, l.hip, l.mid, 1.7 * sc, 1.4 * sc, SPI, 0.1); RS.seg(B, l.mid, l.foot, 1.3 * sc, 0.6 * sc, SPI, 0.15); for (let k2 = 0; k2 < 6; k2++) { const f2 = k2 / 6, px = l.mid[0] + (l.foot[0] - l.mid[0]) * f2, py = l.mid[1] + (l.foot[1] - l.mid[1]) * f2; B.put(px + 1, py - 1, SPI[3]); } B.put(l.mid[0], l.mid[1], [70, 200, 190]); };
+    for (const l of legs) if (l.depth <= Y0) drawLeg(l);
+    // the abdomen: an oval behind, chevrons glowing teal, hairs on its rim
+    const ab = bp(-11, 0, 5), abR = 8.5 * sc, abR2 = 6.5 * sc;
+    for (let yy = -abR; yy <= abR; yy += 0.5) for (let xx = -abR; xx <= abR; xx += 0.5) {
+      const lu = (xx * c + yy / SQ2 * s2) / abR, lv = (-xx * s2 + yy / SQ2 * c) / abR2; const q = lu * lu + lv * lv; if (q > 1) continue;
+      let col = RS.shade(SPI, 0.5 - yy / abR * 0.25 - xx / abR * 0.15 - q * 0.3, ab[0] + xx, ab[1] + yy);
+      const chev = Math.abs(Math.abs(lv) * 0.9 - (lu + 1) * 0.5 % 0.34 * 2.2 + 0.1) < 0.09 && lu < 0.6;   // the chevrons
+      if (chev) col = Math.sin(t * 3 + lu * 6) > -0.2 ? [90, 230, 220] : [50, 150, 150];
+      if (q > 0.85 && K.hash2(Math.round(xx * 2), Math.round(yy * 2), 3) > 0.6) col = SPI[4];
+      B.put(ab[0] + xx, ab[1] + yy, col);
+    }
+    // the cephalothorax: rounder, with grooves radiating from a central pit; the eyes at its front; fangs
+    const ce = bp(2, 0, 6), cR = 6.5 * sc;
+    for (let yy = -cR; yy <= cR; yy += 0.5) for (let xx = -cR; xx <= cR; xx += 0.5) { const q = (xx * xx + (yy / SQ2) * (yy / SQ2)) / (cR * cR); if (q > 1) continue; const a = Math.atan2(yy / SQ2, xx); let col = RS.shade(SPI, 0.6 - yy / cR * 0.3 - xx / cR * 0.15 - q * 0.25, ce[0] + xx, ce[1] + yy); if (Math.abs(Math.sin(a * 4)) < 0.12 && q > 0.12) col = SPI[1]; if (q < 0.04) col = SPI[0]; B.put(ce[0] + xx, ce[1] + yy, col); }
+    for (let k = 0; k < 8; k++) { const ev = (k % 4 - 1.5) * 1.4, eu = 6 + (k < 4 ? 0 : 1.2), p = bp(eu, ev, 7); B.put(p[0], p[1], (Math.sin(t * 2 + k) > 0.6 ? [230, 255, 250] : [140, 230, 220])); }
+    for (const sd of [1, -1]) { const p0 = bp(8, sd * 1.6, 6), p1 = bp(10.5 + rear * 2, sd * 1.2, 4 - rear * 2); RS.seg(B, p0, p1, 1.4 * sc, 0.9 * sc, SPI, 0.2); B.put(p1[0], p1[1] + 1, [220, 210, 196]); }
+    for (const l of legs) if (l.depth > Y0) drawLeg(l);
+    const x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY);
+    if (e.hang > 0) { ctx.fillStyle = "rgba(200,220,230,0.5)"; ctx.fillRect(x, Math.round(y - z - 130), 1, 120); }
+    shadow(ctx, x, y, 18 * sc * (1 - z / 160), 6 * sc * (1 - z / 160), 0.4);
+    B.draw(ctx, x, y - z);
+    if (g) glow(g, x - Math.cos(va) * 14 * sc, y - z - 4, 26 * sc, "110,240,230", 0.3);
+  }
+  E.DRAW.wallspider = (e, ctx, ox, oy, t, g, introY, fl) => { drawSpider(e, ctx, ox, oy, t, g, introY, fl, 1.5, "_sp"); if (e.state === "rear" || e.state === "spitW" || e.state === "ambush" && e.st < 0.15) telegraph(ctx, Math.round(e.x - ox), Math.round(e.y - oy - (e.z || 0) - 34), t); };
+  E.DRAW.minispider = (e, ctx, ox, oy, t, g, introY, fl) => drawSpider(e, ctx, ox, oy, t, null, introY, fl, 0.5, "_sp");
+  const nWS = E.NET.wallspider; E.NET.wallspider = { ser: (q, o) => { if (nWS) nWS.ser(q, o); o.va = r2(q.va); o.g2 = r2(q.gp2); o.hg = r2(q.hang); o.z = r2(q.z); }, app: (e, o) => { if (nWS) nWS.app(e, o); e.va = o.va; e.gp2 = o.g2; e.hang = o.hg; e.z = o.z; }, tick: (e, dt) => spiderSim(e, dt || 1 / 60, 1.5) };
 })();
