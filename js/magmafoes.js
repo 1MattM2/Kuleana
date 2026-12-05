@@ -76,7 +76,10 @@
       // keep a breath's reach away: close in, or back off, sidestepping
       const want = d > 92 ? toP : d < 60 ? toP + Math.PI : toP + Math.PI / 2 * (Math.sin(t * 0.8 + e.seed) > 0 ? 1 : -1);
       e.moving = tryMove(e, Math.cos(want) * 46 * dt, Math.sin(want) * 46 * dt); e.walkPh += dt * 8;
-      if (e.cd <= 0 && d < 130) { e.state = "inhale"; e.st = 0; e.aim = toP; sfx(api, "inhale"); }
+      if (e.cd <= 0) { const r = Math.random();
+        if (d < 52 && r < 0.55) { e.state = "windSlam"; e.st = 0; sfx(api, "warcry"); }
+        else if (d > 80 && d < 210 && r < 0.6) { e.state = "windToss"; e.st = 0; e.aim = toP; sfx(api, "fire"); }
+        else if (d < 130) { e.state = "inhale"; e.st = 0; e.aim = toP; sfx(api, "inhale"); } }
     } else if (st === "inhale") {
       e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 3);
       // embers pulled in toward the mouth
@@ -92,7 +95,14 @@
       }
       e.scT -= dt; if (e.scT <= 0) { e.scT = 0.22; const dd = BREATH.len * (0.6 + Math.random() * 0.35), sx = ox2 + Math.cos(e.aim) * dd, sy = oy2 + 10 + Math.sin(e.aim) * dd; if (!Level.solidAt(sx, sy)) L.fx.push({ kind: "scorch", x: sx, y: sy, t: 0, dur: 3.2, R: 9 }); }
       if (u > BREATH.breath) { e.state = "spent"; e.st = 0; sfx(api, "skullCast"); }
-    } else if (st === "spent") {
+    } else if (st === "windToss") {
+      // the torch swung back over its shoulder, the bundle flaring: three nuts will fly
+      e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 4); e.tossUp = sm(u / 0.5);
+      if (u > 0.55) { e.state = "toss"; e.st = 0; sfx(api, "throw"); for (let k = 0; k < 3; k++) { const a = e.aim + (k - 1) * 0.28, dd = Math.min(190, Math.max(60, d)) * (0.85 + k * 0.12); L.fx.push({ kind: "kukuinut", x0: e.x + e.face * 8, y0: e.y - 2, x: e.x + Math.cos(a) * dd, y: e.y + Math.sin(a) * dd, t: -k * 0.09, dur: 0.75 + k * 0.05, dmg: 1 }); } }
+    } else if (st === "toss") { e.tossUp = Math.max(0, 1 - u / 0.2); if (u > 0.5) { e.state = "walk"; e.st = 0; e.cd = rnd(1.6, 2.4); } }
+    else if (st === "windSlam") { e.slamUp = sm(u / 0.45); if (u > 0.5) { e.state = "slam"; e.st = 0; e.slamUp = 0; Combat.shake = Math.min(1, Combat.shake + 0.35); sfx(api, "fire"); sfx(api, "stone"); L.fx.push({ kind: "firering", x: e.x + e.face * 6, y: e.y, t: 0, dur: 0.9, R: 66, dmg: 1 }); } }
+    else if (st === "slam") { if (u > 0.7) { e.state = "spent"; e.st = 0.3; } }
+    else if (st === "spent") {
       if (Math.random() < 0.3) Combat.addPart({ x: e.x + e.face * 4, y: e.y - 26, vx: rnd(-10, 10), vy: -20, g: -6, life: 1, col: "#4a4044", size: 2, kind: "dust" });
       if (u > BREATH.spent) { e.state = "walk"; e.st = 0; e.cd = rnd(1.8, 2.8); }
     }
@@ -107,7 +117,10 @@
     const sw = e.swell || 0, mx = Math.round(x + e.face * 1), my = Math.round(y - 30);
     ctx.fillStyle = sw > 0.6 ? "#fff2b0" : sw > 0.25 ? "#ffc04a" : "#c8400e"; ctx.fillRect(mx - 2, my, 5, 2); if (g) glow(g, mx, my, 10 + sw * 14, "255,150,60", 0.3 + sw * 0.4);
     // the lamakū: a pole of koa, the bundle of kukui nuts and ti at its head, burning
-    const tx = x + e.face * 9, ty = y - 14, ta = e.state === "breath" || e.state === "inhale" ? e.aim - Math.PI / 2 * 0.2 : -Math.PI / 2 + e.face * 0.25, tl = 16;
+    const tx = x + e.face * 9, ty = y - 14, tl = 16;
+    let ta = e.state === "breath" || e.state === "inhale" ? e.aim - Math.PI / 2 * 0.2 : -Math.PI / 2 + e.face * 0.25;
+    if (e.state === "windToss" || e.state === "toss") ta = -Math.PI / 2 - e.face * (0.2 + (e.tossUp || 0) * 1.3);
+    if (e.state === "windSlam") ta = -Math.PI / 2 - e.face * 0.1 * (e.slamUp || 0); if (e.state === "slam") ta = Math.PI / 2 * 0.9 + e.face * 0.2;
     for (let s = 0; s < tl; s++) { ctx.fillStyle = s > tl - 3 ? "#5a3a1a" : s % 5 === 0 ? "#3a2214" : "#7a4a24"; ctx.fillRect(Math.round(tx + Math.cos(ta) * s), Math.round(ty + Math.sin(ta) * s), 1, 2); }
     const hx = tx + Math.cos(ta) * tl, hy = ty + Math.sin(ta) * tl;
     ctx.fillStyle = "#4a3418"; ctx.fillRect(Math.round(hx) - 2, Math.round(hy) - 2, 5, 4); ctx.fillStyle = "#6a8a2a"; ctx.fillRect(Math.round(hx) - 3, Math.round(hy) + 1, 2, 3); ctx.fillRect(Math.round(hx) + 2, Math.round(hy) + 1, 2, 3);
@@ -115,6 +128,7 @@
     if (g) glow(g, hx, hy - 4, 20, "255,150,60", 0.5);
     // the breath: a roaring cone of fire out of the torch
     if (e.state === "breath") drawBreath(ctx, hx, hy - 2, e.aim, Math.min(1, e.st / 0.15) * (e.st > BREATH.breath - 0.2 ? (BREATH.breath - e.st) / 0.2 : 1), t, g);
+    if (e.state === "windSlam") telegraph(ctx, x, y - 50, t);
     if (e.state === "inhale") { // the cone it will breathe, shown on the ground, faint and filling
       const u = e.st / BREATH.inhale; for (let k = 0; k < 18; k++) { const a = e.aim + (k / 17 - 0.5) * 2 * BREATH.half, r = BREATH.len * u; ctx.fillStyle = `rgba(255,140,40,${0.15 + u * 0.3})`; ctx.fillRect(Math.round(hx + Math.cos(a) * r), Math.round(hy + 12 + Math.sin(a) * r * 0.8), 2, 1); }
       telegraph(ctx, x, y - 50, t);
@@ -135,6 +149,31 @@
     if (g) for (let s = 10; s < L2; s += 24) glow(g, x + ca * s, y + sa * s * 0.8, 26 + s * 0.2, "255,140,50", 0.4 * k);
     if (Math.random() < 0.5) Combat.addPart({ x: x + ca * L2 * 0.9, y: y + sa * L2 * 0.7, vx: ca * 40 + rnd(-20, 20), vy: -30 + sa * 20, g: -10, life: 0.6, col: "#ffc04a", size: 1, kind: "ember", glow: true });
   }
+  // a burning kukui nut lobbed in an arc: its mark on the ground first, then it lands and bursts into fire
+  E.FX.kukuinut = {
+    hit(r, q, t, key) { if (r.t < r.dur || r.hit || r.t > r.dur + 0.3) return; if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < 13) { r.hit = 1; if (q._api.hurt(r.dmg || 1, r.x, r.y, "flames")) E.burn(q, 2); } },
+    draw(ctx, r, ox, oy, t) {
+      if (r.t < 0) return; const u = Math.min(1, r.t / r.dur), X = r.x0 + (r.x - r.x0) * u - ox, Y = r.y0 + (r.y - r.y0) * u - oy - Math.sin(u * Math.PI) * 46;
+      if (u < 1) {
+        ctx.globalAlpha = 0.25 + u * 0.45; ctx.fillStyle = "#1a0806"; ctx.beginPath(); ctx.ellipse(Math.round(r.x - ox), Math.round(r.y - oy), 8, 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+        for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + t * 2; ctx.fillStyle = "#ff8a3a"; ctx.fillRect(Math.round(r.x - ox + Math.cos(a) * 10), Math.round(r.y - oy + Math.sin(a) * 4), 1, 1); }
+        ctx.fillStyle = "#3a2214"; ctx.fillRect(Math.round(X) - 2, Math.round(Y) - 2, 4, 4); ctx.fillStyle = FIRE[3]; ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 4, 2, 2); ctx.fillStyle = FIRE[4]; ctx.fillRect(Math.round(X), Math.round(Y) - 5, 1, 1);
+        if (Math.random() < 0.5) Combat.addPart({ x: X + ox, y: Y + oy, vx: rnd(-10, 10), vy: -10, g: -10, life: 0.35, col: "#ffc04a", size: 1, kind: "ember", glow: true });
+      } else {
+        if (!r.boom) { r.boom = 1; VX.spray(r.x, r.y - 2, 10, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 70, g: 260, life: 0.5 }); window.Ambience && Ambience.sfx && Ambience.sfx("fire"); r.dur2 = r.dur + 1.6; }
+        const v = (r.t - r.dur) / 1.6; if (v > 1) { r.t = 99; return; }
+        for (let k = 0; k < 3; k++) VX.flame(ctx, r.x - ox + (k - 1) * 4, r.y - oy, 5, 10 * (1 - v), FIRE, t, k * 3 + (r.x | 0), 1);
+        VX.pool(ctx, r.x - ox, r.y - oy + 1, 10, Math.min(1, v * 1.2), ["#1a0a06", "#3a1408", "#6a2a10", "#c8400e", "#ffc04a"], 2);
+      }
+    },
+    glow(g, r, ox, oy) { if (r.t >= r.dur) L0.glow(g, r.x - ox, r.y - oy - 4, 18, "255,140,50", 0.5 * Math.max(0, 1 - (r.t - r.dur) / 1.6)); },
+  };
+  // the torch planted: a ring of fire rolling out across the ground (one hit as it passes), scorching
+  E.FX.firering = {
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key]) return; const R2 = r.R * Math.min(1, r.t / 0.5), dq = Math.hypot(q.x - r.x, (q.y - r.y) / 0.62); if (Math.abs(dq - R2) < 9 && q._api.hurt(r.dmg || 1, r.x, r.y, "flames")) { r.hits[key] = 1; E.burn(q, 2); } },
+    draw(ctx, r, ox, oy, t) { const u = Math.min(1, r.t / 0.5), X = r.x - ox, Y = r.y - oy; VX.shock(ctx, X, Y, r.R, u, ["#3a0a06", "#c8400e", "#ffb040", "#fff2b0"], 9, 0.62); if (u < 1) for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, R2 = r.R * (1 - Math.pow(1 - u, 2.2)); VX.flame(ctx, X + Math.cos(a) * R2, Y + Math.sin(a) * R2 * 0.62, 3, 9 * (1 - u * 0.6), FIRE, t, k, 1); } VX.cracks(ctx, X, Y, 20, r.t / r.dur, ["#120806", "#2a140c", "#4a2a18", "#8a5a3a"], 4, 6, [255, 120, 40]); },
+    glow(g, r, ox, oy) { const u = Math.min(1, r.t / 0.5); L0.glow(g, r.x - ox, r.y - oy, r.R * u + 10, "255,130,50", 0.45 * (1 - r.t / r.dur)); },
+  };
   // a scorch where the fire touched: gold, then red, then black, smoking
   E.FX.scorch = {
     draw(ctx, r, ox, oy, t) { const u = r.t / r.dur, X = r.x - ox, Y = r.y - oy; ctx.fillStyle = u < 0.2 ? "rgba(255,190,80,0.55)" : u < 0.5 ? "rgba(200,60,20,0.45)" : `rgba(24,12,10,${0.5 * (1 - u)})`; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), r.R * (0.6 + u * 0.3), r.R * 0.4, 0, 0, TAU); ctx.fill(); if (u < 0.6 && Math.random() < 0.1) Combat.addPart({ x: r.x + rnd(-4, 4), y: r.y, vx: 0, vy: -16, g: -4, life: 0.8, col: "#5a5056", size: 2, kind: "dust" }); },
