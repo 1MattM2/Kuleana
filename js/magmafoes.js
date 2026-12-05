@@ -544,89 +544,13 @@
   };
   E.NET.moai = { ser: (q, o) => { o.sk = r2(q.sink); o.ey = r2(q.eyes); o.pk = r2(q.pukao); o.rs = r2(q.rise); o.ga = r2(q.gazeA); o.gl = r1(q.gazeLen); }, app: (e, o) => { e.sink = o.sk; e.eyes = o.ey; e.pukao = o.pk; e.rise = o.rs; e.gazeA = o.ga; e.gazeLen = o.gl; } };
 
-  // ================================================================== the aqrabuamelu
-  // TRUTH. The scorpion-men of the old songs of Mesopotamia, who keep the gates of the mountain where the sun goes
-  //   in: a man above (bronze skin, a curled beard, a conical helmet of bronze with a tassel), a scorpion below
-  //   (an armoured body on eight jointed legs, and a long segmented tail arching over the back to a hooked sting
-  //   wet with venom). This one keeps the mountain's road. It carries a curved bronze dagger. It moves like a
-  //   scorpion: still, then a fast sideways skitter; the tail never stops twitching.
-  // FIGHT. The DAGGER (three quick cuts, up close); the STING (the tail rises high over its head, the sting
-  //   glistening green; it marks where you are, then strikes down there: get out of the mark; poisoned, you
-  //   burn); the SPRAY (it flicks venom from the sting in a fan of three, the drops pooling). It SKITTERS
-  //   sideways out of your reach.
-  ST.aqrab = { hp: 190, r: 10, mat: "flesh", kb: 30, noStun: true, barY: 46, colors: ["#b07a3a", "#9ad040", "#3a2a1a"] };
-  E.SETUP.aqrab = (e) => { e.cd = rnd(1, 2); e.hitSet = {}; e.gait = 0; e.tailUp = 0; e.cut = 0; e.feet = null; e.tail = null; e.combo = 0; e.side = Math.random() < 0.5 ? 1 : -1; };
-  AI.aqrab = function (e, dt, t, P, L, api, d) {
-    const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x); e.cd -= dt; e.moving = false;
-    if (st !== "sting" && st !== "windSting") e.tailUp += (0 - e.tailUp) * Math.min(1, dt * 3);
-    if (!e.alerted || st === "idle" || st === "stalk") {
-      e.state = e.alerted ? "stalk" : "idle"; if (!e.alerted) return;
-      const want = d > 48 ? toP : toP + Math.PI / 2 * e.side; e.moving = tryMove(e, Math.cos(want) * 64 * dt, Math.sin(want) * 64 * dt); if (e.moving) e.gait += dt * 12;
-      if (Math.random() < dt * 0.6) e.side = -e.side;
-      if (e.cd <= 0) { const r = Math.random(); if (d < 46 && r < 0.6) { e.state = "windCut"; e.st = 0; e.combo = 0; e.aim = toP; sfx(api, "warcry"); } else if (d < 140 && r < 0.75) { e.state = "windSting"; e.st = 0; e.mx = P.x + (P.vx || 0) * 0.3; e.my = P.y + (P.vy || 0) * 0.3; L.fx.push({ kind: "stingmark", x: e.mx, y: e.my, t: 0, dur: 1, R: 16 }); sfx(api, "chitter"); } else if (d < 170) { e.state = "spray"; e.st = 0; e.aim = toP; sfx(api, "spit"); } else e.cd = 0.5; }
-      if (d < 36 && Math.random() < dt * 2) { e.state = "skitter"; e.st = 0; e.aim = toP + Math.PI / 2 * e.side + Math.PI * 0.25; }
-    } else if (st === "skitter") { e.moving = tryMove(e, Math.cos(e.aim) * 200 * (1 - u / 0.35) * dt, Math.sin(e.aim) * 200 * (1 - u / 0.35) * dt); e.gait += dt * 30; if (u > 0.35) { e.state = "stalk"; e.st = 0; } }
-    else if (st === "windCut") { e.cut = -sm(u / 0.32); e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 6); if (u > 0.32) { e.state = "cut"; e.st = 0; e.hitSet = {}; sfx(api, "slash"); } }
-    else if (st === "cut") {
-      e.cut = Math.min(1, u / 0.1); tryMove(e, Math.cos(e.aim) * 120 * (1 - u / 0.15) * dt, Math.sin(e.aim) * 120 * (1 - u / 0.15) * dt);
-      hitAny(e, e.x + Math.cos(e.aim) * 16, e.y + Math.sin(e.aim) * 12 - 16, 14, 1, e.hitSet, "dagger");
-      if (u > 0.18) { e.combo++; if (e.combo < 3) { e.state = "windCut"; e.st = 0.18; } else { e.state = "stalk"; e.st = 0; e.cd = rnd(1, 1.8); e.cut = 0; } }
-    } else if (st === "windSting") { e.tailUp = sm(u / 0.9); if (u > 1) { e.state = "sting"; e.st = 0; e.hitSet = {}; sfx(api, "bite"); } }
-    else if (st === "sting") {
-      if (u < 0.12 && !e.struck) { e.struck = 1; L.fx.push({ kind: "stingstrike", x: e.mx, y: e.my, t: 0, dur: 0.8 }); for (const q of E.alive || []) if (Math.hypot(q.x - e.mx, (q.y - e.my) / 0.7) < 16 && q._api.hurt(2, e.mx, e.my, "sting")) E.burn(q, 2); Combat.shake = Math.min(1, Combat.shake + 0.25); }
-      e.tailUp = 1 - u / 0.5; if (u > 0.6) { e.struck = 0; e.state = "stalk"; e.st = 0; e.cd = rnd(1.3, 2.1); }
-    } else if (st === "spray") {
-      e.tailUp = 0.6; if (u > 0.4 && !e.sprayed) { e.sprayed = 1; for (const da of [-0.35, 0, 0.35]) { const a = e.aim + da; L.shots.push({ kind: "venomglob", x: e.x, y: e.y - 34, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, t: 0, life: 0.9, r: 5, dmg: 1 }); } }
-      if (u > 0.8) { e.sprayed = 0; e.state = "stalk"; e.st = 0; e.cd = rnd(1.2, 2); }
-    }
-    e.face = Math.cos(st === "cut" || st === "windCut" ? e.aim : toP) >= 0 ? 1 : -1;
-    // the tail as a chain: it follows a target arched over the back, twitching; up high for the sting
-    const T2 = e.tail || (e.tail = Array.from({ length: 9 }, (_, k) => ({ x: e.x - e.face * k * 3, y: e.y - k * 2 }))), up = e.tailUp;
-    for (let k = 0; k < T2.length; k++) { const f = k / (T2.length - 1), a = -Math.PI / 2 - e.face * (1.6 - f * 2.6) * (1 - up * 0.6), r = 6 + f * (18 + up * 16), tx = e.x - e.face * 6 + Math.cos(a) * r * 0.9 + Math.sin(t * 7 + k) * 0.6, ty = e.y - 10 + Math.sin(a) * r - up * f * 18; T2[k].x += (tx - T2[k].x) * Math.min(1, dt * (10 - k * 0.6)); T2[k].y += (ty - T2[k].y) * Math.min(1, dt * (10 - k * 0.6)); }
-    if (st === "sting" && u < 0.12) { const last = T2[T2.length - 1]; last.x = e.mx; last.y = e.my - 6; }
-  };
+  // ================================================================== the aqrabuamelu: its venom (the creature itself is js/aqrab.js)
   E.SHOT_DRAW.venomglob = (ctx, s, x, y) => { ctx.fillStyle = "#3a5a10"; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5); ctx.fillStyle = "#9ad040"; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 2, 3, 3); ctx.fillStyle = "#e8ffb0"; ctx.fillRect(Math.round(x), Math.round(y) - 2, 1, 1); };
   E.SHOT_END.venomglob = (s, L) => { L.fx.push({ kind: "venompool", x: s.x, y: s.y + 30, t: 0, dur: 4, R: 12, dmg: 1 }); };
   E.FX.venompool = {
     hit(r, q, t, key) { r.hitT = r.hitT || {}; if (t - (r.hitT[key] ?? -9) < 1 || r.t > r.dur - 0.5) return; if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < r.R && q._api.hurt(1, r.x, r.y, "venom")) r.hitT[key] = t; },
     draw(ctx, r, ox, oy, t) { const u = r.t / r.dur, R2 = r.R * Math.min(1, r.t / 0.3); for (let yy = -R2 * 0.6; yy <= R2 * 0.6; yy++) for (let xx = -R2; xx <= R2; xx++) { const d2 = Math.hypot(xx / R2, yy / (R2 * 0.6)) + (K.noise((xx + r.x) / 4, (yy + r.y) / 4) - 0.5) * 0.4; if (d2 > 1) continue; ctx.fillStyle = d2 > 0.8 ? `rgba(40,60,10,${0.7 * (1 - u)})` : (K.noise((xx + r.x) / 3 + t, yy / 3) > 0.6 ? `rgba(200,255,120,${0.8 * (1 - u)})` : `rgba(110,170,40,${0.75 * (1 - u)})`); ctx.fillRect(Math.round(r.x - ox + xx), Math.round(r.y - oy + yy), 1, 1); } },
   };
-  // the sting's mark: a ring that tightens on where it will strike; then the strike: a puncture, venom splash
-  E.FX.stingmark = { draw(ctx, r, ox, oy, t) { const u = r.t / r.dur; ctx.strokeStyle = `rgba(160,220,80,${0.3 + u * 0.6})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(r.x - ox), Math.round(r.y - oy), r.R * (1.5 - u * 0.5), r.R * 0.6 * (1.5 - u * 0.5), 0, 0, TAU); ctx.stroke(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + u * 3; ctx.fillStyle = "#c8ff80"; ctx.fillRect(Math.round(r.x - ox + Math.cos(a) * r.R * (1.5 - u)), Math.round(r.y - oy + Math.sin(a) * r.R * 0.6 * (1.5 - u)), 2, 1); } } };
-  E.FX.stingstrike = { draw(ctx, r, ox, oy) { const u = r.t / r.dur; VX.shock(ctx, r.x - ox, r.y - oy, 22, Math.min(1, u * 2.5), ["#1a2a08", "#4a7a18", "#9ad040", "#e8ffb0"], 4, 0.6); if (!r.sp) { r.sp = 1; VX.spray(r.x, r.y - 4, 10, ["#1a2a08", "#3a5a10", "#6a9a20", "#9ad040", "#c8ff80", "#ffffff"], { sp: 80, g: 280, life: 0.5 }); } } };
-  // drawn as it stands: the scorpion body low on eight legs that step in a wave, the man's torso rising from
-  // its front, the helmet and beard, the dagger in the near hand; the tail arching over, the sting at its tip
-  E.DRAW.aqrab = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY), f = e.face || 1, gp = e.gait || 0;
-    const C = (c) => (fl ? "#ffffff" : c);
-    ctx.fillStyle = "rgba(10,6,6,0.35)"; ctx.beginPath(); ctx.ellipse(x, y, 16, 5, 0, 0, TAU); ctx.fill();
-    // legs: four a side, each two segments, stepping in a travelling wave
-    for (let k = 0; k < 4; k++) for (const sd of [-1, 1]) {
-      const ph = gp + k * 1.3 + (sd > 0 ? Math.PI : 0), lift = Math.max(0, Math.sin(ph)) * 2, bx = x - f * (k * 4 - 6), by = y - 6, kx = bx + sd * 8 * (sd > 0 ? 0.9 : 1) + Math.cos(ph) * 1.5, ky = by - 4 - lift, fx = bx + sd * 12 + Math.cos(ph) * 2, fy = y + (sd > 0 ? 2 : -1) - lift * 0.5;
-      ctx.strokeStyle = C(sd > 0 ? "#7a5228" : "#b07a3e"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-    }
-    // the scorpion body: armoured plates, lit from the top-left
-    for (let yy = -12; yy <= -1; yy++) for (let xx = -17; xx <= 7; xx++) { const r = Math.hypot((xx + 4) / 12, (yy + 6) / 6); if (r > 1) continue; const l = -xx * 0.04 - (yy + 6) * 0.1; ctx.fillStyle = C(((xx + 20) % 5 === 0) ? "#2a1a10" : l > 0.3 ? "#c89a5a" : l > 0 ? "#9a6a34" : "#5a3a1e"); ctx.fillRect(x + xx * f, y + yy, 1, 1); }
-    // the tail: segments thickening to the bulb, the sting hooked and wet
-    const T2 = e.tail; if (T2) { for (let k = 0; k < T2.length; k++) { const p = T2[k], w = k === T2.length - 1 ? 4 : 3 + (k < 3 ? 1 : 0); ctx.fillStyle = C(k % 2 ? "#8a5e2e" : "#c8904a"); ctx.fillRect(Math.round(p.x - ox) - 1, Math.round(p.y - oy) - 1, w, w); } const s = T2[T2.length - 1]; ctx.fillStyle = C("#e8e0c8"); ctx.fillRect(Math.round(s.x - ox) + f * 2, Math.round(s.y - oy) + 1, 2, 1); ctx.fillStyle = C(e.tailUp > 0.5 ? "#c8ff80" : "#9ad040"); ctx.fillRect(Math.round(s.x - ox) + f * 3, Math.round(s.y - oy) + 2, 1, 1); if (g && e.tailUp > 0.4) glow(g, s.x - ox, s.y - oy, 10, "160,230,80", 0.5 * e.tailUp); }
-    // the man: a bronze torso, the arm with the dagger, the beard and the conical helmet
-    // the man rises from the front of the scorpion, leaning forward: a short broad torso, a bronze collar
-    const tx = x + f * 7, ty = y - 10;
-    for (let yy = -11; yy <= 0; yy++) for (let xx = -4; xx <= 4; xx++) { const lean = Math.round(-yy * 0.15) * f; if (Math.abs(xx) > 4 - (yy < -9 ? 1 : 0)) continue; const l = -xx * 0.12 + 0.1 - yy * 0.02; ctx.fillStyle = C(yy === -9 ? "#e8c070" : l > 0.35 ? "#d89a62" : l > 0 ? "#b07a3a" : "#7a4a24"); ctx.fillRect(tx + xx + lean, ty + yy, 1, 1); }
-    const hx2 = tx + f * 2;
-    for (let yy = -17; yy <= -11; yy++) for (let xx = -3; xx <= 3; xx++) { ctx.fillStyle = C(yy > -14 ? (xx % 2 ? "#2a1a14" : "#3a2418") : xx * f > 0 ? "#d89a62" : "#a8703a"); ctx.fillRect(hx2 + xx, ty + yy, 1, 1); }   // the face, the curled beard
-    for (let k = 0; k < 6; k++) { const w = Math.max(0, 3.6 - k * 0.6); ctx.fillStyle = C(k < 2 ? "#e8c070" : "#b08030"); ctx.fillRect(Math.round(hx2 - w), ty - 18 - k, Math.ceil(w * 2), 1); }   // the helmet
-    ctx.fillStyle = C("#c8302a"); ctx.fillRect(hx2, ty - 25, 1, 2);
-    ctx.fillStyle = C("#1a1010"); ctx.fillRect(hx2 + f * 1, ty - 15, 1, 1);
-    // the far arm, resting on the scorpion's back
-    for (let k = 0; k < 6; k++) { ctx.fillStyle = C("#8a5a2c"); ctx.fillRect(tx - f * (3 + k * 0.5), ty - 7 + k, 2, 1); }
-    // the dagger: drawn back, then cut through
-    const da = e.state === "cut" || e.state === "windCut" ? e.aim + (e.cut || 0) * 1.4 * f : -0.6 * f + (f < 0 ? Math.PI : 0), hx = tx + f * 5, hy = ty - 6;
-    for (let s2 = 0; s2 < 12; s2++) { const curve = s2 > 5 ? (s2 - 5) * 0.12 : 0; ctx.fillStyle = C(s2 < 3 ? "#5a3a1a" : s2 > 9 ? "#fff2c8" : "#d8a858"); ctx.fillRect(Math.round(hx + Math.cos(da + curve) * s2), Math.round(hy + Math.sin(da + curve) * s2), 1, 1); }
-    if (e.state === "cut") VX.smear(ctx, tx, ty - 10, 6, 16, e.aim - 1.2 * f, e.aim + 0.3 * f, ["#3a2a10", "#7a5a2a", "#b08030", "#e8c070", "#fff2c8", "#ffffff"], 0.8);
-    if (e.state === "windSting" || e.state === "windCut" && e.combo === 0 || e.state === "spray" && e.st < 0.4) telegraph(ctx, x, y - 40, t);
-  };
-  E.NET.aqrab = { ser: (q, o) => { o.tu = r2(q.tailUp); o.ct = r2(q.cut); o.am = r2(q.aim); o.gt = r1(q.gait); if (q.mx) { o.mx = r1(q.mx); o.my = r1(q.my); } }, app: (e, o) => { e.tailUp = o.tu; e.cut = o.ct; e.aim = o.am; e.gait = o.gt; if (o.mx) { e.mx = o.mx; e.my = o.my; } }, tick: (e, dt, t) => { const T2 = e.tail || (e.tail = Array.from({ length: 9 }, () => ({ x: e.x, y: e.y }))); for (let k = 0; k < T2.length; k++) { const f = k / 8, a = -Math.PI / 2 - (e.face || 1) * (1.6 - f * 2.6) * (1 - e.tailUp * 0.6), r = 6 + f * (18 + e.tailUp * 16); T2[k].x += (e.x - (e.face || 1) * 6 + Math.cos(a) * r * 0.9 - T2[k].x) * Math.min(1, dt * 10); T2[k].y += (e.y - 10 + Math.sin(a) * r - e.tailUp * f * 18 - T2[k].y) * Math.min(1, dt * 10); } } };
 
   // ================================================================== the book, the shards
   Object.assign(Gear.ELEMENT_OF, { magmagecko: "fire", gila: "fire", gilanui: "fire", flametiki: "fire", pelican: "fire", gargoyle: "earth", moai: "earth", aqrab: "earth", mootail: "fire" });
@@ -638,6 +562,6 @@
     pelican: ["The magma pelican", "fire", "It scoops lava in its pouch from the fire, hovers over you dripping, and pours. Low and empty, it stabs with its bill."],
     gargoyle: ["The gargoyle", "earth", "Asleep as stone on the arches of the tubes. Awake: a lunging bite, wings of stone that scythe round it. Strike it too often and it hunkers into stone and shrugs a ring of rock."],
     moai: ["The moai of the summit", "earth", "A head of tuff with a red topknot, its body buried. It travels under the ash and rises beneath you, sweeps a gaze that turns flesh slow as stone, launches its topknot rolling, and heaves itself up to slam."],
-    aqrab: ["The aqrabuamelu", "earth", "A scorpion-man of the mountain's gate: a bronze dagger in three quick cuts, a sting that rises high and strikes where it marked, venom flicked in a fan. It skitters sideways out of reach."],
+    aqrab: ["The aqrabuamelu", "earth", "A scorpion-man of the mountain's gate: a man's upper body rising from a scorpion's. It scuttles in bursts and freezes. The man cuts three times with a bronze khopesh; the claws gape and seize whoever stands in front, and the tail stings what they hold; the sting drives down where its ring locks; it flicks venom in a fan. Go to its side, and keep moving."],
   });
 })();
