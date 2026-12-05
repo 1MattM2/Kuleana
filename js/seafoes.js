@@ -659,22 +659,30 @@
       glide();
       if (e.cd <= 0) { const r = Math.random(); if (d < 80 && r < 0.4) { e.state = "lash"; e.st = 0; e.hitSet = {}; e.aim = toP; sfx(api, "vineLash"); } else if (r < 0.35) { e.state = "windRam"; e.st = 0; e.aim = toP; sfx(api, "inhale"); } else if (r < 0.6) { e.state = "ink"; e.st = 0; sfx(api, "squelch"); } else if (r < 0.85 || e.phase < 2) { e.state = "withdraw"; e.st = 0; sfx(api, "stoneGrind"); } else { e.state = "spiral"; e.st = 0; sfx(api, "chime"); } }
     } else if (st === "windRam") { e.aim += angDiff(toP, e.aim) * Math.min(1, dt * 3); e.face = Math.cos(e.aim) >= 0 ? 1 : -1; if (u > 0.7) { e.state = "ram"; e.st = 0; e.va = e.aim; e.spd = 280 * fast; e.hitSet = {}; jet(e, L); sfx(api, "whoosh"); } }
-    else if (st === "ram") { glide(); hitAny(e, e.x, e.y - 10, 30, 2, e.hitSet, "ram"); if (u > 0.8) { e.state = "hover"; e.st = 0; e.cd = rnd(1.4, 2) / fast; } }
+    else if (st === "ram") { glide(); hitAny(e, e.x, e.y - 10, 30, 2, e.hitSet, "ram"); if (u > 0.8) { if (e.phase >= 2 && !e.rammed) { e.rammed = 1; e.state = "windRam"; e.st = 0.35; e.aim = toP; } else { e.rammed = 0; e.state = "hover"; e.st = 0; e.cd = rnd(1.4, 2) / fast; } } }
     else if (st === "lash") { e.tent = Math.sin(Math.min(1, u / 0.4) * Math.PI); if (u > 0.15 && u < 0.35) hitAny(e, e.x + Math.cos(e.aim) * 34, e.y + Math.sin(e.aim) * 26 - 8, 26, 2, e.hitSet, "tentacle"); if (u > 0.6) { e.state = "hover"; e.st = 0; e.cd = rnd(1, 1.6) / fast; } }
     else if (st === "ink") { if (u > 0.4 && !e.inked) { e.inked = 1; for (let k = 0; k < (e.phase >= 2 ? 3 : 2); k++) { const a = toP + (k - 0.5) * 0.7; L.fx.push({ kind: "nebink", x: e.x + Math.cos(a) * 50, y: e.y + Math.sin(a) * 40, vx: Math.cos(a) * 60, vy: Math.sin(a) * 45, t: 0, dur: 5.5, R: 46, dmg: 1 }); } } if (u > 0.9) { e.inked = 0; e.state = "hover"; e.st = 0; e.cd = rnd(1.4, 2) / fast; } }
-    else if (st === "withdraw") { e.tent = -Math.min(1, u / 0.5); e.spin += dt * u * 30; if (u > 0.6) { e.state = "spin"; e.st = 0; e.va = toP; e.spd = 230 * fast; e.bounces = 0; e.hitSet = {}; } }
+    else if (st === "withdraw") {
+      // a shell skidded across a small room: it goes out at a shallow angle (mostly side to side), so it rattles
+      // back and forth across the chamber
+      e.tent = -Math.min(1, u / 0.5); e.spin += dt * u * 30;
+      if (u > 0.6) { const c0 = Math.cos(toP) >= 0 ? 1 : -1, sy = Math.max(-0.42, Math.min(0.42, Math.sin(toP))); e.state = "spin"; e.st = 0; e.va = Math.atan2(sy, c0 * Math.sqrt(1 - sy * sy)); e.spd = (e.phase >= 2 ? 420 : 340); e.bounces = 0; e.hitSet = {}; sfx(api, "whoosh"); }
+    }
     else if (st === "spin") {
       // spinning like a top, ricocheting off the walls of the arena
-      e.spin += dt * 26; e.spd = 230 * fast; e.tent = -1;
-      const nx = e.x + Math.cos(e.va) * e.spd * dt, ny = e.y + Math.sin(e.va) * e.spd * dt;
-      if (swimOK(nx, ny)) { e.x = nx; e.y = ny; } else { const bx = !swimOK(nx, e.y), by = !swimOK(e.x, ny); const vx = Math.cos(e.va) * (bx ? -1 : 1), vy = Math.sin(e.va) * (by ? -1 : 1); e.va = Math.atan2(vy, vx) + rnd(-0.25, 0.25); e.bounces++; Combat.shake = Math.min(1, Combat.shake + 0.35); sfx(api, "stone"); VX.billow(e.x, e.y, 5, "steam", { r: 10, sp: 50, rise: 6, size: 3, grow: 6, life: 0.6, a: 0.6 }); e.hitSet = {}; }
+      e.spin += dt * 26; e.spd = e.phase >= 2 ? 420 : 340; e.tent = -1;
+      // its edge (its shell is wide): it bounces where its rim meets the wall, a clean reflection every time
+      const R0 = 30, nx = e.x + Math.cos(e.va) * e.spd * dt, ny = e.y + Math.sin(e.va) * e.spd * dt, okAt = (x, y) => swimOK(x + Math.sign(Math.cos(e.va)) * R0, y) && swimOK(x, y + Math.sign(Math.sin(e.va)) * R0 * 0.6) && swimOK(x, y);
+      if (okAt(nx, ny)) { e.x = nx; e.y = ny; } else { const bx = !okAt(nx, e.y), by = !okAt(e.x, ny); const vx = Math.cos(e.va) * (bx ? -1 : 1), vy = Math.sin(e.va) * (by ? -1 : 1); e.va = Math.atan2(vy, vx); e.bounces++; e.hitSet = {};
+        if (e.phase >= 2) for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + e.spin; L.shots.push({ kind: "pearl", x: e.x, y: e.y - 10, cx: e.x, cy: e.y - 10, a0: a, t: 0, life: 1.3, r: 6, dmg: 1, vx: 0, vy: 0 }); }
+        Combat.shake = Math.min(1, Combat.shake + 0.35); sfx(api, "stone"); VX.billow(e.x, e.y, 5, "steam", { r: 10, sp: 50, rise: 6, size: 3, grow: 6, life: 0.6, a: 0.6 }); e.hitSet = {}; }
       for (const q of E.alive || []) { const k = keyOf(q); if (e.hitSet[k]) continue; if (Math.hypot(q.x - e.x, q.y - e.y) < 42 && q._api.hurt(2, e.x, e.y, "spin")) e.hitSet[k] = 1; }
       if (e.phase >= 2 && ((u * 6) | 0) !== e.ringN) { e.ringN = (u * 6) | 0; L.fx.push({ kind: "arcring", x: e.x, y: e.y, t: 0, dur: 0.7, R: 50, dmg: 1, star: 1 }); }
-      if (e.bounces >= (e.phase >= 2 ? 4 : 3) || u > 6) { e.state = "dizzy"; e.st = 0; e.spd = 0; sfx(api, "stoneHop"); }
-    } else if (st === "dizzy") { e.spin += dt * Math.max(0, 8 - u * 6); e.tent = Math.min(1, u) - 1; if (u > 1.8) { e.state = "hover"; e.st = 0; e.cd = rnd(1, 1.5); e.tent = 0; } }
+      if (e.bounces >= (e.phase >= 2 ? 10 : 6) || u > 9) { e.state = "dizzy"; e.st = 0; e.spd = 0; sfx(api, "stoneHop"); }
+    } else if (st === "dizzy") { e.spin += dt * Math.max(0, 8 - u * 6); e.tent = Math.min(1, u) - 1; if (u > (e.phase >= 2 ? 1.1 : 1.8)) { e.state = "hover"; e.st = 0; e.cd = rnd(1, 1.5); e.tent = 0; } }
     else if (st === "spiral") {
       // pearls of light thrown out along two arms of a golden spiral, turning
-      if (((u * 12) | 0) !== e.pN && u > 0.5 && u < 2.6) { e.pN = (u * 12) | 0; for (const arm of [0, Math.PI]) L.shots.push({ kind: "pearl", x: e.x, y: e.y - 10, cx: e.x, cy: e.y - 10, a0: arm + u * 1.3, t: 0, life: 3.2, r: 6, dmg: 1, vx: 0, vy: 0 }); }
+      if (((u * 12) | 0) !== e.pN && u > 0.5 && u < 2.6) { e.pN = (u * 12) | 0; for (const arm of (e.phase >= 2 ? [0, TAU / 3, TAU * 2 / 3] : [0, Math.PI])) L.shots.push({ kind: "pearl", x: e.x, y: e.y - 10, cx: e.x, cy: e.y - 10, a0: arm + u * 1.3, t: 0, life: 3.2, r: 6, dmg: 1, vx: 0, vy: 0 }); }
       if (u > 3) { e.state = "hover"; e.st = 0; e.cd = rnd(1.4, 2); }
     }
     if (e.state !== "spin" && e.state !== "withdraw" && e.state !== "dizzy") e.tent += (0 - e.tent) * Math.min(1, dt * 4);

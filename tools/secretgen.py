@@ -152,7 +152,11 @@ stroke(g, [(64, 56), (56, 62), (46, 64)], 2.3, '.')
 stroke(g, [(76, 52), (84, 56), (87, 60), (86, 62)], 1.5, '.'); blob(g, 87, 60.5, 2.8, 3, '.', ph=0.9)
 blob(g, 34, 66, 11, 8, '.', ph=2.6)
 stroke(g, [(28, 74), (30, 80), (44, 81), (52, 78.5)], 2.2, '.')
-blob(g, 66, 74, 15, 9.5, '.', ph=0.4)
+# the anomaly's chamber: tight, walled square, so its spin rattles back and forth across it like a thrown shell
+for y in range(68, 81):
+    for x in range(57, 76):
+        if min(x - 57, 75 - x) + min(y - 68, 80 - y) >= 2: g[y][x] = '.'
+stroke(g, [(52, 78.5), (58, 77)], 2.2, '.')
 for y in range(H):
     for x in range(W):
         if (x < 1 or x > W - 2 or y > H - 2 or (y < 1 and not 7 <= x <= 9)) and g[y][x] != '#': g[y][x] = '#'
@@ -163,7 +167,6 @@ props = [P('gate', 8, 1.4), P('gate', 78, 72.5),
     P('anemone', 16, 15), P('anemone', 30, 27), P('anemone', 47, 23), P('anemone', 58, 40), P('anemone', 70, 53), P('anemone', 62, 58), P('anemone', 26, 62), P('anemone', 42, 70), P('anemone', 36, 79), P('anemone', 48, 80),
     P('starglass', 57, 51), P('starglass', 72, 44), P('starglass', 50, 63), P('starglass', 88, 59), P('starglass', 26, 70), P('starglass', 42, 62), P('starglass', 56, 78), P('starglass', 77, 80), P('starglass', 74, 68),
     P('bubbles', 24, 18), P('bubbles', 62, 44), P('bubbles', 38, 70), P('bubbles', 60, 70),
-    P('crater', 66, 74.5),
 ]
 shells = [(8, 9), (12, 6), (19, 8), (3.5, 17.5), (4.5, 19), (5.5, 17), (24, 21), (40, 18), (46, 24), (55, 29), (57, 31.5),
           (70, 17), (76, 14), (78, 16.5), (79, 14.5), (62, 44), (70, 50), (58, 54), (77, 54), (82, 55.5), (85, 58), (87, 60), (88, 62), (86, 61.5),
@@ -190,7 +193,7 @@ OUT['starsea'] = dict(title='THE DROWNED STAR', sub='Where the sky went into the
                       amb='sea_cave', indoor=0, secret=dict(time=480, anomaly=[66, 74], start=[8, 2.5], shellSec=2),
                       map=[''.join(r) for r in g], spawn={'x': 8, 'y': 2.5}, props=props, enemies=enemies, arenas=arenas,
                       runShells=[list(s) for s in shells],
-                      gates=[dict(x=8, y=1.8, to='sanctum'), dict(x=78, y=72.5, to='sanctum')])
+                      gates=[dict(x=8, y=1.8, to='sanctum'), dict(x=73.5, y=69.6, to='sanctum')])
 
 # ======================================================================= write
 def js_obj(d): return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
