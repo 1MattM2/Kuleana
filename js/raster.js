@@ -57,6 +57,26 @@
   };
   // a line of single pixels (an outline, a crack, a vein)
   RS.line = function (B, a, b, c, alpha) { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))) || 1; for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n; if (alpha !== undefined) B.blend(x, y, c, alpha); else B.put(x, y, c); } };
+  // two-bone IK: from a root to a target with bones L1, L2; the joint bends toward side (+1 / -1, screen-relative to
+  // the root->target direction). Returns the joint point (the target is pulled in if it's out of reach).
+  RS.ik2 = function (a, b, L1, L2, side) {
+    let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 0.001; const maxd = (L1 + L2) * 0.999; if (d > maxd) { dx *= maxd / d; dy *= maxd / d; d = maxd; }
+    const ca = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), ang = Math.atan2(dy, dx) + side * Math.acos(Math.max(-1, Math.min(1, ca)));
+    return [a[0] + Math.cos(ang) * L1, a[1] + Math.sin(ang) * L1];
+  };
+  // a walk for a biped seen from the side (3/4): where each foot is at gait phase ph (0..1), its lift
+  RS.stepFoot = (ph, stride, lift) => { const s = Math.sin(ph * Math.PI * 2), c = Math.cos(ph * Math.PI * 2); return [s * stride, Math.max(0, c) * lift]; };
+  // strands (hair, moss, weed, cloth tassels): verlet chains hung from moving roots, with drag, gravity, and a wind
+  RS.strands = function (store, roots, n, seg, dt, o) {
+    o = o || {}; const g = o.g === undefined ? 260 : o.g, drag = Math.exp(-(o.drag || 3) * dt), wind = o.wind || 0;
+    while (store.length < roots.length) store.push(Array.from({ length: n }, () => ({ x: roots[store.length][0], y: roots[store.length][1], px: roots[store.length][0], py: roots[store.length][1] })));
+    for (let k = 0; k < roots.length; k++) {
+      const S = store[k]; S[0].x = roots[k][0]; S[0].y = roots[k][1]; S[0].px = S[0].x; S[0].py = S[0].y;
+      for (let i = 1; i < n; i++) { const p = S[i], vx = (p.x - p.px) * drag, vy = (p.y - p.py) * drag; p.px = p.x; p.py = p.y; p.x += vx + wind * dt * dt * (0.5 + 0.5 * Math.sin(i + k)); p.y += vy + g * dt * dt; }
+      for (let it = 0; it < 2; it++) for (let i = 1; i < n; i++) { const a = S[i - 1], b = S[i], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, k2 = seg / l; b.x = a.x + dx * k2; b.y = a.y + dy * k2; }
+    }
+    return store;
+  };
   // ramps the remade creatures share
   RS.R = {
     basalt: [[18, 16, 20], [34, 30, 36], [54, 50, 56], [78, 74, 80], [108, 104, 108], [142, 138, 140]],
