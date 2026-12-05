@@ -29,14 +29,91 @@
   V.GORGE = { x: 18 * T, y: 21 * T, rx: 6.2 * T, ry: 4 * T, steps: { x: 23.6 * T, y: 23.6 * T } };
   const fallen = () => Gear.flag("fallen") && !Gear.flag("ending");
   V.fallen = fallen;
-  V.burnt = (x, y) => fallen() && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) < 2.1;
+  V.burnt = (x, y) => fallen() && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) < 1.25;
   V.inGorge = (x, y) => fallen() && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) + (K.noise(x / 40, y / 40) - 0.5) * 0.18 < 1;
+  // (after the user's note that the fall left too much standing) the fire took the whole village: a wide scorch round
+  // the gorge and round every building, ragged at its edges; everything that grew in it burnt to snags, every
+  // building in it a collapsed, charred shell, smoking
+  const scorchCentres = () => { const out = [[V.GORGE.x, V.GORGE.y, 3.3, 1]]; for (const p of Gear.PLOTS) if (p.x && p.id !== "camp") out.push([p.x, p.y - 30, 1.15, 0]); if (window.World) { if (World.stall) out.push([World.stall.x, World.stall.y - 20, 1.1, 0]); if (World.hutDoor) out.push([World.hutDoor.x, World.hutDoor.y - 30, 1.2, 0]); } return out; };
+  let SC = null;
+  function scorchD(x, y) {
+    const C = SC ? SC.c : scorchCentres(); let d = 1e9;
+    for (const [cx, cy, r, g] of C) { const v = g ? Math.hypot((x - cx) / V.GORGE.rx, (y - cy) / V.GORGE.ry) / r : Math.hypot((x - cx) / 150, (y - cy) / 110) / r; if (v < d) d = v; }
+    return d + (K.fbm(x / 110 + 7, y / 110, 2) - 0.5) * 0.7 + (K.noise(x / 26, y / 26) - 0.5) * 0.16;
+  }
+  V.scorched = (x, y) => fallen() && scorchD(x, y) < 1;
+  // the scorch painted once (2px at a time) into a canvas over its bounds; the gorge itself stays live
+  function scorchCanvas() {
+    if (SC) return SC;
+    const c = scorchCentres(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [cx, cy, r, g] of c) { const rx = (g ? V.GORGE.rx : 150) * r * 1.5, ry = (g ? V.GORGE.ry : 110) * r * 1.5; x0 = Math.min(x0, cx - rx); y0 = Math.min(y0, cy - ry); x1 = Math.max(x1, cx + rx); y1 = Math.max(y1, cy + ry); }
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(window.World ? World.W : x1, Math.ceil(x1)); y1 = Math.min(window.World ? World.H : y1, Math.ceil(y1));
+    SC = { c, x0, y0 }; const [cv, cx2] = K.canvas(x1 - x0, y1 - y0); SC.cv = cv;
+    const P2 = [[12, 9, 10], [24, 18, 17], [34, 26, 23], [48, 40, 36], [72, 66, 63], [94, 88, 84]];
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) {
+      const d = scorchD(x, y); if (d >= 1.12) continue;
+      if (window.World && World.terrAt && World.terrAt(x, y) === World.WATER) continue;
+      if (d < 1.0 && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) + (K.noise(x / 40, y / 40) - 0.5) * 0.18 < 1) continue;   // (the gorge is drawn live)
+      if (d > 0.84 && K.noise(x / 7 + 5, y / 7) < (d - 0.84) / 0.28) continue;   // the ragged edge, burnt into the grass
+      // burnt earth with a fine grain; drifts of pale ash (soft-edged, blown with the wind); streaks of charcoal
+      const g2 = K.noise(x / 3, y / 3), ash = K.fbm(x / 52 + 20, y / 40, 3), ch = K.noise(x / 11 + 9, y / 11);
+      let col;
+      if (ch < 0.2) col = P2[g2 > 0.6 ? 1 : 0];
+      else if (ash > 0.58) col = P2[ash > 0.63 ? (g2 > 0.5 ? 5 : 4) : (g2 > 0.55 ? 4 : 3)];
+      else col = P2[g2 < 0.35 ? 1 : g2 < 0.7 ? 2 : 3];
+      if (K.hash2(x >> 1, y >> 1, 61) > 0.996) col = [180, 70, 26];          // an ember in the ash
+      cx2.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; cx2.fillRect(x - x0, y - y0, 2, 2);
+    }
+    return SC;
+  }
+  V.resetScorch = () => { SC = null; };
+  // a building the fire took: only the stumps of its walls standing (a ragged break across it), charred, its fallen
+  // beams across the ash, embers in them, smoke still rising
+  V.ruin = function (ctx, x, y, w, h, ox, oy, t, draw, seed) {
+    const X = Math.round(x - ox), Y = Math.round(y - oy), keep = 0.4;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(X - w - 4, Y + 30);
+    for (let k = 0; k <= 18; k++) ctx.lineTo(X - w - 4 + k * (2 * w + 8) / 18, Y - h * keep + H2(k, seed, 7) * h * 0.24 - (k % 4 === 1 ? h * 0.14 : 0));
+    ctx.lineTo(X + w + 4, Y + 30); ctx.closePath(); ctx.clip();
+    ctx.filter = "brightness(0.32) sepia(0.4) saturate(0.6)"; draw(ctx); ctx.restore();
+    ctx.fillStyle = "rgba(44,40,42,0.85)"; ctx.beginPath(); ctx.ellipse(X, Y - 2, w * 0.9, 7, 0, 0, TAU); ctx.fill();
+    for (let k = 0; k < 5; k++) { ctx.save(); ctx.translate(X - w * 0.7 + H2(k, seed, 3) * w * 1.4, Y - 3 - H2(k, seed, 4) * 12); ctx.rotate((H2(k, seed, 5) - 0.5) * 1.4); const L2 = 16 + H2(k, seed, 8) * 22; ctx.fillStyle = "#120c0a"; ctx.fillRect(-L2 / 2, -2, L2, 4); ctx.fillStyle = "#3a2a22"; ctx.fillRect(-L2 / 2, -2, L2, 1); if (Math.sin(t * 3 + k * 2 + seed) > 0.2) { ctx.fillStyle = k % 2 ? "#ff7a2a" : "#ffb04a"; ctx.fillRect(Math.round(L2 * 0.2), 0, 2, 1); } ctx.restore(); }
+    for (let k = 0; k < 7; k++) { const u = (t * 0.14 + k / 7 + H2(seed, k, 1)) % 1, r = 3 + u * 13, sx = X - w * 0.5 + H2(seed, k, 2) * w + Math.sin(u * 5 + k) * 6 + u * 24 * (K.W ? K.W.x : 0.4), sy = Y - h * 0.3 - u * 80; ctx.fillStyle = `rgba(58,54,60,${0.45 * (1 - u) * Math.min(1, u * 5)})`; ctx.beginPath(); ctx.arc(Math.round(sx), Math.round(sy), r, 0, TAU); ctx.fill(); }
+  };
+  // what grew in it: palms burnt to bare black trunks (their fronds snapped off, a stub or two hanging), bushes and
+  // ferns to a few charred twigs over a mound of ash
+  V.burntPlant = function (ctx, o, ox, oy, t) {
+    const X = Math.round(o.x - ox), Y = Math.round(o.y - oy), s = H2(o.x | 0, o.y | 0, 9);
+    if (o.palm) {
+      const h = Math.round(Math.min(64, (o.th || 44) * (0.6 + s * 0.3))), L2 = o.lean || 0;
+      ctx.fillStyle = "rgba(10,8,8,0.35)"; ctx.fillRect(X - 3, Y, 9, 2);
+      for (let k = 0; k < h; k++) { const u = k / h, px = X + Math.round(L2 * Math.pow(u, 1.8)); ctx.fillStyle = k % 5 === 0 ? "#241816" : "#100a0a"; ctx.fillRect(px - 1, Y - k, 3, 1); if (k % 3 === 0) { ctx.fillStyle = "#3e2a22"; ctx.fillRect(px - 1, Y - k, 1, 1); } }
+      const tx = X + L2, ty = Y - h; ctx.fillStyle = "#100a0a";
+      for (let k = 0; k < 3; k++) { const dir = k - 1; for (let j = 0; j < 6 + k * 2; j++) ctx.fillRect(tx + dir * j, ty + Math.round(j * j * 0.12) + 1, 1, 1); }
+      if (s > 0.6 && Math.sin(t * 2.4 + s * 20) > 0) { ctx.fillStyle = "#ff7a2a"; ctx.fillRect(tx, ty + 2, 1, 1); }
+      return;
+    }
+    const h = 5 + Math.round(s * 7); ctx.fillStyle = "rgba(64,58,58,0.8)"; ctx.beginPath(); ctx.ellipse(X, Y - 1, 9, 3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#120c0c"; for (let k = 0; k < 5; k++) { const bx = X + (k - 2) * 3, tx = X + (k - 2) * 5 + Math.round((H2(k, s * 99, 3) - 0.5) * 4), hh = Math.round(h * (0.6 + H2(k, s * 99, 4) * 0.4)); for (let j = 0; j < hh; j++) ctx.fillRect(Math.round(bx + (tx - bx) * j / hh), Y - 2 - j, 1, 1); }
+  };
+  // the island's objects in the scorch drawn as the fire left them (returns false for things it didn't change)
+  V.drawFallen = function (ctx, o, ox, oy, t) {
+    if (o.kind === "temple") return false;
+    if (o.kind === "stall") { V.ruin(ctx, o.x, o.y, (o.w || 80) / 2, o.h || 70, ox, oy, t, (c) => o.draw(c, ox, oy, t), 3); return true; }
+    if (o.kind === "hut") { V.ruin(ctx, o.x, o.y, 58, 110, ox, oy, t, (c) => o.draw(c, ox, oy, t), 5); return true; }
+    if (o.kind === "forge") { V.ruin(ctx, o.x, o.y, 62, 110, ox, oy, t, (c) => o.draw(c, ox, oy, t), 7); return true; }
+    if (o.kind === "workshop") { V.ruin(ctx, o.x, o.y, 70, 120, ox, oy, t, (c) => o.draw(c, ox, oy, t), 9); return true; }
+    if (o.plant) { V.burntPlant(ctx, o, ox, oy, t); return true; }
+    return false;
+  };
   // the gorge, and the scorched ground round it: drawn over the island's ground before anything stands on it
   V.drawGround = function (ctx, ox, oy, LW, LH, t) {
     if (!fallen()) return;
+    { const S2 = scorchCanvas(); ctx.drawImage(S2.cv, Math.round(S2.x0 - ox), Math.round(S2.y0 - oy)); }
+    // embers glowing on and off in the ash
+    for (let k = 0; k < 80; k++) { const ex = Math.floor(ox / 40) * 40 + (k % 14) * 40 + H2(k, Math.floor(ox / 40), 3) * 40, ey = Math.floor(oy / 40) * 40 + Math.floor(k / 14) * 50 + H2(k, Math.floor(oy / 40), 4) * 40; if (Math.sin(t * 2 + k * 1.7) < 0.5 || !V.scorched(ex, ey)) continue; ctx.fillStyle = k % 3 ? "#ff6a1a" : "#ffb04a"; ctx.fillRect(Math.round(ex - ox), Math.round(ey - oy), 1, 1); }
     const G2 = V.GORGE, x0 = Math.max(0, Math.floor(ox)), y0 = Math.max(0, Math.floor(oy));
     if (G2.x + G2.rx * 1.8 < ox || G2.x - G2.rx * 1.8 > ox + LW || G2.y + G2.ry * 2.2 < oy || G2.y - G2.ry * 2.2 > oy + LH) return;
-    for (let y = Math.max(y0, G2.y - G2.ry * 2.2); y < Math.min(oy + LH, G2.y + G2.ry * 2.2); y += 2) for (let x = Math.max(x0, G2.x - G2.rx * 1.9); x < Math.min(ox + LW, G2.x + G2.rx * 1.9); x += 2) {
+    for (let y = Math.max(y0, G2.y - G2.ry * 1.2); y < Math.min(oy + LH, G2.y + G2.ry * 1.2); y += 2) for (let x = Math.max(x0, G2.x - G2.rx * 1.2); x < Math.min(ox + LW, G2.x + G2.rx * 1.2); x += 2) {
       const d = Math.hypot((x - G2.x) / G2.rx, (y - G2.y) / G2.ry) + (K.noise(x / 40, y / 40) - 0.5) * 0.18;
       if (d < 1) {
         // the gorge: the lip lit, the walls falling away into dark, far down a breathing violet glow and motes
@@ -45,7 +122,7 @@
         if (depth > 0.45 && n > 0.62 + 0.08 * Math.sin(t * 0.8)) c = "#2a1a44";
         if (depth > 0.6 && n > 0.74) c = "#4a2a70";
         ctx.fillStyle = c; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 2, 2);
-      } else if (d < 2.2) {
+      } else if (false) {
         // scorched earth: ash and charcoal fading out from the lip, embers still in it
         const k = (d - 1) / 1.2, n = K.noise(x / 16 + 3, y / 16); if (n * 0.5 + (1 - k) * 0.9 > 0.45) { ctx.fillStyle = k < 0.4 ? (K.noise(x / 5, y / 5) > 0.7 ? "#3a3030" : "#1e1818") : `rgba(34,28,26,${0.75 * (1 - k)})`; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 2, 2); if (k < 0.5 && H2(x >> 1, y >> 1, 9) > 0.995 && Math.sin(t * 3 + x) > 0) { ctx.fillStyle = "#ff7a3a"; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 1, 1); } }
       }
@@ -226,7 +303,8 @@
       const ruin = fallen() || (id === "hq" && !built);
       out.push({ x, y, kind: id, draw(ctx, ox, oy, t) {
         if (raising && !ruin) { const img = Hale.exterior(id); scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t, img, V.raising[id]); return; }
-        Hale.drawOutside(id, ctx, x, y, ox, oy, t, homeIn(id), ruin);
+        if (fallen()) { const im = Hale.exterior(id); V.ruin(ctx, x, y, im.width / 2, im.height, ox, oy, t, (c) => Hale.drawOutside(id, c, x, y, ox, oy, t, false, true), id.length * 7); }
+        else Hale.drawOutside(id, ctx, x, y, ox, oy, t, homeIn(id), ruin);
         if (id === "hq" && !built) {
               // smoke still rising from the ruin (fainter as time passes on), embers in the char
               const strong = Gear.flag("introDone") ? 0.35 : 1;
@@ -419,7 +497,7 @@
       // home from a land (or the game just opened): everyone with a house is in it for the first while
       V.away = false; let any = false, k = 0;
       for (const who of Object.keys(HOME)) if (V.present(who) && homeReady(who)) { inT[who] = 55 + k * 9 + Math.random() * 25; k++; any = true; }
-      if (any && !Gear.flag("homeHint") && G() && G().banner && Gear.flag("introDone")) { Gear.setFlag("homeHint"); setTimeout(() => G().scene() === "island" && G().banner("HOME AGAIN", "Your people are indoors for now: look for the lit doorways"), 2600); }
+      if (any && !fallen() && !Gear.flag("homeHint") && G() && G().banner && Gear.flag("introDone")) { Gear.setFlag("homeHint"); setTimeout(() => G().scene() === "island" && G().banner("HOME AGAIN", "Your people are indoors for now: look for the lit doorways"), 2600); }
     }
     if (lastScene !== "island") { // home again: everyone where they belong (no one walking in from nowhere)
       for (const who of Object.keys(HOME)) { if (!V.present(who)) { people.delete(who); continue; } const p = person(who); if (!p.placed) { const w = workSpot(who); p.x = w.x; p.y = w.y; p.dir = w.dir; p.placed = 1; p.act = w.act || "work"; p.actT = 3 + Math.random() * 6; } }
@@ -462,5 +540,5 @@
   // stop and turn to you while you talk (and for a moment after)
   V.hold = function (p, x, y) { p.frozen = true; faceTo(p, { x, y }); p.path = null; p.act = "work"; p.actT = 4; };
   V.release = function (p) { p.frozen = false; };
-  V.reset = () => { people.clear(); grid = null; for (const k in inT) delete inT[k]; };
+  V.reset = () => { people.clear(); grid = null; SC = null; for (const k in inT) delete inT[k]; };
 })();

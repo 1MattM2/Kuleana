@@ -444,7 +444,7 @@
     const bend = opt.sway ? Props.bendFrames(img, opt.sway, NLV) : null;
     const stiff = opt.stiff || 16;
     const o = {
-      x, y, img, w: img.width, h: img.height,
+      x, y, img, w: img.width, h: img.height, plant: !!opt.sway,
       ax: opt.ax === undefined ? img.width / 2 : opt.ax, ay: opt.ay === undefined ? img.height : opt.ay,
       sh: opt.shadow,
       draw(ctx, ox, oy, t) {
@@ -465,7 +465,7 @@
     opt = opt || {};
     const stiff = opt.stiff || 14;
     const o = {
-      x, y,
+      x, y, plant: 1, ph: P.fh,
       draw(ctx, ox, oy, t) {
         const s = K.sway(this, t, x, y, stiff, NLV, NFL);
         const f = s.level * NFL + s.flutter;
@@ -498,7 +498,7 @@
     })());
     const trunk = cached.tr, timg = cached.img;
     const o = {
-      x, y, box: opt.noBox ? undefined : [x - 4, y - 4, x + 4, y + 1],
+      x, y, palm: 1, plant: 1, th, lean, box: opt.noBox ? undefined : [x - 4, y - 4, x + 4, y + 1],
       draw(ctx, ox, oy, t) {
         const bx = Math.round(x - ox), by = Math.round(y - oy);
         ctx.drawImage(timg, bx - trunk.pad, by - th);
@@ -703,7 +703,7 @@
     // Makani's stall: empty and dusty until he is rescued from the Scorched Crown (end of Zone 1)
     const stalls = [[37 * T, 15 * T + 8, 0, "Makani", ["Aloha, and mahalo for bringing me home!", "Shells are what we trade in here: common, uncommon, and the rare ones from the great beasts.", "Bring me shells and I'll trade you what I have."]]];
     for (const [sx, sy, v, name, lines] of stalls) {
-      const img = makeStall(sx * 7 + sy, v), bare = makeStall(sx * 7 + sy, v, true), so = spriteObj(img, sx, sy, { box: [-36, -16, 36, 0], shadow: [38, 5, 0.25] }), d0 = so.draw;
+      const img = makeStall(sx * 7 + sy, v), bare = makeStall(sx * 7 + sy, v, true), so = spriteObj(img, sx, sy, { box: [-36, -16, 36, 0], shadow: [38, 5, 0.25] }), d0 = so.draw; so.kind = "stall";
       so.draw = function (ctx, ox, oy, t) { this.img = window.Gear && (Gear.built("stall") || (window.Village && Village.built("stall"))) ? img : bare; return d0.call(this, ctx, ox, oy, t); };
       objs.push(so); World.stall = { x: sx, y: sy };
       taken.push([sx, sy - 10, 52]);

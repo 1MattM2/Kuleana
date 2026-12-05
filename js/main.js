@@ -1195,7 +1195,8 @@
       pressedE = false; return;
     }
     const HD = World.hutDoor;
-    if (Math.abs(player.x - HD.x) < 9 && player.y - HD.y < -2 && player.y - HD.y > -16) { goTo("dojo"); pressedE = false; return; }
+    const ruined = window.Village && Village.fallen && Village.fallen();   // (after the fall the village's buildings are shells: no way in)
+    if (!ruined && Math.abs(player.x - HD.x) < 9 && player.y - HD.y < -2 && player.y - HD.y > -16) { goTo("dojo"); pressedE = false; return; }
     if (window.Hale && window.Village && !dialog) for (const hp of Gear.PLOTS) {
       if (!Hale.has(hp.id) || !Village.built(hp.id) || Village.raising[hp.id] !== undefined || Village.fallen()) continue;
       const dp = Hale.doorPoint(hp.id, hp.x, hp.y), near = Math.hypot(player.x - dp.x, player.y - dp.y - 8) < 26;
@@ -1203,7 +1204,7 @@
       if (near && !Village.nearest(player.x, player.y, 30)) prompt = { x: dp.x, y: dp.y - 40 };
     }
     const FD = Forge.door();
-    if (FD && ((Math.abs(player.x - FD.x) < 10 && player.y - FD.y < -2 && player.y - FD.y > -16) || (pressedE && Math.hypot(player.x - FD.x, player.y - FD.y) < 36))) { goTo("forge"); pressedE = false; return; }
+    if (FD && !ruined && ((Math.abs(player.x - FD.x) < 10 && player.y - FD.y < -2 && player.y - FD.y > -16) || (pressedE && Math.hypot(player.x - FD.x, player.y - FD.y) < 36))) { goTo("forge"); pressedE = false; return; }
     if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
     // the island's own story moments (a cutscene waiting to happen where you stand)
     if (window.Story && Story.islandTick(player)) { pressedE = false; return; }
@@ -1211,7 +1212,7 @@
     const vp = window.Village && Village.nearest(player.x, player.y, 30);
     const plot = !vp && Forge.plotAt(player.x, player.y);
     for (const sh of beach) if (!sh.got && Math.hypot(sh.x - player.x, sh.y - player.y) < 16) { sh.got = true; gotShell(sh.k); Gear.state().beach = beach.filter((b) => !b.got).map((b) => ({ x: b.x, y: b.y, k: b.k })); }
-    const nearHut = Math.hypot(player.x - HD.x, player.y - HD.y) < 30;
+    const nearHut = !ruined && Math.hypot(player.x - HD.x, player.y - HD.y) < 30;
     const M = World.caveMouth;
     const mdx = player.x - M.x, mdy = player.y - M.y;
     if (Math.abs(mdx) < 13 && mdy < -6 && mdy > -30) { goTo("cave"); pressedE = false; return; }
@@ -1225,7 +1226,7 @@
     else if (nearDoor) prompt = { x: door.x, y: door.y - 52 };
     else if (nearCave) prompt = { x: M.x, y: M.y - 50 };
     else if (nearHut) prompt = { x: HD.x, y: HD.y - 40 };
-    else if (FD && Math.hypot(player.x - FD.x, player.y - FD.y) < 32) prompt = { x: FD.x, y: FD.y - 44 };
+    else if (FD && !ruined && Math.hypot(player.x - FD.x, player.y - FD.y) < 32) prompt = { x: FD.x, y: FD.y - 44 };
     if (pressedE) {
       if (vp) Story.talk(vp.who, vp);
       else if (spot) spot.use();
@@ -2056,7 +2057,8 @@
       if (o.x < ox - pad || o.x > ox + LW + pad || o.y < oy - 20 || o.y > oy + LH + 160) continue;
       vis.push(o);
     }
-    for (const o of vis) if (o.shadow) o.shadow(ctx, ox, oy, t);
+    const fallenV = window.Village && Village.fallen && Village.fallen();
+    for (const o of vis) if (o.shadow && !(fallenV && (o.plant || o.kind) && o.kind !== "temple" && Village.scorched(o.x, o.y))) o.shadow(ctx, ox, oy, t);
     for (const c of Props.critters) if (c.kind === "fly") Props.drawShadow(ctx, c.x - ox, c.y - oy + c.z, 1, 1, 0.2);
     for (const c of Props.critters) if (c.x > ox - 10 && c.x < ox + LW + 10 && c.y > oy - 10 && c.y < oy + LH + 20) vis.push({ y: c.y, critter: c });
     for (const o of worldExtras("island")) if (o.x > ox - 140 && o.x < ox + LW + 140 && o.y > oy - 40 && o.y < oy + LH + 160) vis.push(o);
@@ -2071,6 +2073,7 @@
         else ctx.drawImage(Props.butterflyFrames[c.col][Math.floor(t * 9 + c.sp) % 2], Math.round(c.x - 2 - ox), Math.round(c.y - c.z - oy - Math.abs(Math.sin(t * 3 + c.sp)) * 3));
       } else if (o.kind === "npc") { /* (the villagers are drawn by js/village.js) */ }
       else if (o.shell) { const img = Gear.shellArt(o.shell.k); ctx.drawImage(img, Math.round(o.shell.x - 8 - ox), Math.round(o.shell.y - 12 - oy)); if (Math.sin(t * 3 + o.shell.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(o.shell.x + 3 - ox), Math.round(o.shell.y - 11 - oy), 1, 1); } }
+      else if (fallenV && Village.scorched(o.x, o.y) && Village.drawFallen(ctx, o, ox, oy, t)) { /* (as the fire left it) */ }
       else o.draw(ctx, ox, oy, t);
     }
     ctx = bctx;
