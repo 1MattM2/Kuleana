@@ -26,7 +26,7 @@
   const spawn0 = E.spawn;
   E.spawn = function (type, x, y, tribe, L) {
     const A = E.ALIAS[type];
-    if (A) { const e = spawn0.call(this, A.base, x, y, tribe, L); if (e) { e.alias = type; e.astra = 1; e.hp = e.max = Math.round(e.max * A.hp); A.setup && A.setup(e); } return e; }
+    if (A) { const e = spawn0.call(this, A.base, x, y, tribe, L); if (e) { e.alias = type; e.astra = A.astra === false ? 0 : 1; e.hp = e.max = Math.round(e.max * A.hp); A.setup && A.setup(e); } return e; }
     return spawn0.call(this, type, x, y, tribe, L);
   };
   // the gecko's own sprite, its colours taken into the night: dark void where it was dark, violet where it

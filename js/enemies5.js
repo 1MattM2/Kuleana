@@ -300,18 +300,41 @@
     if (e.state === "windTongue") { const a = e.aim; for (let s = 24; s < 166; s += 6) if (((s >> 2) + Math.floor(t * 20)) & 1) { ctx.fillStyle = css(PAL.R.hibiscus[3]); ctx.fillRect(Math.round(e.headX - ox + Math.cos(a) * s), Math.round(e.headY - oy + Math.sin(a) * s), 1, 1); } }
     if (e.state === "skid" || e.state === "slammed") for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; ctx.fillStyle = "#fff4b8"; ctx.fillRect(Math.round(e.headX - ox + Math.cos(a) * 12), Math.round(e.headY - oy - 14 + Math.sin(a) * 3), 2, 2); }
   };
+  // the shed tail: the Gila's own skin (beaded black, bands of salmon and gold), thick at the cut and tapering
+  // to the tip, lit from the top-left; the cut end a raw wound (a rim of dark blood, the flesh, the white of the
+  // vertebra in its middle), still bleeding as it thrashes
   E.DRAW.mootail = (e, ctx, ox, oy, t, g, introY, fl) => {
     if (!e.body) return;
     if (e.net && e.nb) { e.body.length = e.nb.length / 2; for (let i = 0; i < e.body.length; i++) { if (!e.body[i]) e.body[i] = { x: 0, y: 0 }; e.body[i].x = e.nb[i * 2]; e.body[i].y = e.nb[i * 2 + 1]; } }
     const S = e.S, W = S.w, cxw = e.x, cyw = e.y, ox2 = cxw - W / 2, oy2 = cyw - W / 2;
     begin(S);
-    const pp = painterOn(S, fl), { put } = pp, b = e.body, n = b.length, PA = P8("palm"), U = P8("sun"), O = P8("obsidian"), HB = P8("hibiscus"), fade = Math.min(1, (e.life ?? 10) / 2);
+    const pp = painterOn(S, fl), { put } = pp, b = e.body, n = b.length, PA = P8("obsidian").slice(1), U = P8("sun"), HB = P8("hibiscus"), GS = [U[2], U[3], HB[4]], fade = Math.min(1, (e.life ?? 10) / 2);
     for (let i = n - 1; i >= 0; i--) {
-      const px = b[i].x - ox2, py = b[i].y - oy2 - (e.z || 0), w = maWidth(i + MA_CUT, MA_N), R2 = Math.ceil(w);
-      for (let yy = -R2; yy <= R2; yy++) for (let xx = -R2; xx <= R2; xx++) { const r = Math.hypot(xx, yy); if (r > w) continue; const l = -xx * 0.08 - yy * 0.1; let c = l > 0.25 ? PA[4] : l > -0.2 ? PA[3] : PA[2]; if ((i + MA_CUT) % 5 === 0) c = O[2]; if (r > w - 0.9) c = PA[1]; if (i === 0 && r < w * 0.6) c = r < w * 0.3 ? HB[1] : HB[2]; put(px + xx, py + yy, c); }
+      const px = b[i].x - ox2, py = b[i].y - oy2 - (e.z || 0), q = b[Math.max(0, i - 1)], r2b = b[Math.min(n - 1, i + 1)], a = Math.atan2(q.y - r2b.y, q.x - r2b.x), ca = Math.cos(a), sa = Math.sin(a);
+      const w = maWidth(i + MA_CUT, MA_N), R2 = Math.ceil(w) + 1;
+      for (let yy = -R2; yy <= R2; yy++) for (let xx = -R2; xx <= R2; xx++) {
+        const across = (-xx * sa + yy * ca) / w, along = xx * ca + yy * sa; if (Math.abs(across) > 1 || Math.abs(along) > MA_SP * 0.8 + 0.5) continue;
+        const nz = Math.sqrt(Math.max(0, 1 - across * across)), l = lightOf(-sa * across, ca * across, nz);
+        let c = l > 0.66 ? PA[4] : l > 0.36 ? PA[3] : l > 0.04 ? PA[2] : PA[1];
+        // the Gila's bands: salmon and gold beads in rings round the tail, black between
+        const band = Math.sin((i + MA_CUT) * 0.9) > 0.15;
+        if (band && Math.abs(across) < 0.86) c = GS[l > 0.5 ? 2 : l > 0.1 ? 1 : 0];
+        if (((Math.round(along) + Math.round(across * 7)) & 1) === 0 && Math.abs(across) < 0.8 && l > 0.2) c = band ? GS[2] : PA[Math.min(4, 3)];
+        if (Math.abs(across) > 0.9) c = PA[0];
+        put(px + xx, py + yy, c);
+      }
+      if (i === 0) {
+        // the wound at the cut: an oval of flesh facing back along the tail
+        const R3 = w * 0.95;
+        for (let yy = -R3; yy <= R3; yy++) for (let xx = -R3; xx <= R3; xx++) {
+          const u2 = (xx * ca + yy * sa), v2 = (-xx * sa + yy * ca) / R3; if (u2 < -1 || u2 > 2.2 || Math.abs(v2) > 1) continue;
+          const rr = Math.hypot(v2, (u2 - 0.6) / 1.6);
+          put(px + xx + ca * 2, py + yy + sa * 2, rr < 0.22 ? [244, 236, 220] : rr < 0.34 ? [190, 170, 150] : rr < 0.7 ? HB[3] : rr < 0.9 ? HB[2] : [70, 12, 16]);
+        }
+      }
     }
     if (flush(S, true)) { ctx.globalAlpha = fade; ctx.drawImage(S.c, Math.round(ox2 - ox), Math.round(oy2 - oy)); ctx.globalAlpha = 1; }
-    void U;
+    if (Math.random() < 0.25 && fade > 0.5) Combat.addPart({ x: b[0].x + rnd(-2, 2), y: b[0].y - 2, vx: rnd(-20, 20), vy: rnd(-30, 0), g: 260, life: 0.5, col: Math.random() < 0.5 ? "#8a1020" : "#c8303a", size: 1, kind: "debris" });
   };
   E.ON_DEATH.mooalii = (e) => { Combat.shake = 1; for (const q of Level.cur.enemies) if (q.type === "mootail" && !q.dead) { q.dead = true; E.death(q); } };
   E.NET.mooalii = {

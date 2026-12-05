@@ -131,6 +131,7 @@
   const keyOf = (q) => (q.isRemote ? "r" + q.slot : "l");
   function updateHazards(L, dt, t, heroes, api) {
     const H = L.haz || initHaz(L), def = L.def, tm = L.r3 && L.r3.tm;
+    if (window.Enemies && Enemies.tickBurns) Enemies.tickBurns(t, dt);
     // lava and slag burn whoever stands in them (not mid-roll)
     for (const q of heroes) {
       if (q.dead || q.rolling) continue;

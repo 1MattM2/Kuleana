@@ -537,7 +537,7 @@
   E.latchSlow = function () {
     const me = window.Net && Net.active() ? Net.slot || 0 : 0, L = Level.cur; if (!L) return 0;
     let n = 0; for (const q of L.enemies) if (!q.dead && q.type === "mite" && q.state === "latched" && q.lt === me) n++;
-    return Math.min(0.3, n * 0.1) + (E.tangled ? E.tangled() : 0);   // (and a lion's mane's lure holding you: half speed)
+    return Math.min(0.3, n * 0.1) + (E.tangled ? E.tangled() : 0) + (E.stoneSlow ? E.stoneSlow() : 0);   // (and a lion's mane's lure holding you: half speed)
   };
   AI.nest = function (e, dt, t, P, L, api, d, live) {
     e.moving = false; e.kids = e.kids.filter((k) => !k.dead);
