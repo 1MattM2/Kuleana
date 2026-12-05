@@ -328,6 +328,11 @@
       lines: ["You came back out of the jungle. Good.", "A sailor at the reef told me a second star went into the sea past the islands, down where the water is black.", "The sharks out there are wrong now, he says. Something in the deep shines like the night sky.", "It is on the globe, in the Archipelago. The same as before: be quick, and leave the shells to the sea."],
       onEnd: () => { Level.unlock("starsea"); Secret.reveal(); },
     };
+    // the third: once the second is done and you've been up the mountain's flank
+    if (Level.cleared.has("starsea") && Level.cleared.has("crust") && Level.DEFS.tikihall && !Level.unlocked.has("tikihall")) return {
+      lines: ["I've one more for you. The last one.", "The old priests used to say there was a temple under the ruins older than the heiau, full of carved images. A hall of tikis.", "A third star went down through its roof. The diggers who went to look came back without their voices. One of them drew me a picture. Mouths. Just mouths.", "I'll mark it for you. Don't go hungry."],
+      onEnd: () => { Level.unlock("tikihall"); Secret.reveal(); },
+    };
     return null;
   };
 })();
