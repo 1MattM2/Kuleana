@@ -209,7 +209,7 @@
     // unstable crust: it starts to crack the moment someone stands on it
     if (tm) for (const q of heroes) {
       if (q.dead) continue; const tx = Math.floor(q.x / T), ty = Math.floor(q.y / T); if (tm.at(tx, ty) !== 15) continue;
-      const key = tx + "," + ty; if (!L.crust.has(key)) { L.crust.set(key, { tx, ty, t: 0 }); api.sfx && api.sfx("stoneGrind"); }
+      const key = tx + "," + ty; if (!L.crust.has(key)) { L.crust.set(key, { tx, ty, t: 0 }); api.sfx && api.sfx("crustCrack"); }
     }
     for (const [k, c] of L.crust) { c.t += dt; if (c.t > 10) L.crust.delete(k); }
     // fissures cycle (only where they're in a fight, or near someone)
@@ -217,7 +217,7 @@
       const near = heroes.some((q) => !q.dead && f.pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 260)); if (!near) { f.open = 0; f.warn = 0; continue; }
       f.ph += dt; const u = (f.ph % f.period) / f.period, w0 = 0.55, w1 = 0.72, o1 = 0.95;
       f.warn = u > w0 && u < w1 ? (u - w0) / (w1 - w0) : 0; f.open = u >= w1 && u < o1 ? Math.min(1, (u - w1) / 0.05, (o1 - u) / 0.05) : 0;
-      if (f.warn > 0 && !f.warned) { f.warned = 1; api.sfx && api.sfx("inhale"); }
+      if (f.warn > 0 && !f.warned) { f.warned = 1; api.sfx && api.sfx("fissure"); }
       if (u < w0) f.warned = 0;
       if (f.open > 0.5) for (const q of heroes) { if (q.dead || q.rolling) continue; const d = distPoly(f.pts, q.x, q.y), k = "f" + f.i + keyOf(q); if (d < 20 && t - (H.burnT[k] ?? -9) > 0.7) { H.burnT[k] = t; (q._api || { hurt: api.hurt }).hurt(2, q.x, q.y, "flames"); } }
     }
@@ -225,7 +225,7 @@
     // the tubes: drafts of ash
     if (def.ash) {
       H.ashT -= dt;
-      if (H.ashT <= 0 && !H.ashOn) { H.ashOn = 1; H.ashPh = 0; H.ashDir = Math.random() < 0.5 ? 1 : -1; api.sfx && api.sfx("whoosh"); }
+      if (H.ashT <= 0 && !H.ashOn) { H.ashOn = 1; H.ashPh = 0; H.ashDir = Math.random() < 0.5 ? 1 : -1; api.sfx && api.sfx("ashDraft"); }
       if (H.ashOn) { H.ashPh += dt; H.ash = H.ashPh < 1.8 ? 0 : H.ashPh < 3 ? (H.ashPh - 1.8) / 1.2 : H.ashPh < 7 ? 1 : Math.max(0, 1 - (H.ashPh - 7) / 2); if (H.ashPh > 9) { H.ashOn = 0; H.ash = 0; H.ashT = 16 + Math.random() * 8; } }
     }
     // the ash drafts shove you about too
@@ -243,7 +243,7 @@
       H.rockT -= dt * (0.6 + high);
       if (H.rockT <= 0) { H.rockT = 5 + Math.random() * 4; const x = P.x + (Math.random() - 0.5) * 160, y = P.y - 200; L.fx.push({ kind: "rockfall", x, y, x2: x + (Math.random() - 0.5) * 60, y2: P.y + 120, t: -1.2, dur: 3.2, dmg: 2, R: 9 }); api.sfx && api.sfx("stoneGrind"); }
       if (high > 0.55) { H.bombT -= dt * (0.5 + high * 1.5); if (H.bombT <= 0) { H.bombT = 3 + Math.random() * 2; for (let k = 0; k < 1 + (high > 0.8 ? 1 : 0); k++) { const x = P.x + (Math.random() - 0.5) * 160, y = P.y + (Math.random() - 0.5) * 100; if (!Level.solidAt(x, y)) L.fx.push({ kind: "lavabomb", x, y, t: -1.1 - k * 0.4, dur: 1.8, dmg: 2, R: 16 }); } } }
-      H.windT -= dt; if (H.windT <= 0 && high > 0.3) { H.windT = 5 + Math.random() * 4; H.windDir = Math.random() < 0.5 ? 1 : -1; H.gustA = (H.windDir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.8; H.windOn = 2.8; H.windDur = 2.8; api.sfx && api.sfx("whoosh"); api.sfx && api.sfx("windGust"); }
+      H.windT -= dt; if (H.windT <= 0 && high > 0.3) { H.windT = 5 + Math.random() * 4; H.windDir = Math.random() < 0.5 ? 1 : -1; H.gustA = (H.windDir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.8; H.windOn = 2.8; H.windDur = 2.8; api.sfx && api.sfx("windGust"); }
       if (H.windOn > 0) { H.windOn -= dt; const u = 1 - H.windOn / H.windDur; H.wind = (u < 0.15 ? u / 0.15 : u > 0.85 ? (1 - u) / 0.15 : 0.7 + 0.3 * Math.sin(t * 9) * Math.sin(t * 3.7)) * (0.5 + high * 0.5); H.gustA += Math.sin(t * 2.3) * 0.6 * dt; } else H.wind = 0;
       pushHeroes(H, heroes, 170, dt);
       // the hollow behind the cascade: when the crater's fight is won, its fall cools to stone

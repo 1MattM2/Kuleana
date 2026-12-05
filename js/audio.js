@@ -121,7 +121,7 @@
     nextBird = ac.currentTime + 1.5;
     loadLeaves(); loadThunder();
   };
-  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
+  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" || sc === "volcano_tubes" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
   // a water drop falling into the pool, echoing round the cave
   Amb.drip = function () {
     if (!ac || Amb.muted || Amb.scene !== "cave" || Math.random() < 0.5) return;
@@ -465,6 +465,56 @@
     o.start(t); o.stop(t + dur + 0.05); vib.start(t); vib.stop(t + dur + 0.05);
     noiseLayer(pinkB, "bandpass", t, dur * 0.8, 1400, 900, 1.2, 0.03, peak * 0.5, pan);   // breath
   }
+  // ---- the volcano's own sounds (Section 5): noise through resonances and nothing tonal, so they read as rock,
+  // air and molten stone rather than as a synthesiser
+  // a gloop: a thick bubble of lava swelling and bursting (its cavity rings upward as it shrinks: a chirp of noise in
+  // a narrow resonance, not a sine), a heavy wet plop under it, and the spatter falling back
+  function gloop(t, size, pan) {
+    const f = rnd(80, 150) / size;
+    noiseLayer(brownB, "bandpass", t, 0.1 * size, f, f * 2.4, 10, 0.012, 1.6 * size, pan);
+    noiseLayer(brownB, "lowpass", t + 0.04 * size, 0.18 * size, 380, 110, 1, 0.004, 1.2 * size, pan);
+    for (let k = 0; k < 3 + size * 4; k++) noiseLayer(white, "bandpass", t + 0.12 + Math.random() * 0.4 * size, 0.018, rnd(1400, 3200), 0, 4, 0.001, 0.22 * rnd(0.4, 1), (pan || 0) + rnd(-0.3, 0.3));
+  }
+  // steam forcing out of a crack: a hiss that sputters (its strength jumping as the pressure does)
+  function hiss(t, dur, peak, pan) {
+    let tt = t; while (tt < t + dur) { const seg = rnd(0.08, 0.3); noiseLayer(white, "highpass", tt, seg * 1.6, rnd(2600, 4200), rnd(3800, 6000), 0.6, seg * 0.4, peak * rnd(0.4, 1), pan, true); tt += seg; }
+    noiseLayer(pinkB, "bandpass", t, dur, 1200, 900, 0.8, dur * 0.2, peak * 0.4, pan);
+  }
+  // one small stone striking another: a short ring in a narrow band, a click on top
+  function stoneTick(t, peak, pan) { const f = rnd(900, 2600); noiseLayer(white, "bandpass", t, 0.05, f, f * 0.9, 9, 0.001, peak * 1.6, pan); noiseLayer(white, "highpass", t, 0.012, 4000, 4000, 0.7, 0.001, peak * 0.5, pan); }
+  // stones skittering down a slope: knocks coming quicker and smaller, a hush of grit with them
+  function skitter2(t, n, peak, pan) {
+    let tt = t, a = peak, gap = rnd(0.12, 0.2);
+    for (let k = 0; k < n; k++) { stoneTick(tt, a, pan); tt += gap * rnd(0.6, 1.3); gap *= 0.85; a *= 0.86; }
+    noiseLayer(white, "bandpass", t, tt - t + 0.2, 2200, 1400, 0.8, 0.1, peak * 0.22, pan);
+  }
+  // a far eruption: a deep slow shove of air, the mountain answering, then the rain of tephra
+  function erupt(t, peak, pan) {
+    noiseLayer(brownB, "lowpass", t, 3.2, 70, 160, 0.9, 0.35, peak * 2.2, pan, true);
+    noiseLayer(brownB, "lowpass", t + 0.05, 1.2, 380, 90, 0.8, 0.03, peak * 1.2, pan, true);
+    crackle(t + 0.8, 2.4, 26, peak * 0.22);
+  }
+  // wind tearing over rock: howls (pink noise in resonances that wander), a roar that comes in surges, grit
+  function gale(t, dur, peak) {
+    for (let k = 0; k < 2; k++) { const f = rnd(260, 520); noiseLayer(pinkB, "bandpass", t + k * 0.15, dur, f, f * rnd(0.6, 1.5), 5, dur * 0.35, peak * 0.8, rnd(-0.6, 0.6), true); }
+    let tt = t; while (tt < t + dur) { const seg = rnd(0.25, 0.6); noiseLayer(brownB, "lowpass", tt, seg * 1.4, rnd(250, 500), rnd(150, 300), 0.8, seg * 0.4, peak * rnd(0.8, 1.6)); tt += seg * 0.8; }
+    crackle(t + 0.2, dur, Math.round(dur * 14), peak * 0.18);
+  }
+  // a cry made of breath: white noise through narrow resonances that glide (a bird's syrinx is a whistle of air,
+  // not an oscillator), roughened by a soft clip
+  function cry(t, dur, f0, f1, peak, pan) {
+    const s = src(white, t, dur), sh = ac.createWaveShaper(); sh.curve = crunchCurve; const g = amp(t, 0.03, dur, peak);
+    for (const [m, q, v] of [[1, 28, 1], [2, 20, 0.5], [3.1, 14, 0.2]]) { const f = ac.createBiquadFilter(); f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(f0 * m, t); f.frequency.linearRampToValueAtTime(f0 * m * 1.08, t + dur * 0.15); f.frequency.exponentialRampToValueAtTime(f1 * m, t + dur); const fg = ac.createGain(); fg.gain.value = v * 7; s.connect(f); f.connect(fg); fg.connect(sh); }
+    sh.connect(g); out(g, pan, true);
+  }
+  // a growl from a chest of stone: brown noise driven into a clip, through low formants that fall
+  function growlN(t, dur, f0, peak, pan) {
+    const s = src(brownB, t, dur), pre = ac.createGain(); pre.gain.value = 4; const sh = ac.createWaveShaper(); sh.curve = crunchCurve; const g = amp(t, dur * 0.2, dur, peak);
+    s.connect(pre); pre.connect(sh); for (const [m, q, v] of [[1, 6, 1], [2.6, 5, 0.5]]) { const f = filt2("bandpass", t, f0 * m, f0 * m * 0.7, dur, q), fg = ac.createGain(); fg.gain.value = v; sh.connect(f); f.connect(fg); fg.connect(g); }
+    out(g, pan, true);
+  }
+  // the fwoomp of fire catching: a low sweep of noise opening and closing (no falling sub tone)
+  function fwoomp(t, dur, peak) { const s = src(brownB, t, dur), f = ac.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(90, t); f.frequency.exponentialRampToValueAtTime(1800, t + 0.08); f.frequency.exponentialRampToValueAtTime(220, t + dur); const g = amp(t, 0.03, dur, peak * 2.4); s.connect(f); f.connect(g); out(g); }
   // materials the blows land on
   function knock(t, peak) { for (const [f, q, v] of [[340, 14, 1.6], [760, 10, 0.9], [1500, 8, 0.4]]) noiseLayer(white, "bandpass", t, 0.14, f, f * 0.94, q, 0.001, peak * v); noiseLayer(white, "highpass", t, 0.02, 3000, 3000, 0.7, 0.001, peak * 0.6); }
   function squelch(t, peak) { noiseLayer(white, "bandpass", t, 0.18, 2800, 600, 2.2, 0.002, peak * 1.3); noiseLayer(brownB, "lowpass", t, 0.16, 700, 220, 1.5, 0.004, peak * 1.2); for (let k = 0; k < 4; k++) noiseLayer(white, "highpass", t + k * 0.02 + rnd(0, 0.02), 0.04, 4200, 4200, 0.7, 0.002, peak * 0.4); }
@@ -562,8 +612,11 @@
   const WARM = ["hit", "crit", "boom", "hurt", "swing", "slash", "heavy", "roll", "perfect", "guard", "guardHit", "mat_flesh", "mat_wood", "mat_plant", "mat_fire", "land", "clack", "pickup", "berry", "spearLunge", "spearSweep", "inhale", "dart", "throw", "hop", "swingClub", "geckoHiss", "vineHiss", "vineLash", "vineBurst", "wispSwoop", "wispPulse", "bruteHook", "bruteHeave", "bruteRoar", "splash", "pop", "water", "warcry", "sealUp", "sealDown", "ultReady"];
   let warmEl = null;
   function warm() { const el = elem(); if (el === warmEl || !OAC) return; warmEl = el; for (const k of WARM) wantPre(k, el); }
+  // in the volcano, its creatures' sounds are swapped for versions made of rock, air and fire
+  const VOLC = { fire: "v_fire", stone: "v_stone", boom: "v_boom", stoneGrind: "v_grind", stoneWake: "v_wake", hawkScream: "v_hawk", screech: "v_screech", broodRoar: "v_brood", wingBeat: "v_wing", plasmaNova: "v_nova", wispBeam: "v_beam", bruteCharge: "v_charge" };
   Amb.sfx = function (kind) {
     if (!ac || Amb.muted) return;
+    if (Amb.scene && Amb.scene.startsWith("volcano_") && VOLC[kind]) kind = VOLC[kind];
     if (ac.state === "suspended") ac.resume();
     bus();
     const el = elem(), P = wantPre(kind, el), ready = P.vars.length > 0;
@@ -574,6 +627,8 @@
     const t = ac.currentTime + 0.025, m0 = made;
     try { if (ready) playPre(P, t); else play(kind, t, rnd(0.92, 1.08), el); } finally { const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); } }
   };
+  // (for checking a sound by ear and by number: renders one take offline and reports its loudness)
+  Amb._probe = function (kind) { if (!ac) return Promise.resolve(null); bus(); return renderSfx(kind, "steel", 4).then((r) => { if (!r || r === "long") return r; let pk = 0, ss = 0, n = 0; for (const b of [r.dry]) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; ss += v * v; n++; } } return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / n).toFixed(4), dur: +r.dry.duration.toFixed(2) }; }); };
   Amb._pre = () => ({ kinds: [...PRE.values()].filter((P) => P.vars.length).length, bytes: preBytes, queue: preQ.length });
   function play(kind, t, r, el) {
     switch (kind) {
@@ -708,6 +763,23 @@
       case "tongue":    whoosh(t, 0.14, 900, 4400, 0.9); squelch(t + 0.12, 0.6); noiseLayer(white, "highpass", t + 0.13, 0.02, 3000, 3000, 0.7, 0.001, 0.6); break;   // a wet whip crack
       case "tailWhip":  whoosh(t, 0.4, 200, 1800, 1.2); thoom(t + 0.15, 0.3); break;
       case "whoosh":    whoosh(t, 0.4, 300, 1600, 0.8); break;
+      // ---- the volcano (Section 5): its hazards, and the volcanic versions the level swaps in for its creatures
+      case "windGust":  gale(t, 2.8, 0.55); break;
+      case "ashDraft":  gale(t, 3.2, 0.32); noiseLayer(brownB, "lowpass", t, 3.4, 60, 200, 0.9, 1.2, 1.2, 0, true); break;
+      case "fissure":   noiseLayer(brownB, "lowpass", t, 1.4, 60, 220, 0.9, 0.9, 1.6, 0, true); hiss(t + 0.3, 1.1, 0.18); crackle(t + 0.4, 1, 12, 0.3); break;
+      case "crustCrack": crackle(t, 0.5, 22, 0.55); noiseLayer(brownB, "bandpass", t, 0.6, 320, 170, 8, 0.1, 1.2); hiss(t + 0.15, 0.5, 0.1); gloop(t + 0.35, 0.7); break;
+      case "v_fire":    fwoomp(t, 0.55, 1.2); flame(t + 0.03, 0.7, 0.8, 300, 1100); crackle(t + 0.05, 0.7, 20, 0.9); hiss(t + 0.1, 0.35, 0.16); break;
+      case "v_stone":   noiseLayer(white, "lowpass", t, 0.05, 4000, 1600, 0.7, 0.001, 2.2); noiseLayer(brownB, "bandpass", t, 0.3, 300, 110, 1.3, 0.002, 3.4); noiseLayer(brownB, "lowpass", t, 0.4, 140, 50, 1, 0.004, 3); knock(t, 1); crunch(t, 1.8); skitter2(t + 0.1, 5, 0.7, rnd(-0.4, 0.4)); break;
+      case "v_boom":    noiseLayer(white, "lowpass", t, 0.08, 5000, 1200, 0.7, 0.001, 2.8); noiseLayer(brownB, "lowpass", t, 1.8, 600, 40, 0.8, 0.004, 4.6, 0, true); noiseLayer(brownB, "bandpass", t, 0.5, 240, 90, 1.4, 0.003, 3.2); crunch(t, 2); crackle(t + 0.1, 1.2, 26, 0.9); skitter2(t + 0.3, 7, 0.6, rnd(-0.5, 0.5)); break;
+      case "v_grind":   noiseLayer(brownB, "bandpass", t, 0.7, 240, 150, 3, 0.05, 3); for (let k = 0; k < 5; k++) stoneTick(t + Math.random() * 0.6, rnd(0.35, 0.7)); break;
+      case "v_wake":    noiseLayer(brownB, "bandpass", t, 1.2, 200, 120, 3, 0.2, 1.8); skitter2(t + 0.1, 10, 0.5, rnd(-0.4, 0.4)); noiseLayer(brownB, "lowpass", t, 1.3, 110, 50, 0.9, 0.3, 1.2, 0, true); break;
+      case "v_hawk":    cry(t, 0.8, 2300, 1300, 0.32, 0); cry(t + 0.05, 0.65, 3100, 1900, 0.12, 0.2); flame(t, 0.9, 0.22, 400, 900); break;
+      case "v_screech": cry(t, 0.45, 2700, 1900, 0.28, rnd(-0.3, 0.3)); noiseLayer(white, "bandpass", t, 0.35, 3000, 2200, 2, 0.02, 0.2); break;
+      case "v_brood":   for (let k = 0; k < 18; k++) stoneTick(t + k * rnd(0.02, 0.06), 0.3); growlN(t + 0.05, 1.3, 120, 0.5, 0); noiseLayer(brownB, "lowpass", t, 1.4, 140, 60, 0.9, 0.2, 1.0, 0, true); break;
+      case "v_wing":    for (let k = 0; k < 3; k++) { const tt = t + k * 0.24; noiseLayer(brownB, "lowpass", tt, 0.2, 420, 120, 0.9, 0.03, 1.1); noiseLayer(pinkB, "bandpass", tt + 0.02, 0.16, 1800, 700, 0.9, 0.01, 0.35); crackle(tt + 0.01, 0.08, 5, 0.12); } break;
+      case "v_nova":    fwoomp(t, 0.9, 1.1); flame(t + 0.05, 1.4, 0.8, 250, 1300); erupt(t, 0.5, 0); crackle(t + 0.1, 1.2, 30, 0.6); break;
+      case "v_beam":    flame(t, 2.2, 0.55, 300, 800); hiss(t + 0.3, 1.8, 0.16); crackle(t + 0.3, 1.8, 30, 0.35); break;
+      case "v_charge":  { let tt = t; for (let k = 0; k < 7; k++) { noiseLayer(brownB, "lowpass", tt, 0.16, 300, 80, 0.9, 0.002, 1.3); stoneTick(tt + 0.01, 0.25); tt += Math.max(0.08, 0.18 - k * 0.017); } skitter2(t + 0.2, 8, 0.35, 0); break; }
       case "burrow":    noiseLayer(brownB, "lowpass", t, 0.6, 400, 90, 0.8, 0.02, 0.9); grind(t, 0.5, 0.5); crackle(t, 0.5, 14, 0.4); break;
       case "chitter":   for (let k = 0; k < 9; k++) noiseLayer(white, "bandpass", t + k * rnd(0.025, 0.05), 0.02, rnd(2400, 4200), 2000, 5, 0.001, 0.5); break;   // mandibles clicking
       case "burst":     impact(t, 1.1); crunch(t, 1.0); grind(t, 0.25, 0.6); crackle(t, 0.35, 16, 0.7); bubbles(t + 0.05, 0.3, 8, 300, 900, 0.3); break;   // the floor breaking, something wet coming up
@@ -772,6 +844,12 @@
       case "tile": burst(t, 0.03, "bandpass", 2600 * p, 4, 0.22 * k, 4); burst(t + 0.004, 0.05, "bandpass", 5200 * p, 6, 0.06 * k, 3); thump(t, 140, 90, 0.05, 0.08 * k); break;
       case "water": { bus(); const src = ac.createBufferSource(), g = ac.createGain(), len = 0.18; src.buffer = white; const fl = filt("bandpass", 700 * p, 1.4); fl.frequency.setValueAtTime(700 * p, t); fl.frequency.exponentialRampToValueAtTime(2600 * p, t + 0.08); g.gain.setValueAtTime(0.22 * k, t); g.gain.setTargetAtTime(0.0001, t + 0.02, len / 3); src.connect(fl); fl.connect(g); g.connect(master); src.start(t, Math.random() * 2, len + 0.05);
         thump(t, 120, 70, 0.05, 0.06 * k); for (let i = 0; i < 2; i++) { const bt = t + 0.04 + Math.random() * 0.08, o = ac.createOscillator(), og = gain(0.03 * k); o.frequency.setValueAtTime(380 + Math.random() * 300, bt); o.frequency.exponentialRampToValueAtTime(900 + Math.random() * 500, bt + 0.03); og.gain.setValueAtTime(0.03 * k, bt); og.gain.exponentialRampToValueAtTime(0.001, bt + 0.04); o.connect(og); og.connect(master); o.start(bt); o.stop(bt + 0.05); } break; }
+      // basalt cinders: grit crunching under the sole, a few small stones knocking
+      case "cinder": for (let i = 0; i < 6; i++) burst(t + i * 0.01 + Math.random() * 0.01, 0.03, "bandpass", (1500 + Math.random() * 2200) * p, 2.5, 0.06 * k); burst(t, 0.07, "lowpass", 600 * p, 0.7, 0.16 * k); if (Math.random() < 0.3) burst(t + 0.05, 0.04, "bandpass", 2400 * p, 9, 0.08 * k, 4); break;
+      // the cooling crust: brittle, crackling, a breath of heat
+      case "crust": for (let i = 0; i < 7; i++) burst(t + Math.random() * 0.06, 0.015, "bandpass", (3000 + Math.random() * 3000) * p, 3, 0.07 * k, 4); burst(t, 0.06, "lowpass", 500 * p, 0.7, 0.14 * k); burst(t + 0.02, 0.18, "highpass", 4000, 0.6, 0.02 * k, 1.5); break;
+      // through slag and fire (mid-roll, or burning): a sizzle and a thick plop
+      case "lava": burst(t, 0.25, "highpass", 3400 * p, 0.6, 0.05 * k, 1.5); burst(t, 0.1, "lowpass", 380 * p, 1.4, 0.2 * k); break;
       default: burst(t, 0.07, "bandpass", 1800 * p, 1.2, 0.16 * k);
     }
   };
@@ -797,7 +875,8 @@
       riverProx = Math.min(1, (rv / tot) * 4);
       nearTrees = K.clamp(1 - oceanProx * 0.8, 0.2, 1);
     }
-    if (Amb.scene !== "sanctum") { set(rumbleG.gain, 0, 0.8); set(humG.gain, 0, 0.8); }
+    if (Amb.scene !== "sanctum" && !Amb.scene.startsWith("volcano_")) { set(rumbleG.gain, 0, 0.8); set(humG.gain, 0, 0.8); }
+    if (Amb.scene.startsWith("volcano_")) { volcanoAmbience(t, px, py); return; }
     if (Amb.scene !== "highlands") set(cicG.gain, 0, 0.8);
     if (Amb.scene === "sanctum") {      // inside the sleeping volcano: it breathes, bubbles, groans and drips
       for (const g of [rustleG, surfG, washG, riverG, bugG, lapG]) set(g.gain, 0, 0.6);
@@ -970,6 +1049,38 @@
     else if (r < 0.8) { for (let k = 0; k < 4; k++) pahu(t0 + k * rnd(0.32, 0.4), 0.06 + Math.random() * 0.03); }   // war drums, far away
     else { const f = rnd(6000, 7200); for (let k = 0; k < 14; k++) tone(t0 + k * 0.03, f, f * 1.03, 0.02, 0.008, pan); }   // a katydid's rasp
     nextAtmo = now + 0.8 + Math.random() * 2.6;
+  }
+  // ---- Section 5, the living volcano. Beds: the mountain's rumble (louder near the fire), the wind (on the
+  // slopes, swelling and howling with every gust the level throws). Events: lava glooping (as often as there is lava
+  // near), steam vents sputtering, the crust ticking as it cools, stones skittering down, far eruptions; in the
+  // tubes, the draught moaning, drips hissing on hot rock and the stone knocking far off. Nothing tonal.
+  let lavaNear = 0, volcT = 0;
+  function volcanoAmbience(t, px, py) {
+    const sc = Amb.scene, tubes = sc === "volcano_tubes", ascent = sc === "volcano_ascent", L = window.Level && Level.cur;
+    for (const g of [rustleG, surfG, washG, riverG, bugG, lapG, cicG, humG]) set(g.gain, 0, 0.6);
+    if (t > volcT && L && Level.tileAt) {
+      volcT = t + 0.4; let n = 0, tot = 0;
+      for (let dy = -200; dy <= 200; dy += 40) for (let dx = -240; dx <= 240; dx += 40) { const v = Level.tileAt(px + dx, py + dy), w = 1 / (1 + (dx * dx + dy * dy) / 16000); tot += w; if (v >= 11 && v <= 13) n += w * (v === 11 ? 0.5 : 1); }
+      lavaNear = Math.min(1, (n / tot) * 2.5);
+    }
+    const H = L && L.haz, gust = H ? H.wind || 0 : 0, high = ascent && L ? Math.max(0, Math.min(1, 1 - py / (L.H * 0.85))) : 0;
+    const breath = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.041 + 1);
+    set(rumbleG.gain, 0.1 + 0.12 * breath + lavaNear * 0.22, 1.2);
+    set(droneG.gain, tubes ? 0.08 : 0.03, 1.2);
+    // the wind: a low draught in the tubes, rising with the height on the slope, and the gusts howling through it
+    const wv = tubes ? 0.05 + 0.05 * breath : 0.04 + high * 0.1 + gust * 0.55;
+    set(windG.gain, wv, gust > 0.05 ? 0.15 : 1); set(windF.frequency, (tubes ? 220 : 300 + high * 200) + gust * 500 + 80 * Math.sin(t * 1.7), gust > 0.05 ? 0.2 : 1);
+    volcEvents(tubes, ascent, high);
+  }
+  function volcEvents(tubes, ascent, high) {
+    const now = ac.currentTime; if (now < nextAtmo || Amb.muted) return;
+    bus(); const r = Math.random(), t0 = now + 0.02, pan = rnd(-0.8, 0.8);
+    if (r < 0.15 + lavaNear * 0.45) { const n = 1 + ((Math.random() * (1 + lavaNear * 3)) | 0); for (let k = 0; k < n; k++) gloop(t0 + k * rnd(0.15, 0.5), rnd(0.6, 1.2), pan + rnd(-0.2, 0.2)); }   // lava glooping
+    else if (r < 0.62) { if (tubes) { const v = Math.random(); if (v < 0.4) { const f = rnd(240, 330); noiseLayer(pinkB, "bandpass", t0, rnd(2.5, 4), f, f * 1.3, 6, 1.2, 0.22, pan, true); } else if (v < 0.75) { stoneTick(t0, 0.2, pan); hiss(t0 + 0.02, 0.35, 0.06, pan); } else knock(t0, rnd(0.08, 0.16)); } else hiss(t0, rnd(0.8, 2.2), rnd(0.06, 0.12), pan); }   // the draught moaning / a drip hissing / steam venting
+    else if (r < 0.8) { const n = 4 + ((Math.random() * 8) | 0); for (let k = 0; k < n; k++) stoneTick(t0 + Math.random() * 0.9, rnd(0.04, 0.1), pan + rnd(-0.2, 0.2)); }   // the crust ticking as it cools
+    else if (r < 0.93) skitter2(t0, 5 + ((Math.random() * 7) | 0), rnd(0.12, 0.25) * (ascent ? 1.4 : 1), pan);   // stones skittering down
+    else erupt(t0, (ascent ? 0.35 + high * 0.4 : 0.25), pan);   // the mountain far off
+    nextAtmo = now + (0.9 + Math.random() * 2.6) * (1 - lavaNear * 0.4);
   }
   // ---- the sanctum: lava bubbling below, steam venting, the mountain's stone groaning, drips echoing
   function volcanoEvents() {

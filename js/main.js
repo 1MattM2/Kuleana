@@ -1004,6 +1004,7 @@
     if (scene === "cave") return "tile";
     if (scene === "level") {
       const v = Level.tileAt(x, y);
+      if (Level.cur && Level.cur.def.magma) return v >= 11 && v <= 13 ? "lava" : v === 15 ? "crust" : "cinder";
       return v === 9 || v === 10 ? "wood" : v === 3 ? "grass" : v === 4 ? "sand" : v === 2 ? "dirt" : v >= 11 && v <= 13 ? "water" : v >= 5 ? "tile" : "dirt";
     }
     if (World.bridges.some((b) => x > b.x0 && x < b.x1 && Math.abs(y - b.y) < 18)) return "wood";
