@@ -208,61 +208,82 @@
   // pahoehoe with a silver sheen, plains of grey ash rippled by the wind, burnt forest (rust-brown earth, black char,
   // pale rings of ash where trees stood) and cinder cones. All of it a little lost in the smoke between.
   const HAZE = [72, 54, 50];
-  const ASHL = [[40, 36, 38], [52, 48, 48], [64, 60, 58], [78, 72, 68], [94, 86, 80]];
-  const BURN = [[30, 20, 18], [48, 30, 24], [70, 44, 32], [92, 60, 40], [112, 78, 52]];
-  const PAH = [[10, 9, 12], [18, 16, 20], [30, 28, 34], [52, 52, 60], [92, 94, 104]];
-  // the rivers run downhill (south, to the sea): each a meandering line, one every ~300px across, a few forking;
-  // returns how far (in rough units: 0.013 is the edge of the molten core) a point is from the nearest
-  const rivRow = new Map();     // (each river's centre and its fork's, per row: they depend on the row alone)
-  function rivAt(k, y) {
-    let A = rivRow.get(k); if (!A) { A = new Float32Array(8192 * 2).fill(NaN); rivRow.set(k, A); }
-    const yi = Math.max(0, Math.min(8191, y | 0)) * 2;
-    if (Number.isNaN(A[yi])) { const cx = k * 300 + (H2(k, 1, 77) - 0.5) * 120 + (K.fbm(y / 220 + k * 3.1, k, 2) - 0.5) * 260 + Math.sin(y / 90 + k) * 18; A[yi] = cx; const fy = H2(k, 4, 77) * 3000; A[yi + 1] = H2(k, 3, 77) > 0.55 && y > fy ? cx + (y - fy) * 0.35 * (H2(k, 5, 77) > 0.5 ? 1 : -1) + (K.fbm(y / 150, k + 9, 2) - 0.5) * 80 : 1e9; }
-    return yi;
+  // (remade, after the user's note that the far plain gave no sense of scale) Below the cliff the mountain goes on
+  // down, physically there: terraces of dark rock stepping away from the trail, each a shelf of the volcano's floor
+  // (dark obsidian seamed with glowing cracks, as under the Sanctum) and at its foot a step of cliff down to the
+  // next. The lower a terrace, the smaller its stones and the deeper in the smoke. Rivers of lava run down the slope,
+  // pouring over every step in a fall; burnt trees and boulders on the shelves, sized for how far down they are,
+  // give the drop its scale.
+  const OBS = [[8, 6, 10], [16, 13, 18], [26, 22, 28], [38, 33, 40], [52, 46, 54], [70, 62, 70]];
+  const SMOKE = [30, 16, 16];
+  const PER = 84;
+  // how far down the mountain a point of the drop is: its distance from the nearest rock of the trail (a distance
+  // field over the level's tiles, found once, read smoothly between tile centres), less the cliff under the trail.
+  // So the terraces ring the mountain like the contours of its flanks
+  function dfield(def) {
+    if (def._df) return def._df; const M = def.map, tw = M[0].length, th = M.length, D = new Float32Array(tw * th).fill(1e9), Q = [];
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) if (M[y][x] !== " ") { D[y * tw + x] = 0; Q.push(y * tw + x); }
+    for (let pass = 0; pass < 2; pass++) for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const i = y * tw + x; let d = D[i];   // (a two-pass chamfer)
+      const nb = pass === 0 ? [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]] : [[1, 0, 1], [0, 1, 1], [1, 1, 1.414], [-1, 1, 1.414]];
+      for (const [dx, dy, w] of nb) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= tw || Y >= th) continue; d = Math.min(d, D[Y * tw + X] + w); } D[i] = d; }
+    for (let pass = 0; pass < 2; pass++) for (let y = th - 1; y >= 0; y--) for (let x = tw - 1; x >= 0; x--) { const i = y * tw + x; let d = D[i];
+      const nb = pass === 0 ? [[1, 0, 1], [0, 1, 1], [1, 1, 1.414], [-1, 1, 1.414]] : [[-1, 0, 1], [0, -1, 1], [-1, -1, 1.414], [1, -1, 1.414]];
+      for (const [dx, dy, w] of nb) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= tw || Y >= th) continue; d = Math.min(d, D[Y * tw + X] + w); } D[i] = d; }
+    Object.defineProperty(def, "_df", { value: { D, tw, th }, enumerable: false }); return def._df;
   }
-  function riverR(x, y) {
-    let best = 1e9; const k0 = Math.round(x / 300);
-    for (let k = k0 - 1; k <= k0 + 1; k++) {
-      if (H2(k, 0, 77) < 0.25) continue;                                     // no river in this valley
-      const yi = rivAt(k, y), A = rivRow.get(k), w = 1 + (H2(k, 2, 77) - 0.5) * 0.6;
-      best = Math.min(best, Math.abs(x - A[yi]) / w, Math.abs(x - A[yi + 1]) * 1.6);
-    }
-    return best / 300;
+  function depthAt(def, x, y, k) {
+    const F = dfield(def), fx = Math.max(0, Math.min(F.tw - 1.001, x / T - 0.5)), fy = Math.max(0, Math.min(F.th - 1.001, y / T - 0.5)), x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0, D = F.D, w = F.tw;
+    const d = (D[y0 * w + x0] * (1 - u) + D[y0 * w + x0 + 1] * u) * (1 - v) + (D[(y0 + 1) * w + x0] * (1 - u) + D[(y0 + 1) * w + x0 + 1] * u) * v;
+    return Math.max(k < 250 ? k : 0, d * T + 16);
   }
-  function lowland(x, y) {
-    const r = riverR(x, y);
-    if (r < 0.011) { const core = 1 - r / 0.011; return mixc(ramp(LV2, 0.28 + core * 0.5, x, y), HAZE[0], HAZE[1], HAZE[2], 0.12); }   // a river of fire
+  function slopeAt(x, y, k, CL) {
+    const dk = Math.max(0, k - CL), off = (K.noise(x / 70, 3.3) - 0.5) * 46 + (K.noise(x / 15, 9.1) - 0.5) * 6, q = Math.max(0, dk + off), n = Math.floor(q / PER), sc = 1 + Math.min(n, 7) * 0.32;
+    const FH = Math.round(18 / sc) + 3, s2 = q - n * PER;
+    return { n, sc, s: s2, FH, face: s2 >= PER - FH, fs: s2 - (PER - FH), dk };
+  }
+  // the rivers: one down each ~260px of the slope (not every one), meandering
+  function rivX(c, y) { return c * 260 + 130 + (H2(c, 1, 77) - 0.5) * 90 + Math.sin(y / 70 + c * 2.1) * 22 + (K.noise(y / 160, c * 7.3) - 0.5) * 80; }
+  function riverD(x, y) { let best = 1e9, cx0 = 0; const c0 = Math.round((x - 130) / 260); for (let c = c0 - 1; c <= c0 + 1; c++) { if (H2(c, 0, 77) < 0.4) continue; const cx = rivX(c, y), d = Math.abs(x - cx); if (d < best) { best = d; cx0 = cx; } } return best; }
+  function slope(x, y, k, CL) {
+    const S = slopeAt(x, y, k, CL), sc = S.sc, X = x * sc + S.n * 977, Y = y * sc + S.n * 613, rd = riverD(x, y) * sc, W2 = 12;
     let c;
-    // cinder cones, here and there: a crater (some still glowing), flanks of red-brown cinder lit from the top-left, an apron of tephra
-    const cc = cell(x, y, 230, 401);
-    if (H2(cc.id, 1, 2) > 0.72 && cc.f1 < 26) {
-      const hot = H2(cc.id, 3, 2) > 0.5, d = cc.f1;
-      if (d < 5) c = hot ? ramp(LV2, 0.5 - d / 12, x, y) : ramp(PAH, 0.05, x, y);
-      else if (d < 7) c = ramp(BURN, 0.1, x, y);
-      else if (d < 17) c = ramp(BURN, 0.55 - (cc.dx + cc.dy) / d * 0.25 - (d - 7) / 10 * 0.15, x, y);
-      else c = ramp(PAH, 0.25 + (K.noise(x / 3, y / 3) - 0.5) * 0.3, x, y);
+    if (S.face) {
+      // the step down: a lit lip, then the rock dropping in joints, darker at its foot; a lava fall where a river goes over
+      const fs = S.fs, fy = fs / S.FH;
+      if (rd < W2 * 0.75) { const st = K.noise(x * sc / 2, y / 7); c = ramp(LV2, 0.75 - fy * 0.4 + (st - 0.5) * 0.4, x, y); }
+      else {
+        const col = Math.floor((X + K.noise(X / 20, 1) * 10) / 7);
+        let l = fs < 1.5 ? 0.62 : 0.38 - fy * 0.3 + (H2(col, 3, 5) - 0.5) * 0.16; if ((((X + K.noise(X / 20, 1) * 10) / 7) % 1) > 0.86) l -= 0.18;
+        c = ramp(BAS, l, x, y);
+        if (rd < W2 * 2.6) c = mixc(c, 255, 110, 40, (1 - rd / (W2 * 2.6)) * 0.45);
+      }
     } else {
-      const cls = K.fbm(x / 130 + 11, y / 130, 2) + (K.noise(x / 40, y / 40) - 0.5) * 0.08;
-      if (cls < 0.44) { const rip = Math.sin((x * 0.9 + y * 0.35) * 0.45 + K.noise(x / 22, y / 22) * 5); c = ramp(ASHL, 0.4 + rip * 0.08 + (K.noise(x / 60, y / 60) - 0.5) * 0.35, x, y); }   // ash, rippled by the wind
-      else if (cls < 0.54) { const sh = Math.sin(x * 0.25 + K.noise(x / 14, y / 14) * 7); c = ramp(PAH, 0.2 + (sh > 0.85 ? 0.45 : sh > 0.5 ? 0.15 : 0) + (K.noise(x / 5, y / 5) - 0.5) * 0.2, x, y); }   // new pahoehoe, a silver sheen on its ropes
-      else {   // the burnt forest
-        const ch = K.fbm(x / 26 + 5, y / 26, 2), ring = cell(x, y, 9, 77);
-        c = ring.f1 < 2.2 && H2(ring.id, 2, 2) > 0.55 ? ramp(ASHL, 0.55, x, y) : ramp(BURN, ch > 0.58 ? 0.08 : 0.35 + (K.noise(x / 4, y / 4) - 0.5) * 0.4, x, y);
+      if (rd < W2 * 0.5) { const core = 1 - rd / (W2 * 0.5); c = ramp(LV2, 0.3 + core * 0.45 + (K.noise(X / 6, Y / 18) - 0.5) * 0.2, x, y); }
+      else if (rd < W2) c = ramp(PL, 0.25 + (K.noise(X / 3, Y / 3) - 0.5) * 0.4, x, y);   // its levee of black crust
+      else {
+        // the shelf: dark obsidian broken into slabs (each its own tone, lit along its top-left edge, shadowed
+        // along its bottom-right), grit between; boulders sitting on it, each with its shadow
+        const sl = cell(X + (K.noise(X / 12, Y / 12) - 0.5) * 6, Y, 26, 431), sd = sl.f2 - sl.f1;
+        let l = 0.32 + (H2(sl.id, 2, 9) - 0.5) * 0.22 + (K.noise(X / 3, Y / 3) - 0.5) * 0.06;
+        if (sd < 1.1) l = 0.05; else if (sd < 2.6) l += sl.dx + sl.dy < 0 ? 0.16 : -0.12;
+        const bk = cell(X, Y, 40, 433), big = H2(bk.id, 1, 2) > 0.5, br = 4 + H2(bk.id, 4, 2) * 4;
+        if (big && bk.f1 < br) l = 0.52 - (bk.dx + bk.dy) / br * 0.28 - bk.f1 / br * 0.1;
+        else if (big && bk.dx > 0 && bk.dy > 0 && bk.f1 < br * 1.8 && Math.abs(bk.dx - bk.dy) < br * 0.8) l -= 0.18;
+        c = ramp(OBS, l, x, y);
+        const cr = K.noise(X / 26, Y / 26), m = K.fbm(X / 70 + 3, Y / 70, 2);
+        if (Math.abs(cr - 0.5) < 0.014 && m > 0.5) c = ramp(LV2, Math.abs(cr - 0.5) < 0.006 ? 0.45 : 0.22, x, y);
+        if (S.s < 10) c = shade(c, 0.55 + S.s * 0.045);                          // in the shadow of the step above
+        if (S.n === 0 && S.dk < 40) c = shade(c, 0.6 + S.dk * 0.01);              // and of the mountain
+        if (rd < W2 * 3) c = mixc(c, 255, 96, 36, (1 - rd / (W2 * 3)) * 0.4);   // the heat round a river
       }
     }
-    // old flows: tongues of rough a'a laid downhill over everything, darker, their margins a rim of rubble
-    const lobe = K.fbm(x / 46 + 40, y / 170, 2);
-    if (lobe > 0.6) { const q = cell(x, y, 5, 211); c = ramp(lobe > 0.63 ? PAH : BURN, 0.12 + (q.f2 - q.f1 < 1 ? -0.1 : 0.12 - (q.dx + q.dy) / 5 * 0.1) + (lobe < 0.62 ? 0.15 : 0), x, y); }
-    // blocks thrown out by the mountain, lying on the plain: dark, lit on one side, a streak of ash blown behind
-    else { const bk = cell(x, y, 16, 223); if (H2(bk.id, 1, 1) > 0.6) { if (bk.f1 < 1.8) c = ramp(PAH, bk.dx + bk.dy < 0 ? 0.55 : 0.05, x, y); else if (bk.dx > 1 && bk.dx < 9 && Math.abs(bk.dy) < 1.2) c = mixc(c, 30, 26, 28, 0.25); } }
-    if (r < 0.04) c = mixc(c, 255, 80, 28, ((0.04 - r) / 0.027) * 0.45);      // the heat round a river
-    else if (r < 0.052) c = mixc(c, 16, 10, 10, 0.45);                        // the black crust of its levees
-    return mixc(c, HAZE[0], HAZE[1], HAZE[2], 0.26);                          // far away, through the smoke
+    return mixc(shade(c, 0.82), SMOKE[0], SMOKE[1], SMOKE[2], Math.min(0.66, 0.2 + S.n * 0.08 + S.dk / 3000));
   }
   function vistaVoid(R, x, y, k, at) {
     const CL = R.def.cliff || 120;
     // the flanks of a spur or ledge beside the drop
-    for (let dd = 1; dd <= 3; dd++) if (at(x - dd, y) > 1 || at(x + dd, y) > 1) return dd === 1 ? pk(8, 7, 10) : ramp(BAS, dd === 2 ? 0.3 : 0.18, x, y);
+    // the flanks of a spur or ledge beside the drop: its rock wall falling away sideways, lit at its lip, into shadow
+    for (let dd = 1; dd <= 12; dd++) if (at(x - dd, y) > 1 || at(x + dd, y) > 1) { if (dd === 1) return pk(8, 7, 10); const jt = (((y + H2(x >> 2, 1, 5) * 9) | 0) % 11) === 0; return mixc(ramp(BAS, (dd === 2 ? 0.55 : 0.34 - dd * 0.022) - (jt ? 0.12 : 0) + (K.noise(x / 2, y / 5) - 0.5) * 0.12, x, y), SMOKE[0], SMOKE[1], SMOKE[2], dd * 0.03); }
     if (k <= CL) {
       // the mountain's cliff under the trail: columns of basalt dropping away, joints, hazing toward the foot
       if (k <= 1) return pk(8, 7, 10);
@@ -275,39 +296,43 @@
       if (k > CL - 14) c = ramp(BAS, 0.18 + (K.noise(x / 3, y / 3) - 0.5) * 0.4, x, y);   // the talus at its foot
       return mixc(c, HAZE[0], HAZE[1], HAZE[2], Math.min(0.55, f * 0.6));
     }
-    return lowland(x, y);
+    return slope(x, y, depthAt(R.def, x, y, k), CL);
   }
   // the lowlands, alive: the rivers' surfaces crawling, smoke rising from them and from the cones and drifting
   // with the wind, the burnt trees standing
   function initLow(L) {
-    const O = (L.low = { riv: [], plumes: [], snags: [] }), r = K.rng(911), W = L.W, Hh = L.H, CL = L.def.cliff || 120;
-    const far = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= Hh) return false; const i = y * W + x; return L.terr[i] === 0 && L.up[i] > CL + 6; };
-    for (let y = 0; y < Hh; y += 5) for (let x = 0; x < W; x += 5) { if (!far(x, y)) continue; const rr = riverR(x, y); if (rr < 0.009) { O.riv.push({ x, y, h: H2(x, y, 3) }); if (r() < 0.03 && O.plumes.length < 40) O.plumes.push({ x, y, h: r(), big: 0 }); } }
-    for (let k = 0; k < 20000 && O.snags.length < 500; k++) { const x = r() * W, y = r() * Hh; if (!far(x, y) || !far(x, y - 16)) continue; const cls = K.fbm(x / 210 + 11, y / 210, 2); if (K.fbm(x / 130 + 11, y / 130, 2) < 0.56 || riverR(x, y) < 0.06) continue; O.snags.push({ x: x | 0, y: y | 0, h: 7 + ((r() * 9) | 0), s: r() }); }
-    for (let k = 0; k < 3000 && O.plumes.length < 60; k++) { const x = r() * W, y = r() * Hh; if (!far(x, y)) continue; const cc = cell(x, y, 230, 401); if (H2(cc.id, 1, 2) > 0.72 && H2(cc.id, 3, 2) > 0.5 && cc.f1 < 3) O.plumes.push({ x, y, h: r(), big: 1 }); }
-    // each river sample's direction of flow (along the river: across the gradient of its field)
-    for (const p of O.riv) { const e = 2, gx = riverR(p.x + e, p.y) - riverR(p.x - e, p.y), gy = riverR(p.x, p.y + e) - riverR(p.x, p.y - e), l = Math.hypot(gx, gy) || 1; p.tx = -gy / l; p.ty = gx / l; if (p.ty < 0) { p.tx = -p.tx; p.ty = -p.ty; } }
+    const O = (L.low = { riv: [], falls: [], snags: [], plumes: [], embers: [] }), r = K.rng(911), W = L.W, Hh = L.H, CL = L.def.cliff || 120;
+    const far = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= Hh) return null; const i = y * W + x; return L.terr[i] === 0 && L.up[i] > CL + 4 ? slopeAt(x, y, depthAt(L.def, x, y, L.up[i]), CL) : null; };
+    for (let y = 0; y < Hh; y += 4) for (let x = 0; x < W; x += 3) { const S = far(x, y); if (!S) continue; const rd = riverD(x, y) * S.sc; if (rd < 4) { if (S.face) O.falls.push({ x, y, h: H2(x, y, 3), sc: S.sc }); else { O.riv.push({ x, y, h: H2(x, y, 3), sc: S.sc }); if (r() < 0.012 && O.plumes.length < 50) O.plumes.push({ x, y, h: r(), sc: S.sc }); } } }
+    for (let k = 0; k < 30000 && O.snags.length < 600; k++) { const x = r() * W, y = r() * Hh, S = far(x, y); if (!S || S.face || S.s < 12 || riverD(x, y) * S.sc < 40) continue; if (K.fbm(x / 160 + 11, y / 160, 2) < 0.42) continue; O.snags.push({ x: x | 0, y: y | 0, h: Math.round((20 + r() * 12) / S.sc), s: r(), sc: S.sc }); }
+    for (let k = 0; k < 4000 && O.embers.length < 220; k++) { const x = r() * W, y = r() * Hh; if (far(x, y)) O.embers.push({ x, y, h: r() }); }
+    for (const p of O.riv) { const dx = rivX(Math.round((p.x - 130) / 260), p.y + 2) - rivX(Math.round((p.x - 130) / 260), p.y - 2), l = Math.hypot(dx, 4); p.tx = dx / l; p.ty = 4 / l; }
     return O;
   }
   function drawLowlands(ctx, L, ox, oy, LW, LH, t) {
     if (!L.terr || !L.up) return; const O = L.low || initLow(L), inV = (x, y, m) => x > ox - m && x < ox + LW + m && y > oy - m && y < oy + LH + m;
-    // the surface of the rivers crawling downhill: bright skins sliding, a seam opening white now and then
-    for (const p of O.riv) { if (!inV(p.x, p.y, 8)) continue; const u = (t * 6 + p.h * 40) % 10, X = Math.round(p.x - ox + p.tx * u), Y = Math.round(p.y - oy + p.ty * u); ctx.fillStyle = p.h > 0.7 ? "rgba(255,240,180,0.7)" : p.h > 0.35 ? "rgba(255,190,80,0.55)" : "rgba(60,14,8,0.5)"; ctx.fillRect(X, Y, 2, 1); }
-    // burnt trees: black trunks, a fork or two of bare branches, a thin shadow
+    // the surface of the rivers crawling downhill, skins sliding, a seam opening white now and then
+    for (const p of O.riv) { if (!inV(p.x, p.y, 8)) continue; const u = (t * 7 / p.sc + p.h * 40) % 10, X = Math.round(p.x - ox + p.tx * u), Y = Math.round(p.y - oy + p.ty * u); ctx.fillStyle = p.h > 0.7 ? "rgba(255,240,180,0.7)" : p.h > 0.35 ? "rgba(255,190,80,0.55)" : "rgba(60,14,8,0.5)"; ctx.fillRect(X, Y, 2, 1); }
+    // the falls: bright streaks pouring down each step, spatter where they land
+    for (const p of O.falls) { if (!inV(p.x, p.y, 8)) continue; const u = (t * 40 / p.sc + p.h * 30) % 8; ctx.fillStyle = p.h > 0.6 ? "rgba(255,244,200,0.75)" : "rgba(255,170,60,0.6)"; ctx.fillRect(Math.round(p.x - ox), Math.round(p.y - oy + u - 4), 1, 3); }
+    // burnt trees: black trunks forked into bare branches, sized for how far down the slope they stand; a shadow
     for (const s2 of O.snags) {
-      if (!inV(s2.x, s2.y, 20)) continue; const X = Math.round(s2.x - ox), Y = Math.round(s2.y - oy);
-      ctx.fillStyle = "rgba(10,6,6,0.35)"; ctx.fillRect(X + 1, Y, Math.round(s2.h * 0.6), 1);
-      ctx.fillStyle = "#120c0c"; ctx.fillRect(X, Y - s2.h, 1, s2.h);
-      ctx.fillRect(X - 2, Y - s2.h + 2, 2, 1); ctx.fillRect(X - 3, Y - s2.h + 1, 1, 1); if (s2.s > 0.4) { ctx.fillRect(X + 1, Y - s2.h + 4, 2, 1); ctx.fillRect(X + 3, Y - s2.h + 3, 1, 1); }
-      if (s2.s > 0.75) { ctx.fillStyle = "#3a2a24"; ctx.fillRect(X, Y - s2.h, 1, 1); }
+      if (!inV(s2.x, s2.y, 30)) continue; const X = Math.round(s2.x - ox), Y = Math.round(s2.y - oy), h = s2.h, w = s2.sc < 1.4 ? 2 : 1, a = Math.max(0.45, 1 - (s2.sc - 1) * 0.3);
+      ctx.globalAlpha = a; ctx.fillStyle = "rgba(4,2,4,0.5)"; ctx.fillRect(X + 1, Y, Math.round(h * 0.8), 1);
+      ctx.fillStyle = "#0a0608"; ctx.fillRect(X, Y - h, w, h); ctx.fillStyle = "#7a3a22"; ctx.fillRect(X + w - 1, Y - h + 1, 1, h - 2);   // the trunk, its side lit by the fire below
+      const b1 = Math.round(h * 0.45), b2 = Math.round(h * 0.72); ctx.fillStyle = "#0a0608"; ctx.fillRect(X - 2, Y - b2, 2, 1); ctx.fillRect(X - 3, Y - b2 - 1, 1, 1); ctx.fillRect(X - 4, Y - b2 - 3, 1, 2);
+      if (s2.s > 0.35) { ctx.fillRect(X + w, Y - b1, 2, 1); ctx.fillRect(X + w + 2, Y - b1 - 1, 1, 1); ctx.fillRect(X + w + 3, Y - b1 - 3, 1, 2); ctx.fillStyle = "#7a3a22"; ctx.fillRect(X + w, Y - b1 + 1, 2, 1); }
+      ctx.fillRect(X - 2, Y - b2 + 1, 2, 1); if (s2.s > 0.8) { ctx.fillStyle = "#ff7a2a"; ctx.fillRect(X, Y - Math.round(h * 0.3), 1, 1); }   // an ember still in it
+      ctx.globalAlpha = 1;
     }
-    // the glow of the fire on the smoke, and the smoke itself: puffs rising, swelling, leaning off with the wind
+    // embers rising off the slope, as under the Sanctum
+    for (const p of O.embers) { if (!inV(p.x, p.y - 30, 40)) continue; const u = (t * 0.18 + p.h) % 1, X = Math.round(p.x - ox + Math.sin(t * 1.3 + p.h * 20) * 4), Y = Math.round(p.y - oy - u * 40); ctx.fillStyle = `rgba(255,${130 + ((p.h * 90) | 0)},50,${0.75 * Math.sin(u * Math.PI)})`; ctx.fillRect(X, Y, 1, 1); }
+    // smoke off the rivers, leaning with the wind; their glow on it
     const wx = (K.W ? K.W.x : 0.4) * 40 + ((L.haz && L.haz.wind) || 0) * Math.cos((L.haz && L.haz.gustA) || 0) * 50;
     for (const p of O.plumes) {
       if (!inV(p.x, p.y - 60, 140)) continue;
-      const n = p.big ? 7 : 5;
-      for (let j = 0; j < n; j++) { const u = (t * (p.big ? 0.05 : 0.07) + j / n + p.h) % 1, X = p.x - ox + wx * u * (p.big ? 2.2 : 1.4) + Math.sin(t * 0.6 + j + p.h * 9) * 4, Y = p.y - oy - u * (p.big ? 110 : 60); VX.puff(ctx, X, Y, (p.big ? 7 : 4) + u * (p.big ? 22 : 12), "ash", (p.big ? 0.32 : 0.22) * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u), j + p.h * 50); }
-      if (p.big) { const gl = ctx.createRadialGradient(p.x - ox, p.y - oy, 0, p.x - ox, p.y - oy, 34); gl.addColorStop(0, `rgba(255,120,40,${0.22 + 0.08 * Math.sin(t * 1.3 + p.h * 9)})`); gl.addColorStop(1, "rgba(255,120,40,0)"); ctx.fillStyle = gl; ctx.fillRect(p.x - ox - 34, p.y - oy - 34, 68, 68); }
+      for (let j = 0; j < 5; j++) { const u = (t * 0.07 + j / 5 + p.h) % 1, X = p.x - ox + wx * u * 1.4 + Math.sin(t * 0.6 + j + p.h * 9) * 4, Y = p.y - oy - u * 70 / p.sc; VX.puff(ctx, X, Y, (5 + u * 14) / p.sc, "ash", 0.25 * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u), j + p.h * 50); }
+      const gl = ctx.createRadialGradient(p.x - ox, p.y - oy, 0, p.x - ox, p.y - oy, 26); gl.addColorStop(0, `rgba(255,120,40,${0.16 + 0.06 * Math.sin(t * 1.3 + p.h * 9)})`); gl.addColorStop(1, "rgba(255,120,40,0)"); ctx.fillStyle = gl; ctx.fillRect(p.x - ox - 26, p.y - oy - 26, 52, 52);
     }
   }
   // ---- the lookouts: stand at the tip of a spur and the camera eases out over the drop, the view named once

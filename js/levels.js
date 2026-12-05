@@ -1288,7 +1288,7 @@
     // the land's reward (a weapon, armour, or a captive to free) appears where the fight ended, to be taken
     if (a.reward && !Level.rewardOwned(a.reward)) { const q = (Level.heroes && Level.heroes.find((h) => !h.dead)) || { x: (a.rect[0] + a.rect[2]) / 2 * T, y: (a.rect[1] + a.rect[3]) / 2 * T }, cx = (a.rect[0] + a.rect[2] + 1) / 2 * T, cy = (a.rect[1] + a.rect[3] + 1) / 2 * T, ang = Math.atan2(cy - q.y, cx - q.x) || -Math.PI / 2; if (a.rescueAt) L.pickups.push({ reward: a.reward, x: a.rescueAt[0] * T, y: a.rescueAt[1] * T, t0: t }); else L.pickups.push({ reward: a.reward, x: q.x + Math.cos(ang) * 56, y: q.y + Math.sin(ang) * 40, t0: t, vy: -70 }); L.banner = { title: a.final ? L.banner.title : "THE FIGHT IS WON", sub: "Take your reward, and the way opens", t0: t }; }
   }
-  Level.rewardOwned = (r) => r.startsWith("armor:") ? Gear.hasArmor(r.slice(6)) : r.startsWith("rescue:") ? Gear.rescued(r.slice(7)) : Combat.unlocked.has(r);
+  Level.rewardOwned = (r) => r.startsWith("armor:") ? Gear.hasArmor(r.slice(6)) : r.startsWith("rescue:") ? Gear.rescued(r.slice(7)) && !Gear.infinite : Combat.unlocked.has(r);   // (the test world shows its captives anyway: their scenes are worth seeing)
   // A land is finished when its key fights are won (the boss, the one that opens the next land, any with a
   // reward), its reward has been taken and any shrine gift collected. Until then its far portal stays shut.
   Level.complete = (L) => {

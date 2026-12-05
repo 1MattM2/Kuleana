@@ -258,6 +258,26 @@
     x.putImageData(img, 0, 0); return (stoneCache[who] = cv);
   }
   Story.stoneOf = stoneOf;
+  // Kekoa as the trickster left him in the hollow behind the lava fall: hung against the rock in ropes of lava
+  // cooled to black glass (glossy where the light catches, glowing where they're still hot, cracking as they're
+  // struck: crack 0..1), his head down, his breath moving his chest; drips of glass beneath
+  function drawBound(ctx, X, Y, t, crack, gone) {
+    ctx.fillStyle = "rgba(8,6,8,0.45)"; ctx.beginPath(); ctx.ellipse(X, Y + 1, 14, 4, 0, 0, TAU); ctx.fill();
+    // the rock he's bound to: a dark slab behind him
+    ctx.fillStyle = "#16121a"; ctx.fillRect(X - 13, Y - 40, 26, 41); ctx.fillStyle = "#26202a"; ctx.fillRect(X - 13, Y - 40, 26, 2); ctx.fillRect(X - 13, Y - 40, 2, 41); ctx.fillStyle = "#0a080c"; ctx.fillRect(X + 11, Y - 40, 2, 41);
+    if (gone) return;
+    const f = Cine.frame("warrior", "front", 0), br = Math.sin(t * 1.6) > 0 ? 1 : 0; if (f) ctx.drawImage(f, X - 12, Y - 33 + br * 0);
+    if (Math.sin(t * 1.6) > 0.6) { ctx.fillStyle = "rgba(10,8,10,0.25)"; ctx.fillRect(X - 5, Y - 20, 10, 1); }
+    // the ropes of glass: across the chest, the waist, the knees, pinned into the rock either side
+    for (const [yy, w] of [[-22, 15], [-14, 14], [-6, 12]]) {
+      for (let x = -w; x <= w; x++) { const sag = Math.round(Math.abs(x) < w - 3 ? 1 : 0), hot = Math.sin(x * 0.7 + yy + t * 2) > 0.7 && crack < 0.9;
+        ctx.fillStyle = "#0c0a10"; ctx.fillRect(X + x, Y + yy + sag, 1, 3); ctx.fillStyle = hot ? "#c8501a" : x % 5 === 0 ? "#6a6a84" : "#24202e"; ctx.fillRect(X + x, Y + yy + sag, 1, 1); }
+      if (crack > 0) for (let k = 0; k < Math.round(crack * 5); k++) { const cx = X - w + 3 + ((K.hash2(k, yy, 4) * (w * 2 - 6)) | 0); ctx.fillStyle = crack > 0.6 ? "#ffd080" : "#ff8a3a"; ctx.fillRect(cx, Y + yy, 1, 3); ctx.fillRect(cx + 1, Y + yy + 1, 1, 1); }
+    }
+    // drips of glass hung from the lowest rope, one still glowing
+    for (let k = 0; k < 4; k++) { const dx = -9 + k * 6, L2 = 2 + ((K.hash2(k, 3, 5) * 3) | 0); ctx.fillStyle = k === 2 ? "#ff7a2a" : "#1a1620"; ctx.fillRect(X + dx, Y - 3, 1, L2); }
+  }
+  Story.drawBound = drawBound;
   Story.drawRescue = function (ctx, b, X, Y, t) {
     const r = b.reward; if (!r.startsWith("rescue:")) return false;
     const who = r.slice(7);
@@ -294,10 +314,7 @@
       ctx.strokeStyle = `rgba(110,60,40,${0.6 + pulse * 0.3})`; ctx.lineWidth = 1; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(X - 10 + k * 6, Y - 6); ctx.quadraticCurveTo(X - 12 + k * 7, Y - 22, X - 6 + k * 4, Y - 36); ctx.stroke(); }
       return true;
     }
-    if (who === "warrior") {
-      const f = Cine.frame("warrior", "front", 0); if (f) { ctx.globalAlpha = 0.6; ctx.drawImage(f, X - 12, Y - 31); ctx.globalAlpha = 1; }
-      return true;
-    }
+    if (who === "warrior") { drawBound(ctx, X, Y, t, 0); return true; }
     return false;
   };
   // a captive taken up: the scene where they're freed (in the land), and their homecoming queued
@@ -707,14 +724,33 @@
     for (const k of FALL) set(k, 0); const q = queue(), i = q.indexOf("homeFallen"); if (i >= 0) q.splice(i, 1);
     Story._tf = 0; if (window.Village) Village.reset(); G().banner("KULEANA STANDS", "The fall is undone");
   };
+  // ---- Kekoa, behind the cooled lava fall: the glass ropes struck through, one by one; he comes down out of them
   Story.SCENES.freeWarrior = async (c) => {
-    const p = Story.pos; c.hero(p.x - 30, p.y + 8, "side"); await c.bars(true); await c.pan(p.x, p.y - 12, 0.8);
-    c.actor("warrior", { who: "warrior", x: p.x, y: p.y, dir: "left" });
+    const p = Story.pos; c.hero(p.x - 46, p.y + 12, "side"); await c.bars(true); await c.pan(p.x - 10, p.y - 18, 1.4);
+    const bound = c.actor("bound", { x: p.x, y: p.y, draw: (ctx, x, y, t, a) => drawBound(ctx, x, y, t, a.crack || 0, a.gone) });
+    await c.wait(0.6);
+    await c.say("narrator", "Behind the fall, where the lava has cooled into a curtain of black glass, a man hangs against the rock in ropes of the same glass. His head is down. His chest still moves.");
+    c.emote("hero", "!", 1.2); await c.wait(0.6);
+    await c.heroWalk(p.x - 20, p.y + 8, 46);
+    await c.say("warrior", "...don't. Leave it. The trickster said the glass would hold till the god was hungry.", { whisper: true });
+    c.emote("hero", "anger", 1.2); await c.wait(0.5);
+    // three blows, the ropes cracking and glowing, then shattering
+    for (let k = 0; k < 3; k++) {
+      c.sfx("stone"); c.shake(0.2 + k * 0.12); c.do(() => { bound.crack = (k + 1) / 3; });
+      for (let j = 0; j < 10 + k * 6; j++) Combat.addPart({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 6 - Math.random() * 18, vx: (Math.random() - 0.5) * 140, vy: -40 - Math.random() * 110, g: 320, life: 0.8, col: Math.random() < 0.6 ? "#1a1620" : j % 2 ? "#6a6a84" : "#ff8a3a", size: Math.random() < 0.4 ? 2 : 1, kind: "debris" });
+      await c.wait(0.55);
+    }
+    c.flash("255,200,140", 0.6); c.sfx("boom"); c.do(() => { bound.gone = 1; });
+    c.actor("warrior", { who: "warrior", x: p.x, y: p.y + 2, dir: "down" });
+    await c.wait(0.4); c.emote("warrior", "sweat", 1.4); await c.wait(1);
     await c.say("warrior", "...you. From Kuleana. I know the tattoo.");
     await c.say("warrior", "Kekoa. I went after the raiders the night they burned the hall. Followed them up the mountain alone, like a fool.");
     await c.say("warrior", "They hung me in here behind the fire to watch. The trickster said I'd make a fine meal for the god, once the god was strong enough to want one.");
+    c.shake(0.2); c.sfx("rumble");
     await c.say("warrior", "I watched them throw the keeper in. I couldn't move. I'll remember that for the rest of my life.");
+    c.emote("warrior", "anger", 1.2); await c.wait(0.8);
     await c.say("warrior", "I'm done hiding. Take me home. Then take me with you, wherever this goes.");
+    c.emote("hero", "heart", 1.2); await c.wait(0.8);
     await c.release(0.6); await c.bars(false);
   };
   // home, after the summit: the village burned, a gorge where it stood
