@@ -43,15 +43,19 @@
   const NC = 8, NS = 9, NN = 18, R0 = 28, SQ = 0.8, DEPTH = 0.6, NA = 6;
   const CLENCH = 0.3;
   const clench = (p) => (p < CLENCH ? sm(p / CLENCH) : 1 - sm((p - CLENCH) / (1 - CLENCH)));
-  E.SETUP.lionsmane = (e) => { e.va = rnd(0, TAU); e.spd = 0; e.pp = Math.random(); e.cd = rnd(2, 3); e.hitT = {}; e.arm = 0; e.phase = 1; e.spin = rnd(0, TAU); e.side = Math.random() < 0.5 ? 1 : -1; e.sw = 1; e.glow = 0; e.bloom = 0; e.tg = -1; e.lift = 0; e.tilt = 0; };
+  E.SETUP.lionsmane = (e) => { e.va = rnd(0, TAU); e.spd = 0; e.pp = Math.random(); e.cd = rnd(2, 3); e.hitT = {}; e.arm = 0; e.phase = 1; e.spin = rnd(0, TAU); e.side = Math.random() < 0.5 ? 1 : -1; e.sw = 1; e.glow = 0; e.bloom = 0; e.tg = -1; e.lift = 0; e.tilt = 0; e.rev = 0; e.rot = 0; e.pitch = 0; };
 
   // ---- the body each moment: the bell narrows and rises in the clench, widens and settles as it relaxes
   const bellR = (e) => R0 * (1 - 0.17 * clench(e.pp || 0));
   const bellH = (e) => R0 * (0.62 + 0.26 * clench(e.pp || 0));
   const bellZ = (e) => 22 + (e.lift || 0) + 3 * clench(e.pp || 0);          // how high the bell hangs (its margin) over its own shadow
+  // the bell turns toward where it is going (its crown leads): e.rot leans it on the screen, e.pitch tips it
+  // toward or away from you; the veil's roots ride round on the turned margin with it
   function rootOf(e, c, j, out) {
-    const a = (e.spin || 0) + ((c + 0.5) / NC) * TAU + (j - (NS - 1) / 2) * 0.055, R = bellR(e) * 0.94;
-    out[0] = e.x + Math.cos(a) * R; out[1] = e.y + Math.sin(a) * R * SQ; out[2] = bellZ(e); return a;
+    const a = (e.spin || 0) + ((c + 0.5) / NC) * TAU + (j - (NS - 1) / 2) * 0.055, R = bellR(e) * 0.94, Z = bellZ(e), rot = e.rot || 0;
+    const pvy = -Z * DEPTH - 6 - bellH(e) * 0.3, dx = Math.cos(a) * R, dy = Math.sin(a) * R * SQ * (1 - 0.3 * (e.pitch || 0)) - Z * DEPTH - pvy;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    out[0] = e.x + dx * cr - dy * sr; out[1] = e.y + pvy + dx * sr + dy * cr + Z * DEPTH; out[2] = Z; return a;
   }
   // ---- the veil: strands of points in 3D (x, y on the floor of the pool, z height above it)
   function initMane(e) {
@@ -106,20 +110,32 @@
           P[o] = P[p] + dx * k; P[o + 1] = P[p + 1] + dy * k; P[o + 2] = P[p + 2] + dz * k;
         }
       }
-      // the oral arms: heavier, shorter, hanging from under the middle; in the curtain they lash out
+      // the oral arms: thick frilled ribbons, heavy in the water. Each hangs from under the middle with real
+      // drag (far more than the hair-fine veil), a bend it resists (a ribbon, not a string), a slow wave running
+      // down it from root to tip, and the pulse: the clench squeezes them out down and back, the relax lets them
+      // swing in again. In the curtain they lash out all round
+      const R = bellR(e), cl = clench(e.pp || 0), dA = Math.exp(-5.5 * h), lash = st === "curtain" && u > 0.55 && u < 1.05;
       for (const A of M.A) {
-        const P = A.P, Q = A.Q, a = (e.spin || 0) * 0.6 + A.k * (TAU / NA) + 0.3;
-        P[0] = e.x + Math.cos(a) * 4; P[1] = e.y + Math.sin(a) * 4 * SQ; P[2] = bellZ(e) - 4; Q.set(P.subarray(0, 3));
-        const dA = Math.exp(-3 * h), lash = st === "curtain" && u > 0.55 && u < 1.05;
+        const P = A.P, Q = A.Q, a = (e.spin || 0) * 0.6 + A.k * (TAU / NA) + 0.3, ox = Math.cos(a), oy = Math.sin(a) * SQ;
+        P[0] = e.x + ox * R * 0.28; P[1] = e.y + oy * R * 0.28; P[2] = bellZ(e) - 4; Q[0] = P[0]; Q[1] = P[1]; Q[2] = P[2];
         for (let i = 1; i < A.n; i++) {
-          const o = i * 3, vx = (P[o] - Q[o]) * dA, vy = (P[o + 1] - Q[o + 1]) * dA, vz = (P[o + 2] - Q[o + 2]) * dA;
+          const o = i * 3, f = i / (A.n - 1), vx = (P[o] - Q[o]) * dA, vy = (P[o + 1] - Q[o + 1]) * dA, vz = (P[o + 2] - Q[o + 2]) * dA;
           Q[o] = P[o]; Q[o + 1] = P[o + 1]; Q[o + 2] = P[o + 2];
-          let ax = Math.sin(t * 0.8 + i + A.k) * 6, ay = 0, az = -20;
+          const ph = t * 1.5 - i * 0.55 + A.k * 1.3, wave = Math.sin(ph) * 22 * f;
+          let ax = -oy / SQ * wave + ox * 7, ay = ox * wave * SQ + oy * 7, az = -15;
+          ax -= Math.cos(e.va || 0) * 30 * cl * f; ay -= Math.sin(e.va || 0) * 30 * cl * f; az -= 50 * cl;           // squeezed out in the clench
           if (lash) { const la = a + Math.sin(t * 9 + A.k) * 0.6; ax += Math.cos(la) * 420; ay += Math.sin(la) * 420 * SQ; az = 6; }
           else if (st === "curtain") { ax += Math.sin(t * 13 + A.k * 2 + i) * 40; ay += Math.cos(t * 11 + A.k + i) * 30; }
           P[o] += vx + ax * h * h; P[o + 1] += vy + ay * h * h; P[o + 2] = Math.max(0.5, P[o + 2] + vz + az * h * h);
         }
-        for (let i = 1; i < A.n; i++) { const o = i * 3, p = o - 3, dx = P[o] - P[p], dy = P[o + 1] - P[p + 1], dz = P[o + 2] - P[p + 2], l = Math.hypot(dx, dy, dz) || 1, k = A.seg / l; P[o] = P[p] + dx * k; P[o + 1] = P[p + 1] + dy * k; P[o + 2] = P[p + 2] + dz * k; }
+        // keep each segment its length, and resist bending: each point drawn a little toward the line the last
+        // two make (so the arm curves smoothly and carries a wave, instead of folding like thread)
+        for (let it = 0; it < 2; it++) for (let i = 1; i < A.n; i++) {
+          const o = i * 3, p = o - 3;
+          if (i >= 2) { const q = o - 6, tx = P[p] + (P[p] - P[q]), ty = P[p + 1] + (P[p + 1] - P[q + 1]), tz = P[p + 2] + (P[p + 2] - P[q + 2]), k2 = lash ? 0.08 : 0.22; P[o] += (tx - P[o]) * k2; P[o + 1] += (ty - P[o + 1]) * k2; P[o + 2] += (tz - P[o + 2]) * k2; }
+          const dx = P[o] - P[p], dy = P[o + 1] - P[p + 1], dz = P[o + 2] - P[p + 2], l = Math.hypot(dx, dy, dz) || 1, k = A.seg / l;
+          P[o] = P[p] + dx * k; P[o + 1] = P[p + 1] + dy * k; P[o + 2] = Math.max(0.5, P[p + 2] + dz * k);
+        }
       }
     }
   }
@@ -161,8 +177,15 @@
     // the bell leans into its swimming (its top toward where it goes)
     e.tilt += ((e.moving ? Math.min(1, sp / 60) : 0) - e.tilt) * Math.min(1, dt * 2);
     e.face = Math.cos(e.va) >= 0 ? 1 : -1;
+    // it turns its body to where it heads: always a little, more as it swims (smoothed, so it visibly turns)
+    // (hanging still in a fight, it turns to face you instead)
+    const fa = e.alerted && !e.moving && P ? Math.atan2(P.y - e.y, P.x - e.x) : e.va, lean = 0.34 + 0.4 * e.tilt;
+    e.rot += (Math.max(-0.7, Math.min(0.7, Math.cos(fa) * lean)) - e.rot) * Math.min(1, dt * 2.4);
+    e.pitch += (Math.sin(fa) * lean - e.pitch) * Math.min(1, dt * 2.4);
+    // hidden: a dark shape deep in the water until it sees you; then it swims up into the light (and stays)
+    if (e.alerted && e.rev < 1) { e.rev = Math.min(1, e.rev + dt / 2.6); if (Math.random() < dt * 14) Combat.addPart({ x: e.x + rnd(-22, 22), y: e.y - 10 + rnd(-10, 10), vx: rnd(-6, 6), vy: rnd(-40, -22), drag: 0.6, g: -10, life: rnd(0.7, 1.3), col: Math.random() < 0.5 ? "#cfe8ff" : "#9ac8e8", size: 1, kind: "spark" }); }
     simMane(e, t, dt);
-    if (!e.alerted) { e.state = "drift"; return; }
+    if (!e.alerted || e.rev < 0.85) { e.state = "drift"; return; }
     const inW = wetAt(P.x, P.y) >= 11;
     if (st === "idle" || st === "drift") e.state = "stalk";
     else if (st === "stalk") {
@@ -210,6 +233,7 @@
       }
     }
     // ---- stings: the bell, and wherever the veil hangs low enough to touch you (strands held high are out of reach)
+    if (e.rev < 0.85) return;
     const M = e._mn, sharp = e.arm > 0.5, dmg = e.state === "snap" ? 2 : 1, every = sharp ? 0.7 : 1.3, R = bellR(e);
     for (const q of E.alive || []) {
       const k = keyOf(q); if (wetAt(q.x, q.y) < 11) continue;
@@ -279,8 +303,10 @@
   const BW = 420, BH = 420, BX = 210, BY = 260;
   function buf(e) { if (e._lb) return e._lb; const [cv, cx] = K.canvas(BW, BH), img = cx.createImageData(BW, BH); return (e._lb = { cv, cx, img, d: img.data, x0: BW, y0: BH, x1: 0, y1: 0 }); }
   // blend a colour over a buffer pixel (src-over), growing the dirty box
+  let DK = 0;    // how deep (dark) it still is: 1 a black shape in the deep water, 0 fully in the light
   function put(B, x, y, r, g, b, a) {
     x |= 0; y |= 0; if (x < 0 || y < 0 || x >= BW || y >= BH || a <= 0.01) return;
+    if (DK > 0) { r = r * (1 - DK) + 6 * DK; g = g * (1 - DK) + 12 * DK; b = b * (1 - DK) + 24 * DK; a = Math.min(1, a * (1 + DK * 0.15)); }
     const i = (y * BW + x) * 4, D = B.d, da = D[i + 3] / 255, oa = a + da * (1 - a); if (oa <= 0) return;
     D[i] = (r * a + D[i] * da * (1 - a)) / oa; D[i + 1] = (g * a + D[i + 1] * da * (1 - a)) / oa; D[i + 2] = (b * a + D[i + 2] * da * (1 - a)) / oa; D[i + 3] = oa * 255;
     if (x < B.x0) B.x0 = x; if (y < B.y0) B.y0 = y; if (x > B.x1) B.x1 = x; if (y > B.y1) B.y1 = y;
@@ -329,7 +355,8 @@
   }
   E.DRAW.lionsmane = (e, ctx, ox, oy, t, g, introY, fl) => {
     if (!e._mn) initMane(e);
-    const B = buf(e), D = B.d;
+    const B = buf(e), D = B.d, rv = sm(e.rev === undefined ? 1 : e.rev);
+    DK = 1 - rv;
     // clear what was drawn last frame
     if (B.x1 >= B.x0) for (let y = B.y0; y <= B.y1; y++) D.fill(0, (y * BW + B.x0) * 4, (y * BW + B.x1 + 1) * 4);
     B.x0 = BW; B.y0 = BH; B.x1 = 0; B.y1 = 0;
@@ -342,8 +369,11 @@
     // the bell, seen from above and in front: a soft dome (its cap) over a skirt of thinner jelly that
     // ends in the lobed, lappeted margin; milk-white and translucent; ribbed with faint radial canals from the
     // crown; the gonads showing through as four folded peach curtains low in the dome; a sheen at the top-left
-    const tilt = (e.tilt || 0) * 0.3, ca = Math.cos(e.va), Mh = R * 0.3, spin = e.spin || 0;
-    for (let y = Math.floor(-Hh - 3); y <= Math.ceil(Mh + 4); y++) for (let x = Math.floor(-R - 3); x <= Math.ceil(R + 3); x++) {
+    const tilt = (e.tilt || 0) * 0.3, ca = Math.cos(e.va), pit = e.pitch || 0, Mh = R * 0.3 * (1 - 0.35 * pit), spin = e.spin || 0;
+    const rot = e.rot || 0, cr = Math.cos(rot), sr = Math.sin(rot), pv = -Hh * 0.3, ext = Math.ceil(R + 6);
+    for (let yo = -ext - Math.ceil(Hh); yo <= ext; yo++) for (let xo = -ext; xo <= ext; xo++) {
+      // (each pixel of the turned bell is read from the upright bell: turned back about its middle)
+      const x = Math.round(xo * cr + (yo - pv) * sr), y = Math.round(-xo * sr + (yo - pv) * cr + pv - pit * Hh * 0.12);
       const mx = x / R; if (Math.abs(mx) > 1.08) continue;
       const lean = mx * tilt * ca * Hh * 0.5, top = -Math.sqrt(Math.max(0, 1 - mx * mx)) * Hh + lean;
       // the margin: the front of an ellipse, lobed (eight lobes) and fringed with small lappets
@@ -369,23 +399,30 @@
         if (!skirt && mx < -0.15 && mx > -0.62 && v > 0.08 && v < 0.24) { c = [255, 255, 252]; a = 0.92; }
         if (e.glow > 0.3) { const gq = e.glow * 0.22; c = [c[0] + (255 - c[0]) * gq, c[1] + (214 - c[1]) * gq * 0.6, c[2]]; }
       }
-      put(B, cx0 + x, cy0 + y, c[0], c[1], c[2], a);
+      put(B, cx0 + xo, cy0 + yo, c[0], c[1], c[2], a);
     }
     // the near half of the veil, hanging in front of the bell
     for (const s of M.S) { const ra = (e.spin || 0) + ((s.c + 0.5) / NC) * TAU; if (Math.sin(ra) >= 0) strand(B, e, s, ox0, oy0, true, t, lit, fl); }
     // its shadow on the pool floor, soft and wide (it hangs in the water over it)
-    ctx.fillStyle = "rgba(4,10,20,0.22)"; ctx.beginPath(); ctx.ellipse(Math.round(e.x - ox), Math.round(e.y - oy + 2), R * 1.1, R * 0.4, 0, 0, TAU); ctx.fill();
-    if (B.x1 >= B.x0) { B.cx.putImageData(B.img, 0, 0, B.x0, B.y0, B.x1 - B.x0 + 1, B.y1 - B.y0 + 1); ctx.drawImage(B.cv, Math.round(e.x - ox - BX), Math.round(e.y - oy - BY)); }
+    ctx.fillStyle = `rgba(4,10,20,${0.22 * (0.5 + 0.5 * rv)})`; ctx.beginPath(); ctx.ellipse(Math.round(e.x - ox), Math.round(e.y - oy + 2), R * 1.1, R * 0.4, 0, 0, TAU); ctx.fill();
+    // swimming up: it grows as it nears the surface (drawn smaller while it is still deep)
+    const sc = 0.78 + 0.22 * rv;
+    if (B.x1 >= B.x0) {
+      B.cx.putImageData(B.img, 0, 0, B.x0, B.y0, B.x1 - B.x0 + 1, B.y1 - B.y0 + 1);
+      if (sc > 0.995) ctx.drawImage(B.cv, Math.round(e.x - ox - BX), Math.round(e.y - oy - BY));
+      else { const w = B.x1 - B.x0 + 1, h = B.y1 - B.y0 + 1; ctx.drawImage(B.cv, B.x0, B.y0, w, h, Math.round(e.x - ox + (B.x0 - BX) * sc), Math.round(e.y - oy + (B.y0 - BY) * sc), Math.round(w * sc), Math.round(h * sc)); }
+    }
+    DK = 0;
     // its light in the water: pale and soft under the bell; warm when it lures; the bloom's sparks
-    if (g) { L0.glow(g, e.x - ox, e.y - oy - Z * DEPTH - 6, 60 + e.glow * 30, e.glow > 0.5 ? "255,200,150" : "230,236,255", 0.16 + e.glow * 0.22); if (e.bloom > 0.1) L0.glow(g, e.x - ox, e.y - oy, 120 * e.bloom, "255,230,190", 0.2 * e.bloom); }
+    if (g && rv > 0.05) { L0.glow(g, e.x - ox, e.y - oy - Z * DEPTH - 6, 60 + e.glow * 30, e.glow > 0.5 ? "255,200,150" : "230,236,255", (0.16 + e.glow * 0.22) * rv); if (e.bloom > 0.1) L0.glow(g, e.x - ox, e.y - oy, 120 * e.bloom, "255,230,190", 0.2 * e.bloom); }
     if (e.state === "coil" || e.state === "bloom" && e.st < 0.6 || e.state === "lure" && e.st < 0.5 || e.state === "curtain" && e.st < 0.5) telegraph(ctx, e.x - ox, e.y - oy - Z * DEPTH - Hh - 14, t);
     // the curtain's warning: the arms swell and stir; then a frilled ring lashing out round it
     if (e.state === "curtain" && e.st > 0.5 && e.st < 1.1) { const u = (e.st - 0.5) / 0.6; VX.shock(ctx, e.x - ox, e.y - oy, 66, u, ["#6a3a2a", "#d88a5a", "#f4d0a8", "#ffffff"], 13, SQ); }
     if (e.state === "spent") for (let j = 0; j < 3; j++) { const a2 = t * 5 + j * 2.1; ctx.fillStyle = "#fff4d8"; ctx.fillRect(Math.round(e.x - ox + Math.cos(a2) * 12), Math.round(e.y - oy - Z * DEPTH - Hh - 4 + Math.sin(a2) * 3), 2, 2); }
   };
   E.NET.lionsmane = {
-    ser: (q, o) => { o.va = r2(q.va); o.pp = r2(q.pp); o.am = r2(q.arm); o.sp = r2(q.spin); o.gl = r2(q.glow); o.bl = r2(q.bloom); o.tg = q.tg; o.lf = r2(q.lift); o.ti = r2(q.tilt); },
-    app: (e, o) => { e.va = o.va; e.pp = o.pp; e.arm = o.am; e.spin = o.sp; e.glow = o.gl; e.bloom = o.bl; e.tg = o.tg; e.lift = o.lf; e.tilt = o.ti; },
+    ser: (q, o) => { o.va = r2(q.va); o.pp = r2(q.pp); o.am = r2(q.arm); o.sp = r2(q.spin); o.gl = r2(q.glow); o.bl = r2(q.bloom); o.tg = q.tg; o.lf = r2(q.lift); o.ti = r2(q.tilt); o.rv = r2(q.rev); o.ro = r2(q.rot); o.pi = r2(q.pitch); },
+    app: (e, o) => { e.va = o.va; e.pp = o.pp; e.arm = o.am; e.spin = o.sp; e.glow = o.gl; e.bloom = o.bl; e.tg = o.tg; e.lift = o.lf; e.tilt = o.ti; e.rev = o.rv; e.rot = o.ro; e.pitch = o.pi; },
     tick: (e, dt, t) => simMane(e, t || Combat.clock, dt || 1 / 60),
   };
 })();
