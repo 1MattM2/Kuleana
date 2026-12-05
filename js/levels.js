@@ -443,7 +443,7 @@
     const below = { palms: [], mists: [] };
     // the forest far below: the island's own palms, standing on the lower floor wherever it shows
     const floorAt = (x, y, m) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x, v = terr[i]; return (v === VOID || v === BH || v === BV) && up[i] > def.cliff + m; };
-    if (def.bg === "valley") {
+    if (def.bg === "valley" && !def.magma) {
       const r = K.rng(77), crowns = ["crown_a", "crown_d", "crown_a_f", "crown_d_f"];
       for (let y = 8; y < H + 60; y += 22) for (let x = ((y / 22) & 1) * 13; x < W + 10; x += 26) {
         const px = (x + (r() - 0.5) * 16) | 0, py = (y + (r() - 0.5) * 12) | 0;
@@ -494,7 +494,7 @@
     const toBasalt = (v) => BAS[Math.max(0, Math.min(6, Math.round(lum(v) / 255 * 7.4) - 1))];
     const lum = (v) => (v & 255) * 0.3 + ((v >>> 8) & 255) * 0.59 + ((v >>> 16) & 255) * 0.11;
     const rockIdx = (v) => { const l = lum(v); return l < 18 ? 0 : l < 33 ? 1 : l < 41 ? 2 : l < 48 ? 3 : l < 60 ? 4 : 5; };
-    const B = PAL.bayer, CL = def.cliff, FACE = def.wallFace, valley = def.bg === "valley";
+    const B = PAL.bayer, CL = def.cliff, FACE = def.wallFace, valley = def.bg === "valley" && !def.magma;
     const T_ = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? VOID : terr[y * W + x]);
     const sunC = def.sun, sun2 = def.sun2;
     const ROCK_LINE = pk(18, 13, 22), ROCK_HI = pk(118, 104, 136);
@@ -593,7 +593,7 @@
     // The ground is painted in chunks, on demand: the ones in view at once, the rest a few at a time
     // in spare frame time (Level.idle). Entering an area no longer stalls on painting all of it.
     const [cv, gx] = K.canvas(W, H), [lv, lx] = K.canvas(W, H);
-    const CHK = 128, ncx = Math.ceil(W / CHK), ncy = Math.ceil(H / CHK), done = new Uint8Array(ncx * ncy);
+    const CHK = def.magma ? 32 : 128, ncx = Math.ceil(W / CHK), ncy = Math.ceil(H / CHK), done = new Uint8Array(ncx * ncy);
     const deco = decorate(def, terr, W, H, CHK, ncx, ncy), plants = valley ? undergrowth(terr, up, W, H, CL) : [];
     function chunk(ci, cj) {
       if (ci < 0 || cj < 0 || ci >= ncx || cj >= ncy || done[cj * ncx + ci]) return false;
@@ -710,7 +710,7 @@
           out[li] = c; continue;
         }
         // ---- walkable ground
-        if (R3 && (def.ruins === "magma" || def.ruins === "abyss") && t !== STAIR) c = R3.floorAt(t, x, y, i);   // the volcano paints all its own ground (js/magma.js)
+        if (R3 && (def.ruins === "magma" || def.ruins === "abyss") && (t !== STAIR || def.ruins === "magma")) c = R3.floorAt(t, x, y, i);   // the volcano paints all its own ground (js/magma.js)
         else if (t === WOOD) {
           // koa planks, as in Hale Koa: staggered joints, grain, a lit edge, a knot here and there
           const row = y >> 3, ly = y & 7, off = (row * 37) % 60, px2 = x + off, seg = Math.floor(px2 / 52), lx = px2 - seg * 52;
@@ -1034,7 +1034,7 @@
     if (def.sea && !Level.netGuest) { const r = K.rng(name.length * 41 + 7); for (let k = 0, n = 0; k < 600 && n < 3; k++) { const x = r() * b.W, y = r() * b.H, i = (y | 0) * b.W + (x | 0); if (b.terr[i] !== SAND || !b.water || b.water.landDist[i] > 12 || b.water.landDist[i] < 3) continue; L.pickups.push({ x, y, t0: 0, beach: 1, shell: Gear.randomShell(r() < 0.85 ? 0 : 1) }); n++; } }
     for (const n of L.npcs) if (!(n.who === "keeper" && window.Story && Story.away("keeper"))) L.solids.push([n.x - 7, n.y - 5, n.x + 7, n.y + 1]);
     L.spawn = { x: def.spawn.x * T, y: def.spawn.y * T };
-    L.birds = def.bg === "valley" ? Array.from({ length: 9 }, () => ({ x: Math.random() * b.W, y: Math.random() * b.H, a: Math.random() * 6, sp: 22 + Math.random() * 12, ph: Math.random() * 6, h: def.cliff * (0.35 + Math.random() * 0.4) })) : [];
+    L.birds = def.bg === "valley" && !def.magma ? Array.from({ length: 9 }, () => ({ x: Math.random() * b.W, y: Math.random() * b.H, a: Math.random() * 6, sp: 22 + Math.random() * 12, ph: Math.random() * 6, h: def.cliff * (0.35 + Math.random() * 0.4) })) : [];
     L.air = makeAir(L);
     Level.cur = L;
     L.ahu = []; L.checkpoint = null;
@@ -1138,7 +1138,7 @@
     const r = K.rng(L.name.length * 31), W = L.W, H = L.H, CL = L.def.cliff, air = { gnats: [], flies: [], drags: [], motes: [] };
     const overFloor = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x; return !walk(L.terr[i]) && L.terr[i] !== WALL && L.up[i] > CL; };
     const onGround = (x, y) => walk(tAt0(L, x, y));
-    if (L.def.bg === "valley") {
+    if (L.def.bg === "valley" && !L.def.magma) {
       for (const p of L.props) if (/fern|palm|taro|hibiscus|monstera/.test(p.k) && r() < 0.6) air.gnats.push({ x: p.x + (r() - 0.5) * 20, y: p.y - 4, n: 7 + ((r() * 6) | 0), ph: r() * 9 });
       for (let k = 0; k < 400 && air.flies.length < 18; k++) { const x = r() * W, y = r() * H; if (onGround(x, y)) air.flies.push({ x, y, hx: x, hy: y, a: r() * 6, sp: r() * 9, col: (r() * 3) | 0, z: 10 + r() * 8 }); }
       for (let k = 0; k < 400 && air.drags.length < 10; k++) { const x = r() * W, y = r() * H; if (onGround(x, y)) air.drags.push({ x, y, hx: x, hy: y, tx: x, ty: y, wait: r() * 2, a: 0, z: 14 }); }
@@ -1416,6 +1416,14 @@
   Level.idle = function (budgetMs, cx, cy) {
     const C = Level.cur && Level.cur.chunks; if (!C) return;
     const t0 = performance.now();
+    // ground about to come into view is painted one chunk a frame even when the frame has no time to spare
+    // (a small cost every frame instead of a column of chunks all at once when it scrolls in)
+    if (C.CHK <= 64 && budgetMs < chunkMs) {
+      let best = -1, bd = 520 * 520;
+      for (let k = 0; k < C.done.length; k++) if (!C.done[k]) { const dx = (k % C.ncx + 0.5) * C.CHK - cx, dy = (((k / C.ncx) | 0) + 0.5) * C.CHK - cy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } }
+      if (best >= 0) { const c0 = performance.now(); C.chunk(best % C.ncx, (best / C.ncx) | 0); chunkMs += (performance.now() - c0 - chunkMs) * 0.3; }
+      return;
+    }
     while (performance.now() - t0 + chunkMs < budgetMs) {
       let best = -1, bd = 1e18;
       for (let k = 0; k < C.done.length; k++) if (!C.done[k]) { const dx = (k % C.ncx + 0.5) * C.CHK - cx, dy = (((k / C.ncx) | 0) + 0.5) * C.CHK - cy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = k; } }
@@ -1472,6 +1480,8 @@
       if (mx < ox - 170 || mx > ox + LW + 10 || m.y < oy - 60 || m.y > oy + LH + 10) continue;
       ctx.globalAlpha = m.a; ctx.drawImage(mc, Math.round(mx - ox), Math.round(m.y - oy)); ctx.globalAlpha = 1;
     }
+    // (a kind of land's own world far below, alive: the volcano's lowlands)
+    { const KB = L.def.ruins && window.Ruins3 && Ruins3.KIND && Ruins3.KIND[L.def.ruins]; if (KB && KB.below) KB.below(ctx, L, ox, oy, LW, LH, t); }
     // the ledges, walls and paths you walk on
     ctx.drawImage(L.ground, ox, oy, LW, LH, 0, 0, LW, LH);
     for (const pr of L.props) if (pr.ground && pr.draw) pr.draw(ctx, ox, oy, t);

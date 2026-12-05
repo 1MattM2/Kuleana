@@ -191,6 +191,7 @@
     // the tail when it's behind the body (the sting held back)
     const T = e.tail || [], tailPts = T.map((p) => pj(p.x, p.y, p.h));
     const drawTail = () => {
+      if (T.length < 2) return;                                        // (not grown yet: drawn before its first step)
       for (let k = T.length - 2; k >= 0; k--) { const w = 3.4 - k * 0.15; seg(tailPts[k], tailPts[k + 1], w, w - 0.2, CH, 0.4); disc(tailPts[k], w, w * 0.8, CH, 0.6, true); put(tailPts[k][0], tailPts[k][1] + w * 0.6, MEM[2]); }
       // the base of the tail joins the last plate
       const base = bp(-14, 0, 6); seg(base, tailPts[0], 3.6, 3.4, CH, 0.3);

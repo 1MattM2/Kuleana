@@ -2239,6 +2239,8 @@
     if (scene === "level" && Level.cur) for (const e of Level.cur.enemies) { const S = Enemies.STATS[e.type]; if (e.dead || !S || !S.frameTop || Math.abs(e.x - player.x) > VW * 0.7 || e.y > player.y + 40 || player.y - e.y > 340) continue; lift = Math.max(lift, Math.min(VH / 2 - 40, (player.y - 12 - VH / 2) - (e.y - S.frameTop - 16))); }
     cam.lift = (cam.lift || 0) + (Math.max(0, lift) - (cam.lift || 0)) * Math.min(1, dt * 3);
     cam.fy = K.clamp(player.y - 12 - VH / 2 - cam.lift, 0, Math.max(0, SH - VH - 1));
+    // a lookout: the camera eased out over the view
+    const co = scene === "level" && Level.cur && Level.cur.camOff; if (co) { cam.fx = K.clamp(cam.fx + co.x, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(cam.fy + co.y, 0, Math.max(0, SH - VH - 1)); }
     const ccam = window.Cine && Cine.camera(); if (ccam) { cam.fx = K.clamp(ccam.x - VW / 2, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(ccam.y - VH / 2, 0, Math.max(0, SH - VH - 1)); }
     const shk = Combat.shake * Combat.shake * 5;
     if (shk > 0.05) { cam.fx += (K.noise(time * 37, 1) - 0.5) * 2 * shk; cam.fy += (K.noise(time * 37, 9) - 0.5) * 2 * shk; cam.fx = Math.max(0, cam.fx); cam.fy = Math.max(0, cam.fy); }

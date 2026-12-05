@@ -587,7 +587,7 @@
   };
   const godActor = (id, x, y, draw, o) => Object.assign({ id, x, y, draw, h: 90 }, o || {});
   Story.SCENES.summit = async (c) => {
-    const cx = 40 * T, cy = 14 * T, P0 = G().player; await c.bars(true);
+    const cx = (40 + ((Level.cur && Level.cur.def.shift) || 0)) * T, cy = 14 * T, P0 = G().player; await c.bars(true);
     const ku = c.actor("ku", godActor("ku", cx, cy + 10, (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha, spearA: -1.3 }), { form: 0.25, alpha: 1, h: 150 }));
     const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 1, h: 64 }));
     c.actor("keeper", { who: "keeper", x: cx + 92, y: cy + 76, dir: "left" });
@@ -640,7 +640,7 @@
     setTimeout(() => go(0), 3000);
   };
   Story.SCENES.phoenixFall = async (c) => {
-    const cx = 40 * T, cy = 14 * T, P0 = G().player; await c.bars(true);
+    const cx = (40 + ((Level.cur && Level.cur.def.shift) || 0)) * T, cy = 14 * T, P0 = G().player; await c.bars(true);
     const ku = c.actor("ku", godActor("ku", cx, cy + 10, (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha, scale: a.sc }), { form: 0.45, alpha: 0, sc: 1, h: 150 }));
     const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 0, h: 64 }));
     const kp = c.actor("keeper", { who: "keeper", x: cx + 80, y: cy + 74, dir: "left", alpha: 0 });
@@ -676,7 +676,7 @@
     for (let k = 0; k <= 20; k++) { ku.alpha = maui.alpha = 1 - k / 20; await c.wait(0.04); }
     c.remove("ku"); c.remove("maui"); c.remove("keeper");
     await c.say("narrator", "He could have ended you with a breath. Why didn't he?");
-    await c.pan(70 * T, 31 * T, 1.4);
+    await c.pan((70 + ((Level.cur && Level.cur.def.shift) || 0)) * T, 31 * T, 1.4);
     await c.say("narrator", "Behind the cooling lava fall, in a hollow of the rock, someone is moving.");
     c.do(() => { set("summitDone"); set("fallen"); Story.queue("homeFallen"); });
     await c.release(0.8); await c.bars(false);
