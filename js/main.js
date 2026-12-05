@@ -420,7 +420,7 @@
     // a real choice to make (more than five weapons, more than one suit, items to pack, a companion)? prepare first
     if (Combat.unlocked.size > Combat.LOADOUT_MAX || Gear.state().armors.length >= 2 || Gear.units() >= 2 || (window.Companions && Companions.available().length)) { openLoadout(name); return; }
     Gear.packTidy(true);
-    Ambience.sfx && Ambience.sfx("portal"); openGate(name);
+    Ambience.sfx && Ambience.sfx("portal"); if (window.Companions && Companions.available().length) Companions.choose(() => openGate(name)); else openGate(name);
   }
   // ------------------------------------------------------------------ the test world
   // A sandbox from the main menu: every weapon, suit, cloth and creature, unending heals and talismans,
@@ -711,7 +711,7 @@
     else { if (L.length >= Combat.LOADOUT_MAX) { loadoutUI.msg = "Five at most: put one down first"; loadoutUI.msgT = time; return; } L.push(id); }
     Combat.ensureOpen(); Ambience.sfx && Ambience.sfx("equip");
   }
-  function setOut() { loadoutUI.open = false; Combat.ensureOpen(); Gear.packTidy(false); Ambience.sfx && Ambience.sfx("portal"); if (loadoutUI.dest) openGate(loadoutUI.dest); }
+  function setOut() { loadoutUI.open = false; Combat.ensureOpen(); Gear.packTidy(false); Ambience.sfx && Ambience.sfx("portal"); if (loadoutUI.dest) { const d = loadoutUI.dest; if (window.Companions && Companions.available().length) Companions.choose(() => openGate(d)); else openGate(d); } }
   // the Sun Gate wakes for a land: it burns in that land's kapa; walking into it takes everyone there
   function openGate(name) {
     Level.dest = name; Level.portalStyle = window.Portal ? Portal.styleFor(name) : "sun";
@@ -812,6 +812,7 @@
     // creatures of an element sometimes leave a shard of it
     const el = Gear.ELEMENT_OF[d.type]; if (el && Math.random() < Gear.dropChance()) Level.dropShard(x + 8, y, el, time);
     Gear.noteKill(d.type);
+    if (window.Companions && Math.random() < Companions.mods().shells) Level.dropShell ? Level.dropShell(x, y - 4, Gear.randomShell(Math.random() < 0.15 ? 1 : 0), time) : gotShell(Gear.randomShell(0));
   };
   Combat.onHeal = (n) => { player.hp = Math.min(player.maxHp, player.hp + n); healT = time; };
   window.__hurt = hurtPlayer;
@@ -961,8 +962,11 @@
     if (window.Net && Net.isGuest() && !netGo) { if (time - guestAsked > 1) { guestAsked = time; Net.send({ t: "act", k: "go", to }); } return; }
     if (fade.dir === 0) { fade.dir = 1; fade.to = to; fade.from = scene; if (window.Net && Net.isHost()) Net.send({ t: "scene", to, n: Net.count() }); }
   }
+  let compEnter = null;
+  function compLeave() { if (!compEnter || !window.Companions) return; const n = compEnter.name, cleared = (Gear.state().clears[n] || 0) > compEnter.clears; const r = Companions.leave(cleared); if (!r && cleared) Companions.tickRest(); compEnter = null; applyGear(); if (r && r.up) setTimeout(() => { banner = { title: Companions.ROSTER[r.who].name.toUpperCase() + " GROWS STRONGER", sub: "Skill " + r.up + ": train with them in Hale Koa's yard", t0: time }; }, 1800); }
   function updateFade(dt) {
     if (fade.dir === 0) return;
+    if (fade.dir === 1 && fade.a + dt * 1.6 >= 1 && scene === "level" && fade.to !== "@ahu" && fade.to !== (Level.cur && Level.cur.name)) compLeave();
     fade.a += fade.dir * dt * 1.6;
     if (fade.dir === 1 && fade.a >= 1) {
       fade.a = 1; fade.dir = -1;
@@ -984,6 +988,7 @@
         Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
         Level.prev = fade.to;
         banner = { title: L.def.title, sub: L.def.sub, t0: time + 0.3 };
+        if (window.Companions && !L.def.dojo && fade.to !== "sanctum") { Companions.enter(L); compEnter = { name: fade.to, clears: (Gear.state().clears[fade.to] || 0) }; applyGear(); }
       } else if (fade.to === "forge") {
         scene = "forge"; player.x = Forge.ENTRY.x; player.y = Forge.ENTRY.y; player.dir = "up";
         banner = { title: "KAMAKA'S FORGE", sub: "Shards become weapons and cloth here", t0: time + 0.3 };
@@ -1171,6 +1176,7 @@
       if (key === "pvp") { startPvp(); return; }
       for (const e of L.enemies) if (!e.dead) { e.dead = true; e.gone = true; }
       const who = key.slice(5), c = DojoWing.CHALLENGERS.find((q) => q.id === who);
+      if (key.startsWith("train:")) { const v = key.slice(6); DojoWing.makeTrainee(L, v, 5 * 32, 7.4 * 32); L.banner = { title: Companions.ROSTER[v].name.toUpperCase(), sub: "Spar with them: they learn from every bout (skill " + Companions.rec(v).lv + ")", t0: time }; return; }
       DojoWing.makeDuelist(L, who, 5 * 32, 7.4 * 32);
       L.banner = { title: c.name.toUpperCase(), sub: "steps into the ring", t0: time };
       return;
@@ -1201,7 +1207,7 @@
   }
   DojoWing.drawDuelist = (ctx, e, x, y, t, fl) => {
     const C = DojoWing.DUEL[e.who] || DojoWing.DUEL.makani;
-    const art = e.who === "kamaka" ? Forge.smith : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
+    const art = DojoWing.VILL && DojoWing.VILL[e.who] ? Cine.frame(DojoWing.VILL[e.who], e.moving ? "side" : "front", e.moving ? 1 + (Math.floor(t * 8) % 2) : 0) : e.who === "kamaka" ? Forge.smith : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
     const f = e.face || 1, bob = e.moving ? Math.abs(Math.sin(t * 12)) : 0, X = Math.round(x), Y = Math.round(y - bob);
     ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.beginPath(); ctx.ellipse(X, Math.round(y), 8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
     const wi = Combat.indexOf(C.weapon), spr = Combat.weapons[wi] && Combat.weapons[wi].spr;
@@ -2018,7 +2024,7 @@
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
-        else { const others = matesHere(); Enemies.update(gdt, time, player, Level.cur, levelApi, others); Level.update(gdt, time, player, levelApi, others); }
+        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); }
         if (Level.cur.banner) { banner = { title: Level.cur.banner.title, sub: Level.cur.banner.sub || "", t0: time }; if (window.Net && Net.isHost()) Net.send({ t: "banner", title: banner.title, sub: banner.sub }); Level.cur.banner = null; }
       }
     }
@@ -2140,7 +2146,7 @@
     say: (name, lines, onEnd) => { dialog = { name, lines: [].concat(lines), i: 0, start: performance.now(), onEnd }; },
     talking: () => !!dialog,
     banner: (title, sub) => { banner = { title, sub: sub || "", t0: time }; },
-    openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
+    keys, refreshGear: () => applyGear(), openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
     grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
     fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n), openGlobe: () => openGlobe(),

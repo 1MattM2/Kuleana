@@ -385,7 +385,7 @@
   // (apply the damage, but the partner's momentum and hit-stop are theirs, not ours).
   function softDamage(d, o, ang, local) {
     const crit = Math.random() < 0.14, w = local ? WEAPONS[C.cur] : WEAPONS[C.p.w || 0] || WEAPONS[0];
-    const dmg = Math.max(1, Math.round(o.dmg * (o.pw || C.powNow || 1) * (0.9 + Math.random() * 0.2) * (crit ? 1.7 : 1) * (local ? 1 + 0.15 * C.momTier() : 1 + 0.15 * (C.p.tier || 0)) * (d.armor || 1)));
+    const dmg = Math.max(1, Math.round(o.dmg * (o.pw || C.powNow || 1) * (0.9 + Math.random() * 0.2) * (crit ? 1.7 : 1) * (local ? 1 + 0.15 * C.momTier() : 1 + 0.15 * (C.p.tier || 0)) * (d.armor || 1) * (local ? 1 : C.p.dmgMul || 1)));
     d.flash = 0.12; d.angV += Math.cos(ang) * 0.6;
     if (local) {
       C.nums.push({ x: d.x + (Math.random() - 0.5) * 10, y: d.y - 40, v: dmg, crit, t0: C.clock, col: crit ? "#fff1a0" : w.col });

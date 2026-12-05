@@ -143,7 +143,8 @@
   DW.list = (hall, test, mates) => {
     const met = (k) => test || (Gear.state().kills || {})[k] > 0;
     if (hall === "duel") {
-      const out = CHALLENGERS.filter((c) => test || !c.who || Gear.rescued(c.who)).map((c) => ({ key: "duel:" + c.id, name: c.name, sub: c.desc }));
+      const out = window.Companions && (Companions.unlocked() || test) ? Companions.available().map((v) => { const r = Companions.rec(v), R = Companions.ROSTER[v]; return { key: "train:" + v, name: "Train " + R.name + " (skill " + r.lv + ")", sub: R.fixed ? "Already a master: spar with him to learn yourself." : R.about }; }) : [];
+      if (!out.length) out.push(...CHALLENGERS.filter((c) => (test || !c.who || Gear.rescued(c.who)) && c.id !== "kaimi").map((c) => ({ key: "duel:" + c.id, name: c.name, sub: c.desc })));
       if (mates) out.unshift({ key: "pvp", name: "Duel your partner", sub: "The one place heroes may strike each other. First to fall yields." });
       return out;
     }
@@ -243,7 +244,7 @@
     e.poiseT = (e.poiseT || 0) - dt; if (e.poiseT <= 0) e.poise = 0; e.poiseCd = (e.poiseCd || 0) - dt;
     if (e.state !== "roll" && e.state !== "strike" && e.state !== "lunge") e.face = Math.cos(toP) >= 0 ? 1 : -1;
     const mv = (a, sp) => { e.moving = L0.tryMove(e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); };
-    const hitArc = (reach, dmg, cone) => { for (const q of E.alive || []) { const k = q.isRemote ? "r" + q.slot : "l"; if (e.hitSet[k]) continue; const dq = Math.hypot(q.x - e.x, q.y - e.y); if (dq < reach && Math.abs(L0.angDiff(Math.atan2(q.y - e.y, q.x - e.x), e.aim)) < cone && q._api.hurt(dmg, e.x, e.y, "duel")) e.hitSet[k] = 1; } };
+    const hitArc = (reach, dmg, cone) => { for (const q of E.alive || []) { const k = q.isRemote ? "r" + q.slot : "l"; if (e.hitSet[k]) continue; const dq = Math.hypot(q.x - e.x, q.y - e.y); if (dq < reach && Math.abs(L0.angDiff(Math.atan2(q.y - e.y, q.x - e.x), e.aim)) < cone && q._api.hurt(dmg, e.x, e.y, "duel")) { e.hitSet[k] = 1; e.landed = (e.landed || 0) + 1; } } };
     if (e.state === "idle" || e.state === "stalk" || e.state === "guard") {
       if (e.state === "idle") e.state = "stalk";
       // a hero swinging close: slip aside (or raise the guard)
@@ -272,7 +273,7 @@
     } else if (e.state === "windSpin") { if (e.st > 0.5 * (e.second ? 0.8 : 1)) { e.state = "spin"; e.st = 0; e.hitSet = {}; e.spins = e.second ? 2 : 1; L0.sfx(api, "spearSweep"); } }
     else if (e.state === "spin") {
       mv(toP, 60);
-      for (const q of E.alive || []) { const k = q.isRemote ? "r" + q.slot : "l"; if (!e.hitSet[k] && Math.hypot(q.x - e.x, q.y - e.y) < C.reach + 4 && q._api.hurt(2, e.x, e.y, "duel")) e.hitSet[k] = 1; }
+      for (const q of E.alive || []) { const k = q.isRemote ? "r" + q.slot : "l"; if (!e.hitSet[k] && Math.hypot(q.x - e.x, q.y - e.y) < C.reach + 4 && q._api.hurt(2, e.x, e.y, "duel")) { e.hitSet[k] = 1; e.landed = (e.landed || 0) + 1; } }
       if (e.st > 0.35) { if (--e.spins > 0) { e.st = 0; e.hitSet = {}; L0.sfx(api, "spearSweep"); } else { e.state = "stalk"; e.cd = 0.6 + Math.random() * 0.6; } }
     }
     else if (e.state === "windSlam") { e.aim = toP; if (e.st > 0.6 * (e.second ? 0.8 : 1)) { e.state = "slam"; e.st = 0; L.fx.push({ kind: "quake", x: e.x + Math.cos(e.aim) * 16, y: e.y + Math.sin(e.aim) * 12, t: 0, dur: 0.5, R: 64, dmg: 2 }); e.after = e.second ? 1 : 0; L0.sfx(api, "stone"); Combat.shake = Math.min(1, Combat.shake + 0.45); } }
@@ -282,4 +283,17 @@
   E.NET.duelist = { ser: (q, o) => { o.wh = q.who; o.am2 = Math.round((q.aim || 0) * 100) / 100; if (q.second) o.sw = 1; }, app: (e, o) => { e.who = o.wh; e.aim = o.am2; e.second = !!o.sw; } };
   E.DRAW.duelist = (e, ctx, ox, oy, t, g, introY, fl) => { if (DW.drawDuelist) DW.drawDuelist(ctx, e, e.x - ox, e.y - oy + introY, t, fl); };
   DW.DUEL = DUEL;
+  // the villagers in training: a sparring partner whose fight comes from their skill (timid and slow at first,
+  // sharp and fearless as they grow), with the weapon they carry; every bout teaches them (js/companions.js)
+  DW.VILL = {};
+  DW.makeTrainee = (L, v, x, y) => {
+    const CP = window.Companions, S = CP.stats(v), r = CP.rec(v), R = CP.ROSTER[v], key = "t_" + v, lv = S.lv;
+    DW.VILL[key] = v;
+    DUEL[key] = { hp: Math.round(180 + lv * 55), sp: 70 + lv * 7, reach: R.bow ? 30 : 30, wind: Math.max(0.16, 0.5 - lv * 0.035), dmg: lv >= 8 ? 2 : 1, hits: Math.min(4, 1 + Math.floor(lv / 3)), gap: 0.16, dodge: Math.min(0.75, S.dodge), keep: 34, lunge: lv >= 4 ? 1 : 0, guard: v === "smith" || v === "builder" ? 1 : 0, weapon: r.weapons[0] || "spear" };
+    const e = DW.makeDuelist(L, key, x, y); e.trainee = v; e.hitsLanded = 0;
+    const hurt0 = e._hurtWrap; return e;
+  };
+  // the bout's end: what they learned (more if they landed blows, more still if they won)
+  const ON = E.ON_DEATH.duelist;
+  E.ON_DEATH.duelist = (e) => { if (ON) ON(e); if (e.trainee && window.Companions) { const up = Companions.gainXp(e.trainee, 25 + (e.landed || 0) * 4); Level.cur && (Level.cur.banner = { title: up ? Companions.ROSTER[e.trainee].name.toUpperCase() + " GROWS STRONGER" : "A GOOD BOUT", sub: up ? "Skill " + up + ": choose their focus when you take them out" : "They learned from it", t0: Combat.clock }); } };
 })();

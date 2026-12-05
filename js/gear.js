@@ -382,14 +382,15 @@
     const ch = S.charms;
     const up = S.worn ? S.armUp[S.worn] || 0 : 0, mf = Gear.motifFx();
     const ls = a.lifesteal && mf.lifesteal ? Math.min(a.lifesteal, mf.lifesteal) : a.lifesteal || mf.lifesteal || 0;
-    return { hp: (a.hp || 0) + ch.heart * 2 + up * 2 + mf.hp + (S.ext && S.ext.flags.blessed ? 2 : 0), block: (a.block || 0) + (a.el ? 0 : up * 0.03) + mf.block, speed: a.speed || 1, rollCd: (a.rollCd || 1) * mf.rollCdMul, kb: (a.kb === undefined ? 1 : a.kb) * mf.kbMul, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08 + mf.dmgAll, breath: mf.breath,
+    const cm = window.Companions ? Companions.mods() : { hp: 0, guard: 0 };
+    return { compGuard: cm.guard, hp: (a.hp || 0) + ch.heart * 2 + up * 2 + mf.hp + (S.ext && S.ext.flags.blessed ? 2 : 0) + cm.hp, block: (a.block || 0) + (a.el ? 0 : up * 0.03) + mf.block, speed: a.speed || 1, rollCd: (a.rollCd || 1) * mf.rollCdMul, kb: (a.kb === undefined ? 1 : a.kb) * mf.kbMul, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08 + mf.dmgAll, breath: mf.breath,
       momMul: (a.momMul || 1) * mf.momMul, startMom: a.startMom || 0, regen: a.regen || 0, lifesteal: ls, chain: a.chain || 0, waterWalk: !!a.waterWalk, immune: a.immune || [], fireSoak: !!a.fireSoak, hazardHalf: !!a.hazardHalf, healMul: a.healMul || 1, trail: !!a.trail };
   };
   // push the worn armour's numbers into the combat engine
   Gear.applyCombat = () => {
     const st = Gear.stats();
     Combat.critBonus = st.crit; Combat.momMul = st.momMul; Combat.lifesteal = st.lifesteal; Combat.chainChance = st.chain;
-    Combat.dmgMul = (wid) => (1 + st.dmgAll) * (st.el && Gear.WEAPON_EL[wid] === st.el ? st.elMul : 1);
+    Combat.dmgMul = (wid) => (1 + st.dmgAll + (window.Companions ? Companions.mods().dmg : 0)) * (st.el && Gear.WEAPON_EL[wid] === st.el ? st.elMul : 1);
     Combat.upgrades = S.up;
   };
   // what a blow does to you after armour: returns the damage that lands (0 = none) and whether it was blocked
@@ -401,6 +402,7 @@
     // creatures hit harder deeper into the journey: zones 1-2 as tested, rising to double by zone 6
     const zone = window.Level && Level.cur && Level.cur.def.zone; if (zone) dmg = Math.max(1, Math.round(dmg * Gear.ZONE_DMG[zone - 1]));
     if (st.fireSoak && FIRE_SRC.test(src)) dmg -= 1;
+    if (st.compGuard && dmg > 1 && Math.random() < st.compGuard * 5) dmg -= 1;     // Pono's steady wall: now and then a blow lands a half-heart lighter
     if (st.hazardHalf && /steam|boil|flames|rock|geyser|zap/.test(src) && dmg > 1) dmg -= 1;
     return { dmg: Math.max(0, dmg) };
   };
