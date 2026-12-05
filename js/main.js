@@ -435,7 +435,7 @@
     const S = Gear.state();
     for (const k of Object.keys(Gear.ARMOR)) if (!S.armors.includes(k)) S.armors.push(k);
     S.worn = "obsidian";
-    S.items = { tonic: 5, salve: 3 }; for (const k of Object.keys(Gear.TALISMANS)) S.items[k] = 3;
+    S.items = { tonic: 5, salve: 3, draught: 3 }; for (const k of Object.keys(Gear.TALISMANS)) S.items[k] = 3;
     S.pack = ["salve", "t_plasma"]; S.pick = "t_plasma";
     for (const k of Gear.ORDER) S.shards[k] = 99;
     for (const k of Object.keys(Gear.SHELLS)) S.shells[k] = 99;
@@ -821,14 +821,15 @@
   window.__hurt = hurtPlayer;
   const FOOT = [-5, -4, 5, 1];
 
+  const isHale = () => scene.startsWith("hale:");
   function blocked(x, y, self) {
     const x0 = x + FOOT[0], y0 = y + FOOT[1], x1 = x + FOOT[2], y1 = y + FOOT[3];
     if (scene === "level") {
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (Level.solidAt(px, py)) return true;
       return false;
     }
-    if (scene === "cave" || scene === "dojo" || scene === "forge") {
-      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : Dojo;
+    if (scene === "cave" || scene === "dojo" || scene === "forge" || isHale()) {
+      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : isHale() ? Hale : Dojo;
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (S.solidAt(px, py)) return true;
       return false;
     }
@@ -993,6 +994,9 @@
         banner = { title: L.def.title, sub: L.def.sub, t0: time + 0.3 };
         if (window.Caches) Caches.place(L);
         if (window.Companions && !L.def.dojo && fade.to !== "sanctum") { Companions.enter(L); compEnter = { name: fade.to, clears: (Gear.state().clears[fade.to] || 0) }; applyGear(); }
+      } else if (fade.to.startsWith("hale:")) {
+        scene = fade.to; const R0 = Hale.enter(fade.to.slice(5)); player.x = Hale.ENTRY.x; player.y = Hale.ENTRY.y; player.dir = "up";
+        banner = { title: R0.title, sub: R0.sub, t0: time + 0.3 };
       } else if (fade.to === "forge") {
         scene = "forge"; player.x = Forge.ENTRY.x; player.y = Forge.ENTRY.y; player.dir = "up";
         banner = { title: "KAMAKA'S FORGE", sub: "Shards become weapons and cloth here", t0: time + 0.3 };
@@ -1004,7 +1008,8 @@
         else { player.x = Dojo.ENTRY.x; player.y = Dojo.ENTRY.y; player.dir = "up"; banner = { title: "HALE KOA", sub: "The Warriors' Training Hut", t0: time + 0.3 }; }
       } else {
         scene = "island"; washShells(); if (fade.from === "level") Gear.rerollStock();   // Makani has new stock each time you come home
-        const back = fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
+        const hp0 = fade.from.startsWith("hale:") && Gear.PLOTS.find((q) => q.id === fade.from.slice(5));
+        const back = hp0 ? Hale.doorPoint(hp0.id, hp0.x, hp0.y) : fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
         player.x = back.x; player.y = back.y + 14; player.dir = "down";
       }
       Combat.setTargets(scene === "dojo" ? Dojo.dummies : scene === "level" ? Level.cur.enemies : []);
@@ -1038,7 +1043,8 @@
       // Kawika, in his darkroom on the ledge (once he's free)
       if (window.Darkroom && Darkroom.near(player.x, player.y)) {
         prompt = { x: Darkroom.NPC.x, y: Darkroom.NPC.y - 40 };
-        if (pressedE) { if (!metKawika) { metKawika = true; dialog = { name: "Kawika", lines: Darkroom.HELLO, i: 0, start: performance.now() }; } else dialog = { name: "Kawika", lines: Darkroom.CHAT[(Math.random() * Darkroom.CHAT.length) | 0], i: 0, start: performance.now() }; }
+        if (pressedE && metKawika && window.Story) Story.talk("explorer", null);
+        else if (pressedE) { if (!metKawika) { metKawika = true; dialog = { name: "Kawika", lines: Darkroom.HELLO, i: 0, start: performance.now(), onEnd: () => window.Trades && Trades.open("explorer") }; } else dialog = { name: "Kawika", lines: Darkroom.CHAT[(Math.random() * Darkroom.CHAT.length) | 0], i: 0, start: performance.now() }; }
       }
       pressedE = false;
       return;
@@ -1066,6 +1072,13 @@
       pressedE = false;
       return;
     }
+    if (isHale()) {
+      if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
+      if (Hale.leaving(player.y)) goTo("island");
+      const hn = Hale.near(player.x, player.y);
+      if (hn) { prompt = { x: hn.x, y: hn.y - 40 }; if (pressedE && window.Story) Story.talk(hn.who, hn); }
+      pressedE = false; return;
+    }
     if (scene === "forge") {
       if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
       if (player.y > Forge.H - 8) goTo("island");
@@ -1076,6 +1089,12 @@
     }
     const HD = World.hutDoor;
     if (Math.abs(player.x - HD.x) < 9 && player.y - HD.y < -2 && player.y - HD.y > -16) { goTo("dojo"); pressedE = false; return; }
+    if (window.Hale && window.Village && !dialog) for (const hp of Gear.PLOTS) {
+      if (!Hale.has(hp.id) || !Village.built(hp.id) || Village.raising[hp.id] !== undefined || Village.fallen()) continue;
+      const dp = Hale.doorPoint(hp.id, hp.x, hp.y), near = Math.hypot(player.x - dp.x, player.y - dp.y - 8) < 26;
+      if (Hale.atDoor(hp.id, hp.x, hp.y, player.x, player.y) || (pressedE && near && !Village.nearest(player.x, player.y, 24))) { goTo("hale:" + hp.id); pressedE = false; return; }
+      if (near && !Village.nearest(player.x, player.y, 30)) prompt = { x: dp.x, y: dp.y - 40 };
+    }
     const FD = Forge.door();
     if (FD && ((Math.abs(player.x - FD.x) < 10 && player.y - FD.y < -2 && player.y - FD.y > -16) || (pressedE && Math.hypot(player.x - FD.x, player.y - FD.y) < 36))) { goTo("forge"); pressedE = false; return; }
     if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
@@ -1744,7 +1763,7 @@
     const sx = Math.round((cam.fx - ox) * SCALE), sy = Math.round((cam.fy - oy) * SCALE);
     const LW = VW + 1, LH = VH + 1;
     bctx.clearRect(0, 0, LW, LH);
-    (forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
+    (isHale() ? Hale : forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
     drawPrompt(bctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     drawHearts(hctx);
@@ -1852,6 +1871,7 @@
     if (scene === "cave") renderCave(t);
     else if (scene === "dojo") renderDojo(t);
     else if (scene === "forge") renderDojo(t, true);
+    else if (isHale()) renderDojo(t);
     else if (scene === "workshop") renderDojo(t, false, true);
     else if (scene === "level") renderLevel(t);
     else renderIsland(t);
@@ -2072,7 +2092,7 @@
     updateParticles(dt, time);
     hintTimer -= dt * (hintTimer > 4 ? 0.5 : 1);
     // camera follows the hero exactly (sub-pixel); see render() for how it stays crisp
-    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : World.H;
+    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : isHale() ? Hale.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : isHale() ? Hale.H : World.H;
     cam.fx = K.clamp(player.x - VW / 2, 0, Math.max(0, SW - VW - 1));
     // a tall boss above the hero (STATS.frameTop: how far above its feet it reaches): the camera eases up to
     // keep it in view, never so far the hero leaves the bottom of the screen

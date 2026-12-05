@@ -13,7 +13,10 @@
 (function () {
   const T = K.TILE, D = (window.Darkroom = {});
   const DIM = 0.55;
-  const here = () => window.Gear && Gear.rescued && Gear.rescued("photog");
+  // his things are on the ledge once Pono has put up the darkroom for him; he's there himself when he's at home
+  // (js/village.js: in for a while when you come back from a land, and now and then through the day)
+  const here = () => !!(window.Gear && Gear.ext && Gear.ext().built.includes("darkroom"));
+  const home = () => here() && !!(window.Village && Village.inside && Village.inside("explorer"));
   // where things stand (pixels): the ledge runs east from the path at about x 10.5..17 tiles, y 12.4..14.6
   const CLOTH = { x: 13.7 * T, y: 12.42 * T }, POLE_A = { x: 11.4 * T, y: 13.05 * T }, POLE_B = { x: 15.6 * T, y: 13.05 * T };
   const CRATE = { x: 12.3 * T, y: 14.15 * T }, TRIPOD = { x: 16.5 * T, y: 13.95 * T }, BED = { x: 14.7 * T, y: 14.55 * T };
@@ -124,7 +127,7 @@
     if (Math.abs(x - CRATE.x) < 18 && y > CRATE.y - 6 && y < CRATE.y + 2) return true;
     if (Math.abs(x - TRIPOD.x) < 10 && Math.abs(y - TRIPOD.y) < 4) return true;
     if (Math.abs(x - BED.x - 2) < 16 && Math.abs(y - BED.y) < 4) return true;
-    if (!me && here() && Math.abs(x - k.x) < 7 && Math.abs(y - k.y) < 5) return true;
+    if (!me && home() && Math.abs(x - k.x) < 7 && Math.abs(y - k.y) < 5) return true;
     return false;
   };
   // the player can't walk through his things (only once he lives here)
@@ -138,7 +141,7 @@
     go(opts[(r * opts.length) | 0]);
   }
   D.update = function (dt, t, px, py) {
-    if (!here()) return;
+    if (!home()) return;
     k.t += dt;
     const near = Math.hypot(px - k.x, py - k.y) < 46;
     if (k.state === "walk") {
@@ -203,10 +206,10 @@
     } });
     draws.push({ y: TRIPOD.y, f: (c) => { c.fillStyle = "rgba(4,8,16,0.4)"; c.fillRect(Math.round(TRIPOD.x - 14 - ox), Math.round(TRIPOD.y - 1 - oy), 28, 3); c.drawImage(IMG.tripod, Math.round(TRIPOD.x - 17 - ox), Math.round(TRIPOD.y - 50 - oy)); } });
     draws.push({ y: BED.y, f: (c) => c.drawImage(IMG.bed, Math.round(BED.x - 17 - ox), Math.round(BED.y - 12 - oy)) });
-    draws.push({ y: k.y, f: (c) => drawKawika(c, ox, oy, t) });
+    if (home()) draws.push({ y: k.y, f: (c) => drawKawika(c, ox, oy, t) });
     for (const d of draws.sort((a, b) => a.y - b.y)) d.f(d.y < py ? actx : bctx);
   };
-  D.near = (x, y) => here() && Math.hypot(x - k.x, y - k.y) < 30;
+  D.near = (x, y) => home() && Math.hypot(x - k.x, y - k.y) < 30;
   // what he says, for now (the expeditions come later; avoid the letters f-i together: the pixel font joins them)
   D.HELLO = [
     "Oh! A visitor. Mind the trays, the baths stain everything they touch.",

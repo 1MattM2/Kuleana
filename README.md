@@ -274,6 +274,7 @@ panels; hold Esc to skip). `js/cine.js` is the engine, `js/story.js` the scenes,
 - The village starts in ruins. **Pono** the builder is there from the start (palm scaffolding); he raises homes as
   you free people and bring him materials from the lands (wood, thatch, rope, stone, koa, obsidian: caches lie in
   every land, `js/caches.js`), and the chiefess's great hall, the dojo's wings and the gate. `js/village.js`.
+  Every house has a room inside (`js/hale.js`). Coming home from a land, everyone with a house is indoors for the first while (look for the lit doorways); through the day they go in and out. Kawika's darkroom is on the ledge in Ana ʻŌlino once Pono puts it up.
 - The people: **Aliʻi Nohea** the chiefess (her council and blessing once her hall stands), **Kahu Lā** at the gate,
   **Makani** (the market), **Kamaka** (the forge), **Kawika** (expeditions from his darkroom: explore for shells and
   shards, harvest koa, obsidian and rope), **Lehua** (brews tonics, salves and a māmaki draught that mends slowly;
@@ -427,6 +428,7 @@ and moss, chasms with motes rising out of the dark). `tools/zone6gen.py` -> `js/
 | `js/cine.js` / `js/story.js` | The cutscene engine; the story's scenes |
 | `js/ui.js` / `js/trades.js` / `js/crafts.js` | Menu panels; what each villager does for you |
 | `js/village.js` / `tools/villagegen.py` / `js/villageart.js` | The village: plots, projects, routines; the villagers' sprites |
+| `js/hale.js` | The houses, each built in its own style, and a room inside each (the great hall's story panels, Pono's plans and materials, Lehua's herbs and hearth, Kekoa's training ring); who's at home and when |
 | `js/companions.js` | Companions in the lands |
 | `js/caches.js` | Material caches in the lands |
 | `js/portal.js` / `js/worldmap.js` / `js/mural.js` | Kapa portals; the painted map; the carving in the sea cave |

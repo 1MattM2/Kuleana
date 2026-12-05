@@ -206,52 +206,37 @@
   function buildingObjects() { return objCache || (objCache = makeBuildingObjects()); }
   function makeBuildingObjects() {
     const out = [];
-    const hq = Gear.PLOTS.find((p) => p.id === "hq");
-    if (hq) {
-      const built = V.built("hq") && !fallen(), up = V.raising.hq !== undefined ? V.raising.hq : 1, img = hallArt(built && up >= 1 ? 0 : 1), x = hq.x, y = hq.y;
-      out.push({ x, y, kind: "hq", draw(ctx, ox, oy, t) {
-        ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
-        if (built && up >= 1) {
-          // the carved pou either side, kapa banners, torches
-          for (const sx of [-64, 64]) { const bx = Math.round(x + sx - ox), by = Math.round(y - 52 - oy); for (let yy = 0; yy < 50; yy++) { ctx.fillStyle = yy % 9 < 2 ? "#3a2214" : "#8a5a30"; ctx.fillRect(bx - 2, by + yy, 5, 1); } ctx.fillStyle = "#f2c040"; ctx.fillRect(bx - 1, by + 4, 3, 2); ctx.fillStyle = "#1a0e08"; ctx.fillRect(bx - 1, by + 12, 1, 1); ctx.fillRect(bx + 1, by + 12, 1, 1); flame(ctx, bx, by - 2, t, sx); }
-          for (const sx of [-26, 26]) { const bx = Math.round(x + sx - ox), by = Math.round(y - 58 - oy), sw = Math.sin(t * 1.3 + sx) * 1.5; for (let yy = 0; yy < 22; yy++) for (let xx = 0; xx < 8; xx++) { ctx.fillStyle = (xx + yy) % 6 < 2 ? "#f2c040" : yy % 7 === 0 ? "#1a1220" : "#2a3270"; ctx.fillRect(Math.round(bx - 4 + xx + sw * yy / 22), by + yy, 1, 1); } }
-        } else {
-          // smoke still rising from the ruin (fainter as time passes on), embers in the char
-          const strong = Gear.flag("introDone") ? 0.35 : 1;
-          for (let k = 0; k < 8; k++) { const u = (t * 0.18 + k / 8) % 1, r = 3 + u * 14, sx = x - 30 + (k % 3) * 28 + Math.sin(u * 5 + k) * 6 + u * 22, sy = y - 40 - u * 90; ctx.fillStyle = `rgba(60,56,62,${0.5 * (1 - u) * strong})`; ctx.beginPath(); ctx.arc(Math.round(sx - ox), Math.round(sy - oy), r, 0, TAU); ctx.fill(); }
-          for (let k = 0; k < 10; k++) if (Math.sin(t * 3 + k * 7) > 0.3) { ctx.fillStyle = k % 2 ? "#ff8a3a" : "#ffcf6a"; ctx.fillRect(Math.round(x - 60 + H2(k, 1, 3) * 120 - ox), Math.round(y - 8 - H2(k, 2, 3) * 30 - oy), 1, 1); }
-          // fallen beams across the paepae
-          ctx.fillStyle = "#1e1612"; ctx.save(); ctx.translate(Math.round(x - 30 - ox), Math.round(y - 6 - oy)); ctx.rotate(0.25); ctx.fillRect(0, 0, 46, 4); ctx.restore(); ctx.save(); ctx.translate(Math.round(x + 20 - ox), Math.round(y - 3 - oy)); ctx.rotate(-0.4); ctx.fillRect(0, 0, 38, 3); ctx.restore();
-        }
-        if (V.raising.hq !== undefined && V.raising.hq < 1) scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t);
-      } });
-      out.push({ x: x - 50, y: y - 2, box: [x - 72, y - 52, x - 13, y], draw() {} }, { x: x + 50, y: y - 2, box: [x + 13, y - 52, x + 72, y], draw() {} }, { x, y: y - 40, box: [x - 13, y - 60, x + 13, y - 34], draw() {} });
-    }
-    const yard = Gear.PLOTS.find((p) => p.id === "yard");
-    if (yard) {
-      const built = V.built("yard") && (V.raising.yard === undefined || V.raising.yard >= 1) && !fallen(), x = yard.x, y = yard.y;
-      const img = built ? smallHale("yard", { wall: "plank", seed: 19, curtain: [170, 120, 60] }) : art("scaffold", () => bakeScaffold(110, 70, 3));
-      out.push({ x, y, kind: "yard", draw(ctx, ox, oy, t) { ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1)); if (!built) { /* a saw-horse and a half-dressed log */ ctx.fillStyle = "#6a4426"; ctx.fillRect(Math.round(x + 30 - ox), Math.round(y + 2 - oy), 22, 3); ctx.fillStyle = "#3a2214"; ctx.fillRect(Math.round(x + 32 - ox), Math.round(y + 5 - oy), 2, 4); ctx.fillRect(Math.round(x + 48 - ox), Math.round(y + 5 - oy), 2, 4); } } });
-      out.push({ x, y: y - 2, box: built ? [x - 50, y - 42, x - 10, y] : [x - 52, y - 20, x - 8, y], draw() {} });
-      if (built) out.push({ x, y: y - 2, box: [x + 10, y - 42, x + 50, y], draw() {} });
-    }
-    for (const id of ["clinic", "warrior"]) {
-      const p = Gear.PLOTS.find((q) => q.id === id); if (!p || !V.built(id)) continue;
-      if (fallen()) { const x = p.x, y = p.y, img = smallHale(id + "r", { wall: "plank", seed: id.length * 7, ruin: 1 }); out.push({ x, y, kind: id, draw(ctx, ox, oy) { ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1)); } }); continue; }
-      const up = V.raising[id] !== undefined ? V.raising[id] : 1, x = p.x, y = p.y;
-      const img = id === "clinic" ? smallHale("clinic", { wall: "lauhala", seed: 23, curtain: [230, 230, 220], roofTint: [0.95, 1, 0.9] }) : smallHale("warrior", { wall: "plank", seed: 29, curtain: [180, 30, 30] });
+    // the houses, each in its own style (js/hale.js): burnt in the raid (the great hall, before it's raised
+    // again) or in the mountain's fall; a lit doorway when someone's at home
+    const homeIn = (id) => { for (const w in HOME) if (HOME[w] === id && V.inside(w)) return true; return false; };
+    for (const id of ["hq", "yard", "clinic", "warrior"]) {
+      const p = Gear.PLOTS.find((q) => q.id === id); if (!p || !window.Hale) continue;
+      const x = p.x, y = p.y, built = V.built(id), raising = V.raising[id] !== undefined;
+      if (id === "yard" && (!built || raising) && !fallen()) {
+        const img = art("scaffold", () => bakeScaffold(110, 70, 3));
+        out.push({ x, y, kind: "yard", draw(ctx, ox, oy, t) {
+          if (raising) { const im2 = Hale.exterior("yard"); scaffoldOver(ctx, x, y, im2.width, im2.height, ox, oy, t, im2, V.raising.yard); return; }
+          ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
+          ctx.fillStyle = "#6a4426"; ctx.fillRect(Math.round(x + 30 - ox), Math.round(y + 2 - oy), 22, 3); ctx.fillStyle = "#3a2214"; ctx.fillRect(Math.round(x + 32 - ox), Math.round(y + 5 - oy), 2, 4); ctx.fillRect(Math.round(x + 48 - ox), Math.round(y + 5 - oy), 2, 4);
+        } });
+        out.push({ x, y: y - 2, box: raising ? [x - 58, y - 40, x + 58, y] : [x - 52, y - 20, x - 8, y], draw() {} });
+        continue;
+      }
+      if (!built && id !== "hq") continue;
+      const ruin = fallen() || (id === "hq" && !built);
       out.push({ x, y, kind: id, draw(ctx, ox, oy, t) {
-        if (up < 1) { scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t, img, up); return; }
-        ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
-        if (id === "clinic") { // drying racks of herbs and a row of gourds
-          for (let k = 0; k < 3; k++) { const bx = Math.round(x + 34 + k * 7 - ox), by = Math.round(y - 30 - oy); ctx.fillStyle = "#6a4426"; ctx.fillRect(bx, by, 1, 30); for (let j = 0; j < 4; j++) { ctx.fillStyle = j % 2 ? "#5aa040" : "#7ac860"; ctx.fillRect(bx - 1, by + 3 + j * 6, 3, 3); } }
-          for (let k = 0; k < 4; k++) { ctx.fillStyle = "#c89a4a"; ctx.beginPath(); ctx.arc(Math.round(x - 40 + k * 7 - ox), Math.round(y - 3 - oy), 3, 0, TAU); ctx.fill(); ctx.fillStyle = "#5a3a1a"; ctx.fillRect(Math.round(x - 40 + k * 7 - ox), Math.round(y - 7 - oy), 1, 2); }
-        } else { // a weapon rack: spears and a club
-          const bx = Math.round(x + 34 - ox), by = Math.round(y - 30 - oy); ctx.fillStyle = "#3a2214"; ctx.fillRect(bx, by + 10, 18, 2); ctx.fillRect(bx, by + 24, 18, 2);
-          for (let k = 0; k < 4; k++) { ctx.fillStyle = "#8a5a30"; ctx.fillRect(bx + 2 + k * 4, by, 1, 30); ctx.fillStyle = "#d8dce8"; ctx.fillRect(bx + 1 + k * 4, by - 3, 3, 3); }
+        if (raising && !ruin) { const img = Hale.exterior(id); scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t, img, V.raising[id]); return; }
+        Hale.drawOutside(id, ctx, x, y, ox, oy, t, homeIn(id), ruin);
+        if (id === "hq" && !built) {
+              // smoke still rising from the ruin (fainter as time passes on), embers in the char
+              const strong = Gear.flag("introDone") ? 0.35 : 1;
+              for (let k = 0; k < 8; k++) { const u = (t * 0.18 + k / 8) % 1, r = 3 + u * 14, sx = x - 30 + (k % 3) * 28 + Math.sin(u * 5 + k) * 6 + u * 22, sy = y - 40 - u * 90; ctx.fillStyle = `rgba(60,56,62,${0.5 * (1 - u) * strong})`; ctx.beginPath(); ctx.arc(Math.round(sx - ox), Math.round(sy - oy), r, 0, TAU); ctx.fill(); }
+              for (let k = 0; k < 10; k++) if (Math.sin(t * 3 + k * 7) > 0.3) { ctx.fillStyle = k % 2 ? "#ff8a3a" : "#ffcf6a"; ctx.fillRect(Math.round(x - 60 + H2(k, 1, 3) * 120 - ox), Math.round(y - 8 - H2(k, 2, 3) * 30 - oy), 1, 1); }
+              // fallen beams across the paepae
+              ctx.fillStyle = "#1e1612"; ctx.save(); ctx.translate(Math.round(x - 30 - ox), Math.round(y - 6 - oy)); ctx.rotate(0.25); ctx.fillRect(0, 0, 46, 4); ctx.restore(); ctx.save(); ctx.translate(Math.round(x + 20 - ox), Math.round(y - 3 - oy)); ctx.rotate(-0.4); ctx.fillRect(0, 0, 38, 3); ctx.restore();
         }
-      } });
-      out.push({ x: x - 30, y: y - 2, box: [x - 46, y - 40, x - 10, y], draw() {} }, { x: x + 30, y: y - 2, box: [x + 10, y - 40, x + 46, y], draw() {} });
+      }, glow: ruin ? null : (g, ox, oy, t) => { if (!V.raising[id]) Hale.glowOutside(id, g, x, y, ox, oy, t, homeIn(id)); } });
+      for (const b of Hale.boxes(id, x, y)) out.push({ x: (b[0] + b[2]) / 2, y: b[3] - 2, box: b, draw() {} });
     }
     // the fire everyone gathers at: a ring of stones, logs, flames, sparks rising, a glow on the ground
     const C = V.CAMP;
@@ -300,6 +285,28 @@
     if (who === "warrior") return Gear.rescued("warrior");
     return false;
   };
+  // ---- at home: everyone with a house of their own goes in for a while when you come back from a land
+  // (so you know where to find them: their doorway is lit), and now and then through the day
+  const inT = {};
+  const homeReady = (who) => {
+    const id = HOME[who]; if (!id) return false;
+    if (id === "forge") return Gear.built("forge");
+    if (id === "darkroom") return Gear.ext().built.includes("darkroom");
+    if (id === "stall") return false;                                    // Makani's is an open stall: he keeps it
+    return !!(window.Hale && Hale.has(id)) && V.built(id) && V.raising[id] === undefined && !fallen();
+  };
+  V.homeReady = homeReady;
+  V.inside = (who) => (inT[who] || 0) > 0 && V.present(who) && homeReady(who);
+  V.sendHome = (who, sec) => { if (homeReady(who)) inT[who] = sec; };
+  // where the door is (where they go in and come out)
+  V.doorOf = function (who) {
+    const id = HOME[who];
+    if (id === "forge") return Forge.door();
+    if (id === "darkroom") { const M = World.caveMouth; return M ? { x: M.x, y: M.y + 6 } : null; }
+    const p = Gear.PLOTS.find((q) => q.id === id); if (!p || !window.Hale) return null;
+    return { x: p.x, y: p.y + 10 };
+  };
+  V.HOME = HOME;
   // the places each one works (a spot and the way they face): at home if it is built, otherwise near the fire
   function workSpot(who) {
     const P = (id) => Gear.PLOTS.find((p) => p.id === id), C = V.CAMP;
@@ -367,13 +374,14 @@
   function choose(p, t) {
     const r = Math.random(), C = V.CAMP, others = [...people.values()].filter((q) => q !== p && !q.talkTo && V.present(q.who));
     let to = null, act = "work", dur = 8 + Math.random() * 10;
-    if (r < 0.45) { const w = workSpot(p.who); to = { x: w.x, y: w.y, dir: w.dir }; act = w.act || "work"; dur = 10 + Math.random() * 14; }
+    if (r < 0.12 && homeReady(p.who) && V.doorOf(p.who)) { const d = V.doorOf(p.who); to = { x: d.x, y: d.y, dir: "up" }; act = "enter"; dur = 25 + Math.random() * 30; }
+    else if (r < 0.45) { const w = workSpot(p.who); to = { x: w.x, y: w.y, dir: w.dir }; act = w.act || "work"; dur = 10 + Math.random() * 14; }
     else if (r < 0.62) { const a = Math.random() * TAU; to = { x: C.x + Math.cos(a) * 26, y: C.y + Math.sin(a) * 14 + 6, dir: "fire" }; act = "fire"; }
     else if (r < 0.8 && others.length) { const q = others[(Math.random() * others.length) | 0]; to = { x: q.x + (Math.random() < 0.5 ? -18 : 18), y: q.y + 2, dir: "face" }; act = "chat"; p.talkTo = q.who; q.wait = 6; q.talkWith = p.who; dur = 6 + Math.random() * 5; }
     else if (r < 0.9) { const s = SEA_SPOTS[(Math.random() * SEA_SPOTS.length) | 0]; to = { x: s[0] * T, y: s[1] * T, dir: "down" }; act = "sea"; }
     else { const a = Math.random() * TAU, d = 40 + Math.random() * 80; to = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.7, dir: "down" }; act = "wander"; dur = 3; }
     p.goal = to; p.next = act; p.dur = dur; p.path = findPath(p.x, p.y, to.x, to.y) || null; p.act = "walk";
-    if (!p.path) { p.act = act; p.actT = dur; p.path = null; }
+    if (!p.path) { if (act === "enter") { inT[p.who] = dur; p.act = "work"; p.actT = 1; return; } p.act = act; p.actT = dur; p.path = null; }
   }
   const SPEED = 30;
   function stepPerson(p, dt, t) {
@@ -382,7 +390,8 @@
     if (p.wait > 0) { p.wait -= dt; p.moving = false; const q = people.get(p.talkWith); if (q) faceTo(p, q); return; }
     if (p.act === "walk" && p.path) {
       const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
-      if (d < 2) { p.path.shift(); if (!p.path.length) { p.path = null; p.act = p.next; p.actT = p.dur; if (p.goal.dir === "fire") faceTo(p, V.CAMP); else if (p.goal.dir === "face") { const q = people.get(p.talkTo); if (q) { faceTo(p, q); faceTo(q, p); q.wait = p.dur; q.talkWith = p.who; } } else p.dir = p.goal.dir; } }
+      if (d < 2) { p.path.shift(); if (!p.path.length && p.next === "enter") { p.path = null; inT[p.who] = p.dur; p.act = "work"; p.actT = 1; p.moving = false; return; }
+        if (!p.path.length) { p.path = null; p.act = p.next; p.actT = p.dur; if (p.goal.dir === "fire") faceTo(p, V.CAMP); else if (p.goal.dir === "face") { const q = people.get(p.talkTo); if (q) { faceTo(p, q); faceTo(q, p); q.wait = p.dur; q.talkWith = p.who; } } else p.dir = p.goal.dir; } }
       else { const sp = SPEED * dt; p.x += (dx / d) * Math.min(sp, d); p.y += (dy / d) * Math.min(sp, d); p.moving = true; p.walkPh += dt * 6; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
       return;
     }
@@ -398,13 +407,26 @@
   V.update = function (dt, t, scene) {
     objCache = null;
     for (const k in V.raising) { V.raising[k] += dt / 6; if (V.raising[k] >= 1) { delete V.raising[k]; V.rebuildGrid(); } }
-    if (scene !== "island") { lastScene = scene; return; }
+    // the time at home runs out while you're not in the room with them; then they come out of their door
+    for (const who in inT) {
+      if (inT[who] <= 0) continue;
+      const id = HOME[who], with_ = scene === "hale:" + id || (id === "forge" && scene === "forge") || (id === "darkroom" && scene === "cave");
+      if (!with_ && !(window.Cine && Cine.active)) inT[who] -= dt;
+      if (inT[who] <= 0 || !homeReady(who)) { inT[who] = 0; const p = people.get(who), d = V.doorOf(who); if (p && d) { p.x = d.x; p.y = d.y + 4; p.dir = "down"; p.path = null; p.act = "work"; p.actT = 1.5; p.moving = false; } }
+    }
+    if (scene !== "island") { if (scene === "level" && window.Level && Level.cur && Level.cur.name !== "sanctum" && !Level.cur.def.dojo) V.away = true; lastScene = scene; return; }
+    if (V.away || !lastScene) {
+      // home from a land (or the game just opened): everyone with a house is in it for the first while
+      V.away = false; let any = false, k = 0;
+      for (const who of Object.keys(HOME)) if (V.present(who) && homeReady(who)) { inT[who] = 55 + k * 9 + Math.random() * 25; k++; any = true; }
+      if (any && !Gear.flag("homeHint") && G() && G().banner && Gear.flag("introDone")) { Gear.setFlag("homeHint"); setTimeout(() => G().banner("HOME AGAIN", "Your people are indoors for now: look for the lit doorways"), 2600); }
+    }
     if (lastScene !== "island") { // home again: everyone where they belong (no one walking in from nowhere)
       for (const who of Object.keys(HOME)) { if (!V.present(who)) { people.delete(who); continue; } const p = person(who); if (!p.placed) { const w = workSpot(who); p.x = w.x; p.y = w.y; p.dir = w.dir; p.placed = 1; p.act = w.act || "work"; p.actT = 3 + Math.random() * 6; } }
       lastScene = "island";
     }
     for (const who of Object.keys(HOME)) if (V.present(who) && !people.has(who)) { const p = person(who); p.placed = 1; }
-    for (const [who, p] of people) { if (!V.present(who)) { people.delete(who); continue; } stepPerson(p, dt, t); }
+    for (const [who, p] of people) { if (!V.present(who)) { people.delete(who); continue; } if (!V.inside(who)) stepPerson(p, dt, t); }
   };
   // ---------------------------------------------------------------- drawing
   const DIRV = { down: "front", up: "back", left: "side", right: "side" };
@@ -425,19 +447,20 @@
     if (p.bubbleT > 0 && window.Cine) Cine.drawEmoteAt(ctx, X, Y - 38, { emote: p.bubble, emoteT: p.bubbleT }, t);
     if (p.want && Math.sin(t * 4) > -0.3) { ctx.fillStyle = "#1a0e24"; ctx.fillRect(X - 3, Y - 47, 7, 7); ctx.fillStyle = "#ffd27a"; ctx.fillRect(X - 1, Y - 46, 3, 3); ctx.fillRect(X, Y - 42, 1, 1); }
   }
+  V.drawPerson = drawPerson;
   V.drawables = function (scene) {
     if (scene !== "island") return [];
     const out = buildingObjects();
-    for (const p of people.values()) if (V.present(p.who) && !(window.Cine && Cine.actors.has(p.who))) out.push({ x: p.x, y: p.y, draw: (ctx, ox, oy, t) => drawPerson(ctx, p, ox, oy, t) });
+    for (const p of people.values()) if (V.present(p.who) && !V.inside(p.who) && !(window.Cine && Cine.actors.has(p.who))) out.push({ x: p.x, y: p.y, draw: (ctx, ox, oy, t) => drawPerson(ctx, p, ox, oy, t) });
     return out;
   };
   V.glows = function (g, ox, oy, t) { for (const o of buildingObjects()) if (o.glow) o.glow(g, ox, oy, t); };
   V.colliders = () => buildingObjects().filter((o) => o.box).map((o) => o.box);
   // ---------------------------------------------------------------- talking
   // the nearest villager in reach (for the E prompt)
-  V.nearest = function (x, y, r) { let best = null, bd = r || 30; for (const p of people.values()) { if (!V.present(p.who)) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
+  V.nearest = function (x, y, r) { let best = null, bd = r || 30; for (const p of people.values()) { if (!V.present(p.who) || V.inside(p.who)) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
   // stop and turn to you while you talk (and for a moment after)
   V.hold = function (p, x, y) { p.frozen = true; faceTo(p, { x, y }); p.path = null; p.act = "work"; p.actT = 4; };
   V.release = function (p) { p.frozen = false; };
-  V.reset = () => { people.clear(); grid = null; };
+  V.reset = () => { people.clear(); grid = null; for (const k in inT) delete inT[k]; };
 })();
