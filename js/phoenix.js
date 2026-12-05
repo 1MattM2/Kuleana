@@ -8,6 +8,12 @@
 //     ribbons in a wind, eyes white-hot. A great bird's flight: slow deep beats, long glides, a stall to strike.
 //     AWAKENED (below half her life) she dies into an egg of embers in the lava and is born again white-hot:
 //     her fire burns white and blue, her plumes multiply, a halo of fire turns behind her.
+//   THE BODY (remade): she is drawn from the real bird of the story, the ʻalae ʻula (the Hawaiian gallinule):
+//     short rounded wings, a plump body with a white stripe along the flank, a small head with a red frontal
+//     shield up the forehead and a red bill tipped yellow, a short cocked tail that flicks to flash the white
+//     beneath, and long legs with enormous toes that trail behind her when she flies. Grown huge and burning:
+//     ember-brown feathers each edged in fire, the stripe white-hot, the shield molten. (Awakened: slate-blue
+//     and white fire.)
 //   CHARACTER. A dancer made of fire, terrible and beautiful.
 //   FIGHT (each attack: what it tests / telegraph / action / opening):
 //     EMBER CRESCENT  reading a sweep / she rears, wings back, a line of fire showing the arc / a vast crescent
@@ -126,38 +132,83 @@
       for (let i = 1; i < 4; i++) { const back = e.va + Math.PI + sp * 2; P[i].x += (bx + Math.cos(back) * i * 5 - P[i].x) * 0.3; P[i].y += (by + Math.sin(back) * i * 4 - P[i].y) * 0.3; }
     }
   }
-  // ---- drawing: the plumes, the far wing, the body, the near wing, the head; every feather a tongue of fire
-  // laid in rows, white at its root and red at its tip, flickering; tips tearing off as sparks
-  function tongue(ctx, x0, y0, a, len, w, P, t, seed, heat) {
-    const ca = Math.cos(a), sa = Math.sin(a);
-    for (let s = 0; s < len; s += 1.2) {
-      const f = s / len, ww = w * (1 - f) * (0.8 + 0.4 * Math.sin(f * 3 + seed)), flick = Math.sin(t * 9 + seed + s * 0.3) * f * 2.2, X = x0 + ca * s - sa * flick, Y = y0 + sa * s + ca * flick;
-      const k = Math.max(0, Math.min(5, Math.round((1 - f) * 5 * heat - 0.4 + (H2(seed | 0, s | 0, 3) - 0.5))));
-      ctx.fillStyle = P[k]; ctx.fillRect(Math.round(X - ww / 2), Math.round(Y - ww / 2), Math.max(1, Math.round(ww)), Math.max(1, Math.round(ww)));
+  const PB = {
+    1: { plume: [[34, 14, 12], [62, 26, 18], [96, 42, 26], [134, 64, 34], [176, 96, 48]], shield: [[120, 14, 10], [200, 30, 18], [255, 80, 40], [255, 170, 110]], leg: [[110, 70, 10], [200, 140, 30], [255, 210, 90]] },
+    2: { plume: [[22, 26, 54], [40, 52, 96], [66, 86, 140], [104, 130, 186], [150, 180, 226]], shield: [[40, 80, 200], [90, 160, 255], [190, 230, 255], [255, 255, 255]], leg: [[90, 140, 220], [170, 210, 255], [240, 250, 255]] },
+  };
+  function birdBuf(e) { const S = 260; if (!e._phb) { const [cv, cx] = K.canvas(S, S), img = cx.createImageData(S, S); e._phb = { S, cv, cx, img, d: new Uint32Array(img.data.buffer) }; } return e._phb; }
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  function drawBird(e, ctx, x, Y, t, P, heat, fl, g) {
+    const Bf = birdBuf(e), S = Bf.S, C = S / 2, d = Bf.d; d.fill(0);
+    const pb = PB[e.phase >= 2 ? 2 : 1], FIRE = P.map(hex);
+    const pkc = (c) => (fl ? 0xffffffff : (255 << 24) | ((Math.min(255, c[2]) | 0) << 16) | ((Math.min(255, c[1]) | 0) << 8) | (Math.min(255, c[0]) | 0));
+    const va = e.va, ca = Math.cos(va), sa = Math.sin(va), ph = (e.flap / 2) % 1, back = (e.wingBack || 0), fold = e.state === "dying" ? Math.min(1, e.st) : e.state === "spread" ? -0.15 : 0;
+    const down = ph < 0.42, ext = Math.max(0.15, (down ? 1 : 0.35 + 0.65 * Math.abs(Math.cos((ph - 0.42) / 0.58 * Math.PI))) * (1 - Math.max(0, fold)) - back * 0.35 + Math.max(0, -fold));
+    const lift = down ? Math.cos(ph / 0.42 * Math.PI) : -Math.cos((ph - 0.42) / 0.58 * Math.PI);
+    const proj = (u, v) => [C + u * ca - v * sa, C + (u * sa + v * ca) * 0.84];
+    const put = (X, Y2, c) => { X |= 0; Y2 |= 0; if (X < 0 || Y2 < 0 || X >= S || Y2 >= S) return; d[Y2 * S + X] = pkc(c); };
+    // a feather: charcoal, its edge burning (the fire flickers along the margin, brightest at the tip)
+    const feather = (u0, v0, du, dv, l, w, lit, seed) => {
+      const nu = -dv, nv = du, n = Math.ceil(l * 2);
+      for (let i = 0; i <= n; i++) {
+        const f = i / n, ww = w * Math.pow(Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.5 + 0.0001), 0.5) * (1 - f * 0.35), uu = u0 + du * l * f, v1 = v0 + dv * l * f;
+        for (let o = -ww; o <= ww; o += 0.5) {
+          const q = o / Math.max(0.5, ww), fl2 = Math.sin(t * 11 + seed + i * 0.7) * 0.5 + 0.5;
+          let c;
+          if (q < -0.8 || f > 0.9 || (q > 0.85 && f > 0.6)) { const hk = (f > 0.9 ? 1.2 : 0) + fl2 * 0.9; c = FIRE[Math.max(1, Math.min(5, Math.round(1.4 + hk)))]; }   // the burning edge and tip
+          else { let k = Math.round(1.6 + lit * 2 + (q < 0 ? 0.5 : -0.2) - Math.abs(q) * 0.6 + PAL.bayer(i, o * 2) * 0.6); k = Math.max(0, Math.min(4, k)); c = pb.plume[k]; if (Math.abs(q) < 0.1 && f < 0.8) c = pb.plume[Math.min(4, k + 1)]; }
+          const [X, Y2] = proj(uu + nu * o, v1 + nv * o); put(X, Y2, c);
+        }
+      }
+    };
+    const sc = e.phase >= 2 ? 1.12 : 1;
+    // ---- the legs, trailing: long, gold, the toes enormous and spread (drawn first: under the tail)
+    for (const s2 of [1, -1]) {
+      const sw = Math.sin(t * 2.4 + s2) * 2, hip = [-8, s2 * 6], knee = [-24, s2 * (8 + sw * 0.3)], foot = [-44, s2 * (10 + sw)];
+      for (const [a, b2, w] of [[hip, knee, 2.4], [knee, foot, 1.8]]) { const n = 20; for (let i = 0; i <= n; i++) { const f = i / n, uu = (a[0] + (b2[0] - a[0]) * f) * sc, vv = (a[1] + (b2[1] - a[1]) * f) * sc; for (let o = -w; o <= w; o += 0.5) { const [X, Y2] = proj(uu, vv + o); put(X, Y2, pb.leg[o < -w * 0.3 ? 2 : o > w * 0.4 ? 0 : 1]); } } }
+      // four long toes, splayed
+      for (let k = 0; k < 4; k++) { const a = Math.PI + (k - 1.5) * 0.42 + s2 * 0.15, L2 = k === 0 ? 8 : 15; for (let i = 0; i < L2; i++) { const [X, Y2] = proj((foot[0] + Math.cos(a) * i) * sc, (foot[1] + Math.sin(a) * i) * sc); put(X, Y2, pb.leg[i < L2 - 2 ? 1 : 2]); } }
     }
-  }
-  function wing(ctx, e, side, x, y, t, P, heat, wox, woy) {
-    // the wing's bones: shoulder, wrist, tip; the beat swings them; rearing draws them back
-    const beat = Math.sin(e.flap * TAU / 2), back = (e.wingBack || 0) * 0.9, fold = e.state === "dying" ? Math.min(1, e.st) : e.state === "egg" ? 1 : 0;
-    const va = e.va, base = va + side * (Math.PI / 2 + back * 0.9) + side * fold * 1.2, sx = x + side * 4 * Math.cos(va + Math.PI / 2), sy = y - 4;
-    const span = (e.phase >= 2 ? 120 : 100) * (1 - fold * 0.7) * (e.state === "spread" ? 1.15 : 1);
-    const wristA = base - side * (0.25 - beat * 0.35), tipA = base - side * (0.6 - beat * 0.6);
-    const wx = sx + Math.cos(wristA) * span * 0.45, wy = sy + Math.sin(wristA) * span * 0.45 * 0.6 - beat * 14;
-    const tx = wx + Math.cos(tipA) * span * 0.55, ty = wy + Math.sin(tipA) * span * 0.55 * 0.6 - beat * 10;
-    // primaries from the wrist to the tip, then secondaries along the arm, each swept back from the bone
-    for (let k = 0; k < 14; k++) {
-      const f = k / 13, bx = wx + (tx - wx) * f, by = wy + (ty - wy) * f, sweep = va + Math.PI - side * (0.25 + f * 0.5), len = 34 + f * 30 + Math.sin(k * 1.7) * 6;
-      tongue(ctx, bx, by, sweep, len, 7 - f * 2, P, t, k * 7 + side * 3, heat);
+    // ---- the tail: short and cocked, flicking up to flash the white-hot feathers beneath
+    const flick = Math.max(0, Math.sin(t * 3.1)) ** 6;
+    for (let i = -3; i <= 3; i++) feather(-20 * sc, i * 2 * sc, -1, i * 0.08, 14 * sc * (1 - flick * 0.4), 2.4 * sc, 0.1 - Math.abs(i) * 0.05, i * 9 + 3);
+    if (flick > 0.2) for (let i = -2; i <= 2; i++) { const L2 = 10 * flick * sc; for (let s3 = 0; s3 < L2; s3 += 0.5) for (let o = -1.5; o <= 1.5; o += 0.5) { const [X, Y2] = proj(-22 * sc - s3, i * 2.5 * sc + o); put(X, Y2, FIRE[s3 < L2 * 0.6 ? 5 : 4]); } }
+    // ---- the wings: rounded (a gallinule's), on a skeleton; the far one first
+    const near = Math.sin(va) >= 0 ? 1 : -1;
+    for (const side of [-near, near]) {
+      const s2 = side, lit = s2 === near ? 0.18 : -0.08, span = Math.cos(lift * 0.5) * sc * (e.phase >= 2 ? 1.08 : 1);
+      const dir = (a) => [-Math.sin(a), s2 * Math.cos(a)];
+      const hum = 0.05 + back * 0.7 + Math.max(0, fold) * 0.8, fore = 0.2 + (1 - ext) * 0.9 + back * 0.6, hand = 0.1 + (1 - ext) * 1.3 + back * 0.8;
+      const L1 = 16 * span, L2 = 24 * span, L3 = 20 * span * (0.75 + ext * 0.25);
+      const Sh = [6 * sc, s2 * 8 * sc], d1 = dir(hum), El = [Sh[0] + d1[0] * L1, Sh[1] + d1[1] * L1], d2 = dir(fore), Wr = [El[0] + d2[0] * L2, El[1] + d2[1] * L2], d3 = dir(hand);
+      const backDir = (a) => dir(a + Math.PI / 2 * 0.98);
+      // primaries: twelve, short and broad, fanned into a rounded tip
+      for (let i = 0; i <= 11; i++) { const f = i / 11, ru = Wr[0] + d3[0] * L3 * f * 0.6, rv = Wr[1] + d3[1] * L3 * f * 0.6, a = hand + 0.1 + (1 - f) * (0.85 + ext * 0.3), [du, dv] = dir(a), len = (16 + Math.sin(Math.min(1, f * 1.3) * Math.PI * 0.9) * 14 - f * 6) * sc * (0.85 + ext * 0.15); feather(ru, rv, du, dv, len, (3.8 - f * 1.2) * sc, lit + lift * 0.15, i * 5 + s2); }
+      for (let i = 0; i < 12; i++) { const f = i / 11, ru = El[0] + (Wr[0] - El[0]) * f, rv = El[1] + (Wr[1] - El[1]) * f, [du, dv] = backDir(fore - 0.1); feather(ru, rv, du, dv, (25 - f * 6) * sc, 3.6 * sc, lit + lift * 0.2, i * 7 + 40 + s2); }
+      for (let i = 0; i < 6; i++) { const f = i / 5, ru = Sh[0] + (El[0] - Sh[0]) * f, rv = Sh[1] + (El[1] - Sh[1]) * f, [du, dv] = backDir(hum + 0.2); feather(ru, rv, du, dv, (22 + f * 3) * sc, 3.6 * sc, lit, i * 3 + 80); }
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 14; i++) { const f = i / 13, A = f < 0.4 ? [Sh, El, f / 0.4] : [El, Wr, (f - 0.4) / 0.6], ru = A[0][0] + (A[1][0] - A[0][0]) * A[2], rv = A[0][1] + (A[1][1] - A[0][1]) * A[2], [du, dv] = backDir((f < 0.4 ? hum : fore) + 0.2); feather(ru - du * row * 3, rv - dv * row * 3, du, dv, (9 - row * 2) * sc, 3 * sc, lit + 0.4 - row * 0.15, i + row * 20 + 120); }
+      // the leading edge, white-hot
+      for (const [A, B2] of [[Sh, El], [El, Wr]]) for (let k = 0; k <= 24; k++) { const f = k / 24, [X, Y2] = proj(A[0] + (B2[0] - A[0]) * f, A[1] + (B2[1] - A[1]) * f); put(X, Y2, FIRE[k % 5 === 0 ? 5 : 4]); }
     }
-    for (let k = 0; k < 10; k++) { const f = k / 9, bx = sx + (wx - sx) * f, by = sy + (wy - sy) * f, sweep = va + Math.PI - side * 0.15; tongue(ctx, bx, by, sweep, 26 + f * 10, 8, P, t, k * 11 + side * 5, heat); }
-    // the leading edge: a bright line of gold along the bones
-    for (const [a1, b1, a2, b2] of [[sx, sy, wx, wy], [wx, wy, tx, ty]]) { const L2 = Math.hypot(a2 - a1, b2 - b1); for (let s = 0; s < L2; s += 1) { ctx.fillStyle = s % 5 === 0 ? P[5] : P[4]; ctx.fillRect(Math.round(a1 + (a2 - a1) * s / L2), Math.round(b1 + (b2 - b1) * s / L2), 2, 2); } }
-    if (Math.random() < 0.5) Combat.addPart({ x: tx + wox, y: ty + woy, vx: rnd(-20, 20), vy: rnd(-40, -10), g: -10, life: 0.6, col: P[4], size: 1, kind: "ember", glow: true });
+    // ---- the body: plump, charcoal, the flank stripe burning white
+    for (let u = -22; u <= 16; u += 0.5) { const f = (u + 22) / 38, w = 13 * sc * Math.sin(Math.min(1, f * 1.08) * Math.PI * 0.94 + 0.12); for (let v = -w; v <= w; v += 0.5) { const q = v / w, l = 0.45 + q * 0.25 * -near - (1 - f) * 0.15 + PAL.bayer(u * 2, v * 2) * 0.2; let c = pb.plume[Math.max(0, Math.min(4, Math.round(l * 4)))]; if (Math.abs(Math.abs(q) - 0.78) < 0.08 && f > 0.25 && f < 0.75) c = FIRE[Math.sin(t * 8 + u) > 0 ? 5 : 4]; const [X, Y2] = proj(u * sc, v); put(X, Y2, c); } }
+    // ---- the head: small and round on a short neck, the frontal shield molten red up the forehead, the bill red
+    // with a gold tip, the eye white
+    const hu = 22 * sc;
+    for (let r = 0; r < 7 * sc; r += 0.5) for (let a = 0; a < TAU; a += 0.12) { const uu = hu + Math.cos(a) * r, vv = Math.sin(a) * r, l = 0.5 - Math.sin(a) * near * 0.2 - r / 7 * 0.3; const [X, Y2] = proj(uu, vv); put(X, Y2, pb.plume[Math.max(0, Math.min(4, Math.round(l * 4 + 0.5)))]); }
+    for (let uu = hu - 2; uu <= hu + 8; uu += 0.5) for (let vv = -2.6; vv <= 2.6; vv += 0.5) { const f = (uu - hu + 2) / 10, w = 2.6 - f * 0.6; if (Math.abs(vv) > w) continue; const fl2 = Math.sin(t * 6 + uu) * 0.5 + 0.5; const [X, Y2] = proj(uu * 1, vv); put(X, Y2, pb.shield[Math.min(3, Math.round(1 + fl2 + (vv * -near > 0 ? 0.6 : 0)))]); }
+    for (let uu = hu + 8; uu <= hu + 16 * sc; uu += 0.5) { const f = (uu - hu - 8) / (8 * sc), w = 2 * (1 - f * 0.8); for (let vv = -w; vv <= w; vv += 0.5) { const [X, Y2] = proj(uu, vv); put(X, Y2, f > 0.72 ? pb.leg[2] : pb.shield[vv * -near > 0 ? 2 : 1]); } }
+    for (const s2 of [1, -1]) { const [X, Y2] = proj(hu + 3, s2 * 4.5); put(X, Y2, [255, 255, 240]); put(X + 1, Y2, [255, 255, 240]); }
+    Bf.cx.putImageData(Bf.img, 0, 0);
+    ctx.drawImage(Bf.cv, Math.round(x - C), Math.round(Y - C));
+    if (g) { L0.glow(g, x + Math.cos(va) * 26, Y + Math.sin(va) * 22, 26, e.phase >= 2 ? "150,200,255" : "255,90,40", 0.5); }
+    // sparks tearing off the wingtips
+    if (Math.random() < 0.6) Combat.addPart({ x: e.x + rnd(-60, 60), y: e.y - (e.z || 0) + rnd(-30, 20), vx: rnd(-20, 20), vy: rnd(-50, -10), g: -10, life: 0.7, col: P[Math.random() < 0.5 ? 4 : 3], size: 1, kind: "ember", glow: true });
   }
   E.DRAW.phoenix = (e, ctx, ox, oy, t, g, introY, fl) => {
     const x = e.x - ox, y = e.y - oy + introY, z = e.z || 0, P = fl ? ["#fff", "#fff", "#fff", "#fff", "#fff", "#fff"] : pal(e), heat = (e.glowK ?? 1);
     // her light on the ground, and a heat-shadow under her
-    if (g) { L0.glow(g, x, y, 160 * Math.min(1.3, heat), e.phase >= 2 ? "160,210,255" : "255,150,60", 0.55 * Math.min(1, heat)); L0.glow(g, x, y - z, 90, e.phase >= 2 ? "230,245,255" : "255,220,140", 0.6 * Math.min(1, heat)); }
+    if (g) { L0.glow(g, x, y, 160 * Math.min(1.3, heat), e.phase >= 2 ? "160,210,255" : "255,150,60", 0.4 * Math.min(1, heat)); L0.glow(g, x, y - z, 90, e.phase >= 2 ? "230,245,255" : "255,220,140", 0.22 * Math.min(1, heat)); }
     ctx.fillStyle = "rgba(20,6,4,0.35)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), 50 * (1 - Math.min(0.7, z / 300)), 14 * (1 - Math.min(0.7, z / 300)), 0, 0, TAU); ctx.fill();
     if (e.state === "egg") { drawEgg(ctx, x, y, t, e, g); return; }
     const Y = y - z;
@@ -166,19 +217,13 @@
     // the tail-plumes: ribbons of fire, thick at the root, each ending in a flame like an eye
     const n = e.phase >= 2 ? 9 : 6;
     for (let k = 0; k < n; k++) { const Pp = e.plumes[k].pts; for (let i = 0; i < Pp.length - 1; i++) { const p = Pp[i], f = i / (Pp.length - 1), w = 4 - f * 2.5, col = P[Math.max(1, Math.round(4 - f * 3))]; ctx.fillStyle = col; ctx.fillRect(Math.round(p.x - ox - w / 2), Math.round(p.y - oy + introY - w / 2), Math.ceil(w), Math.ceil(w)); } const tp = Pp[Pp.length - 1]; ctx.fillStyle = P[5]; ctx.fillRect(Math.round(tp.x - ox) - 2, Math.round(tp.y - oy + introY) - 2, 4, 4); ctx.fillStyle = P[2]; ctx.fillRect(Math.round(tp.x - ox) - 1, Math.round(tp.y - oy + introY) - 1, 2, 2); }
-    // the far wing (behind), the body, the near wing
-    const near = Math.sin(e.va) >= 0 ? 1 : -1;
-    wing(ctx, e, -near, x, Y, t, P, heat * 0.85, ox, oy - introY);
-    // the body: a tapering teardrop of fire round a molten-gold core
-    const ca = Math.cos(e.va), sa = Math.sin(e.va);
-    for (let s = -22; s <= 16; s += 1) { const w = s < -8 ? (22 + s) * 0.5 : 8 - Math.max(0, s - 6) * 0.6; for (let o = -w; o <= w; o += 1) { const g2 = Math.abs(o) / Math.max(1, w), n2 = K.noise(s / 5 - t * 3, o / 4); const k = g2 < 0.35 ? 5 : g2 < 0.6 ? 4 : n2 > 0.5 ? 3 : 2; ctx.fillStyle = P[Math.min(5, Math.round(k * Math.min(1.1, heat)))]; ctx.fillRect(Math.round(x + ca * s - sa * o), Math.round(Y + (sa * s + ca * o) * 0.8), 1, 1); } }
-    wing(ctx, e, near, x, Y, t, P, heat, ox, oy - introY);
-    // the head: a crest streaming back, the beak, the white-hot eye
-    const hx = x + ca * 20, hy = Y + sa * 16 - 6;
-    for (let k = 0; k < 5; k++) tongue(ctx, hx, hy - 2, e.va + Math.PI + (k - 2) * 0.25 - 0.4, 18 + k * 3, 4, P, t, k * 13 + 90, heat);
-    ctx.fillStyle = P[4]; ctx.beginPath(); ctx.arc(Math.round(hx), Math.round(hy), 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = P[2]; for (let k = 0; k < 8; k++) ctx.fillRect(Math.round(hx + ca * (5 + k)), Math.round(hy + sa * (5 + k) * 0.8), 2, 1);
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(hx - sa * 2), Math.round(hy - 1 + ca * 2), 2, 1);
+    // ---- the bird herself: an ʻalae ʻula (the Hawaiian gallinule, the mudhen of the fire story) grown huge and
+    // burning. Drawn from above into her own buffer on a skeleton, like the pelican: short rounded wings of
+    // charcoal feathers each edged in fire; a plump body with the gallinule's white flank stripe burning white-
+    // hot; the small head with its red frontal shield and red bill tipped gold; the short cocked tail flicking up
+    // to show the white beneath; the long legs and enormous toes trailing behind her, as a gallinule's do in flight
+    drawBird(e, ctx, x, Y, t, P, heat, fl, g);
+    const ca = Math.cos(e.va), sa = Math.sin(e.va), hx = x + ca * 34, hy = Y + sa * 28 - 4;
     if (e.state === "rear" || e.state === "dance0" || e.state === "halo" && e.st < 0.7 || e.state === "spread" && e.st < 0.4 || e.state === "shake" && e.st < 0.5) telegraph(ctx, hx, hy - 30, t);
     // the mark of the comet on the ground
     if (e.state === "mark") { const u = Math.min(1, e.st / 1.1), X = e.mx - ox, Yg = e.my - oy; ctx.strokeStyle = `rgba(255,${e.phase >= 2 ? 240 : 170},80,${0.4 + u * 0.5})`; ctx.lineWidth = 1; for (const r of [22, 34]) { ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Yg), r * (1.5 - u * 0.5), r * 0.55 * (1.5 - u * 0.5), 0, 0, TAU); ctx.stroke(); } for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + u * 2; ctx.fillStyle = P[4]; ctx.fillRect(Math.round(X + Math.cos(a) * 30 * (1.5 - u)), Math.round(Yg + Math.sin(a) * 16 * (1.5 - u)), 3, 2); } }
