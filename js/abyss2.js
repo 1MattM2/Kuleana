@@ -349,4 +349,79 @@
     if (e.state === "raise" || e.state === "crouch" || e.state === "throwW") telegraph(ctx, x, y - 92, t);
   };
   E.NET.aikanaka = { ser: (q, o) => { o.cl = r2(q.club); o.gp = r2(q.gp); }, app: (e, o) => { e.club = o.cl; e.gp = o.gp; } };
+
+  // ================================================================== THE MIRROR (the golem of black glass)
+  // TRUTH: obsidian (volcanic glass), the stone the old ones polished into mirrors: black, glassy, breaking in
+  //   curved conchoidal facets with razor edges, a sharp white specular where the light catches it. The golem is
+  //   slabs of it held together by nothing: each part (the head, the chest slab, the arms, the legs) hovers a
+  //   finger's breadth from the next with light in the gaps, and each settles a moment after the step (secondary
+  //   motion). In its chest a pane polished to a mirror: your reflection in it, turning as you turn. Your
+  //   strongest weapon in its hand, cut from the same glass.
+  // FIGHT: it moves as your reflection across the chamber and swings your weapon back when you swing; new: the
+  //   SHARD VOLLEY (it shrugs, and its edges fly off as splinters in a fan; when the mirror is broken they fly
+  //   twice). Broken at half, it hunts you, chaining swings.
+  const OB2 = [[4, 3, 10], [12, 10, 22], [24, 20, 38], [40, 34, 60], [64, 56, 92], [104, 96, 140], [200, 196, 232]];
+  const mgAI0 = AI.mirrorgolem;
+  AI.mirrorgolem = function (e, dt, t, P, L, api, d) {
+    if (e.state === "shardW") { e.shrug = sm(e.st / 0.5); if (e.st > 0.55) { e.state = "shard"; e.st = 0; sfx(api, "glassBreak"); const n = e.broken ? 2 : 1; for (let r = 0; r < n; r++) for (let k = -3; k <= 3; k++) { const a = Math.atan2(P.y - e.y, P.x - e.x) + k * 0.18 + (r ? 0.09 : 0); L.shots.push({ kind: "glassshard", x: e.x, y: e.y - 30, vx: Math.cos(a) * (190 - r * 40), vy: Math.sin(a) * (190 - r * 40), t: -r * 0.2, life: 0.9, dmg: 1, r: 4, a }); } } return; }
+    if (e.state === "shard") { e.shrug = Math.max(0, 1 - e.st / 0.3); if (e.st > 0.45) { e.state = e.broken ? "hunt" : "idle"; e.st = 0; } return; }
+    if ((e.state === "idle" || e.state === "hunt") && e.cd <= 0 && d > 70 && Math.random() < 0.012 * 60 * dt) { e.state = "shardW"; e.st = 0; e.cd = rnd(1.6, 2.4); return; }
+    mgAI0.call(this, e, dt, t, P, L, api, d);
+    for (let k = 0; k < 6; k++) { e.bob = e.bob || [0, 0, 0, 0, 0, 0]; const want = e.moving ? Math.sin((e.gait || 0) + k * 0.9) * 2 : Math.sin(t * 1.5 + k) * 0.8; e.bob[k] += (want - e.bob[k]) * Math.min(1, dt * (4 + k)); }
+  };
+  E.SHOT_DRAW.glassshard = (ctx, s, x, y) => { if (s.t < 0) return; const ca = Math.cos(s.a), sa = Math.sin(s.a); for (let k = -4; k <= 4; k++) { ctx.fillStyle = k > 2 ? "#e8e4ff" : k > -2 ? "#5a4e8a" : "#1c172c"; ctx.fillRect(Math.round(x + ca * k), Math.round(y + sa * k * 0.8), k > 2 ? 1 : 2, 1); } };
+  E.DRAW.mirrorgolem = (e, ctx, ox, oy, t, g, introY, fl) => {
+    const B = RS.buf(e, "_mg", 160, 150); B.clear(); B.fl = fl;
+    const f = e.face || 1, C = B.C, base = B.H - 10, bob = e.bob || [0, 0, 0, 0, 0, 0], sh = e.shrug || 0, br = e.broken;
+    const Pt = (lx, ly) => [C + lx * f, base - ly];
+    const sweep = (t * 0.5) % 1.8 - 0.4;               // the light sliding across the glass
+    // a slab: a polygon of glass, its conchoidal facets each flat-shaded with a bright edge, and the sweep of light
+    const slab = (pts, lit, seed) => {
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of pts) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      RS.poly(B, pts, (x, y) => {
+        const fx = Math.floor((x * 0.8 + y * 0.5) / 6), fy = Math.floor((y * 0.9 - x * 0.35) / 7), h = K.hash2(fx + seed, fy, 9);
+        const lx = (x - x0) / Math.max(1, x1 - x0), ly = (y - y0) / Math.max(1, y1 - y0);
+        let l = 0.32 + lit + h * 0.28 - lx * 0.12 - ly * 0.1;
+        const ex = ((x * 0.8 + y * 0.5) / 6) % 1, ey = ((y * 0.9 - x * 0.35) / 7) % 1; if (ex < 0.12 || ey < 0.1) l += 0.22;           // a facet's bright edge
+        if (Math.abs((lx + ly) * 0.7 - sweep) < 0.06) l = 0.96;                                                                        // the sliding glint
+        return RS.shade(OB2, Math.min(1, l), x, y);
+      });
+    };
+    // the gaps between the slabs glow (orange while whole, teal once broken)
+    const gapC = br ? [110, 240, 230] : [255, 150, 70];
+    const gp = e.gait || 0, step = Math.sin(gp) * 3 * (e.moving ? 1 : 0);
+    // legs: two split columns, each hovering under the hip slab
+    slab([Pt(-15 + step, 24 + bob[0]), Pt(-4 + step, 24 + bob[0]), Pt(-5 + step * 1.3, 2), Pt(-16 + step * 1.3, 2)], -0.12, 3);
+    slab([Pt(4 - step, 24 + bob[1]), Pt(15 - step, 24 + bob[1]), Pt(16 - step * 1.3, 2), Pt(5 - step * 1.3, 2)], 0, 5);
+    for (const lx of [-10, 10]) for (let k = -4; k <= 4; k++) B.put(...Pt(lx + k, 26 + bob[0] * 0.5), gapC);
+    // the chest slab: a great wedge; the far shoulder; the near shoulder rising when it shrugs
+    const chestY = 28 + bob[2];
+    slab([Pt(-21, chestY + 34), Pt(21, chestY + 36), Pt(17, chestY + 12), Pt(12, chestY), Pt(-12, chestY), Pt(-18, chestY + 12)], 0.05, 7);
+    slab([Pt(-30, chestY + 36 + sh * 6), Pt(-19, chestY + 42 + sh * 6), Pt(-15, chestY + 30), Pt(-25, chestY + 26)], -0.1, 9);
+    slab([Pt(18, chestY + 42 + sh * 6), Pt(30, chestY + 37 + sh * 6), Pt(26, chestY + 26), Pt(15, chestY + 30)], 0.12, 11);
+    // the mirror pane in the chest: your reflection (as you stand, turned as you turn), cool and glassy, a glare
+    const pane = [Pt(-9, chestY + 28), Pt(9, chestY + 28), Pt(9, chestY + 6), Pt(-9, chestY + 6)];
+    RS.poly(B, pane, (x, y) => [10, 10, 20]);
+    for (let k = -9; k <= 9; k++) { B.put(...Pt(k, chestY + 29), [180, 176, 210]); B.put(...Pt(k, chestY + 5), [60, 54, 90]); }
+    // the head: a smooth faceless dome of glass, a seam of light where a face would be
+    const hd = Pt(0, chestY + 50 + bob[3]);
+    RS.poly(B, [[hd[0] - 9, hd[1] + 6], [hd[0] + 9, hd[1] + 6], [hd[0] + 10, hd[1] - 4], [hd[0] + 4, hd[1] - 11], [hd[0] - 4, hd[1] - 11], [hd[0] - 10, hd[1] - 4]], (x, y) => { const l = 0.4 - (x - hd[0]) * f * 0.02 - (y - hd[1]) * 0.03 + (Math.abs((x - hd[0]) * 0.1 + (y - hd[1]) * 0.08 - sweep * 2 + 1) < 0.08 ? 0.5 : 0); return RS.shade(OB2, l, x, y); });
+    for (let k = -6; k <= 6; k++) B.put(hd[0] + k, hd[1] - 1, gapC);
+    for (let k = -8; k <= 8; k++) B.put(hd[0] + k, hd[1] + 8, gapC);
+    // the arm and your weapon cut in glass: a slab arm, the weapon a black blade edged in its own colour
+    const aa = e.state === "mirror" ? e.aim + (e.st < 0.18 ? -1.2 : 0.8) : Math.PI / 2 + 0.3, ca = Math.cos(aa), sa = Math.sin(aa);
+    const so = Pt(24, chestY + 34 + sh * 6), el = [so[0] + ca * 13, so[1] + sa * 10 + bob[4]], tip = [so[0] + ca * 42, so[1] + sa * 32 + bob[4]];
+    RS.seg(B, so, el, 5, 4, OB2, 0.15); RS.seg(B, el, tip, 2.2, 1.2, OB2, 0.3);
+    const wc = (e.wcol || "#c8c0b0"), wr = [parseInt(wc.slice(1, 3), 16), parseInt(wc.slice(3, 5), 16), parseInt(wc.slice(5, 7), 16)];
+    RS.line(B, el, tip, wr);
+    const x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY);
+    shadow(ctx, x, y, 26, 7, 0.45); B.draw(ctx, x, y - B.H / 2 + 10);
+    // the reflection itself (your sprite, mirrored and turned as you are, in the pane)
+    const P = window.__G && __G.player, hv = P ? ({ down: "front", up: "back", left: "side", side: "side", right: "side" })[P.dir] || "front" : "front";
+    const hf = window.__G && __G.heroFrame ? __G.heroFrame(hv, P && P.moving ? 1 + (Math.floor(t * 8) % 2) : 0) : null;
+    if (hf && !fl) { const px = x + 0, py = y - B.H / 2 + 10 + (B.CY - (chestY + 17)) - B.CY + base - 0; ctx.save(); ctx.translate(x, y - chestY - 28 + 10 - 10 + 10); ctx.scale(-(P && P.dir === "left" ? -1 : 1) * 0.62, 0.62); ctx.globalAlpha = 0.85; ctx.filter = br ? "brightness(1.6) hue-rotate(150deg) saturate(0.6)" : "brightness(1.4) saturate(0.5) sepia(0.4)"; ctx.drawImage(hf, -12, 0); ctx.restore(); void px; void py; }
+    if (g) L0.glow(g, x, y - chestY - 14, 40, br ? "110,240,230" : "255,150,60", 0.45);
+    if (e.state === "shardW") telegraph(ctx, x, y - chestY - 70, t);
+    if (e.state === "shatter") { for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; ctx.fillStyle = "#8af8ee"; for (let r = 0; r < 24; r++) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y - chestY - 17 + Math.sin(a) * r), 1, 1); } }
+  };
 })();
