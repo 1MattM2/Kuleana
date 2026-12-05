@@ -1,7 +1,7 @@
 // Touch controls, shown only on phones and tablets (a coarse pointer / touch screen).
 //
 // Left half of the screen: a floating thumbstick (push it far to run). Right side: Attack, Dodge,
-// Use (hold it to revive a partner) and Weapon. Top right: Settings and Co-op. The buttons speak the
+// Use (hold it to revive a partner) and Weapon. The HUD itself is tappable too (see main.js: weapons, heal, talisman). Top right: Settings and Co-op. The buttons speak the
 // keyboard's language (they send the same key codes), so everything the keyboard can do, they can.
 (function () {
   // a phone or tablet: its main pointer is a finger. A touchscreen laptop (a mouse or trackpad as well as the
@@ -35,8 +35,7 @@
   // buttons: [label, key code, right, bottom, size, hold?]
   const B = [
     ["ATK", "KeyJ", 22, 30, 74], ["ROLL", "Space", 106, 18, 58], ["USE", "KeyE", 32, 116, 56, true], ["WPN", "KeyR", 104, 92, 48],
-    ["HEAL", "KeyH", 166, 18, 40], ["SPR", "KeyT", 170, 66, 40],
-  ];
+  ];   // (heal and talisman: tap their slots under the hearts; a weapon: tap it on the bar)
   for (const [label, code, r, b, size, hold] of B) {
     const d = document.createElement("div"); d.className = "tb"; d.textContent = label;
     Object.assign(d.style, { right: `calc(${r}px + env(safe-area-inset-right))`, bottom: `calc(${b}px + env(safe-area-inset-bottom))`, width: size + "px", height: size + "px" });
@@ -49,7 +48,12 @@
   for (const [label, code, r] of [["MENU", "Escape", 10], ["CO-OP", "KeyC", 60], ["INV", "KeyI", 110]]) {
     const d = document.createElement("div"); d.className = "tb sm"; d.textContent = label;
     Object.assign(d.style, { right: `calc(${r}px + env(safe-area-inset-right))`, top: `calc(8px + env(safe-area-inset-top))`, width: "46px" });
-    d.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); key("keydown", code); setTimeout(() => key("keyup", code), 60); });
+    // these act on the tap's release (a click): acting on the press opened the menu under the finger, and the
+    // same tap's click then landed on the menu's backdrop and shut it again (only a long press got through)
+    d.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); d.classList.add("down"); });
+    const off = () => d.classList.remove("down");
+    d.addEventListener("pointercancel", off); d.addEventListener("pointerleave", off);
+    d.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); off(); window.Ambience && Ambience.start(); key("keydown", code); setTimeout(() => key("keyup", code), 60); });
     el.appendChild(d);
   }
 
@@ -57,7 +61,7 @@
   let sid = null, ox = 0, oy = 0;
   const R = 50;
   addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" || sid !== null || e.clientX > innerWidth * 0.5 || (window.Menu && Menu.open)) return;
+    if (e.pointerType === "mouse" || sid !== null || e.clientX > innerWidth * 0.5 || (window.Menu && Menu.open) || (Pad.hitHud && Pad.hitHud(e))) return;
     sid = e.pointerId; ox = e.clientX; oy = e.clientY;
     stick.style.display = "block"; stick.style.left = ox + "px"; stick.style.top = oy + "px"; knob.style.transform = "";
     Pad.active = true; Pad.x = Pad.y = Pad.mag = 0;

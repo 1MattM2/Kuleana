@@ -1,7 +1,7 @@
 // Settings: Esc opens it (C jumps straight to Co-op). Tabs for co-op, gameplay controls, sound and
 // how to work the menu itself. Solo play pauses while it is open; co-op keeps running.
 (function () {
-  const M = (window.Menu = { open: false, tab: "coop", el: null });
+  const M = (window.Menu = { open: false, tab: "coop", el: null, openedAt: 0 });
   const TABS = [["gear", "Gear"], ["book", "Bestiary"], ["coop", "Co-op"], ["controls", "Controls"], ["sound", "Sound"], ["menu", "Menu"]];
   const CONTROLS = [
     ["Move", "W A S D  /  Arrow keys"], ["Run", "Shift (hold)"], ["Attack", "J  /  Left click. Press again mid-swing to chain a combo"],
@@ -15,7 +15,7 @@
     const el = (M.el = document.createElement("div"));
     el.id = "menu";
     el.innerHTML = `<div class="mn-box">
-      <div class="mn-head"><span class="mn-title">SETTINGS</span><span class="mn-x" data-a="close">Esc ✕</span></div>
+      <div class="mn-head"><span class="mn-title">SETTINGS</span><button class="mn-x" data-a="close">${window.TouchPad && TouchPad.enabled ? "✕ Close" : "Esc ✕"}</button></div>
       <div class="mn-tabs">${TABS.map(([k, n]) => `<button class="mn-tab" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="mn-page" data-page="gear"><div class="mn-gearwrap"></div></div>
       <div class="mn-page" data-page="book"><div class="mn-bookwrap"></div></div>
@@ -40,11 +40,11 @@
       <div class="mn-page" data-page="menu"><div class="mn-row"><button data-a="save">Save game</button><button data-a="quit">Quit to title</button></div><table class="mn-table">${MENU_KEYS.map(([a, k]) => `<tr><td>${a}</td><td>${k}</td></tr>`).join("")}</table></div>
     </div>`;
     const st = document.createElement("style");
-    st.textContent = `#menu{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,6,12,.55);z-index:40;font:16px 'Pixelify Sans',monospace;color:#fff6dc}
-      #menu .mn-box{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:#140c16;border:3px solid #f2d070;box-shadow:0 0 0 3px #2a1a2e;padding:16px 18px}
-      #menu .mn-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+    st.textContent = `#menu{position:fixed;inset:0;display:none;align-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);justify-content:center;background:rgba(8,6,12,.55);z-index:40;font:16px 'Pixelify Sans',monospace;color:#fff6dc}
+      #menu .mn-box{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);max-height:calc(100dvh - 16px);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#140c16;border:3px solid #f2d070;box-shadow:0 0 0 3px #2a1a2e;padding:16px 18px}
+      #menu .mn-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;position:sticky;top:-16px;background:#140c16;z-index:1;padding-top:2px}
       #menu .mn-title{color:#f2d070;font-size:24px;letter-spacing:3px}
-      #menu .mn-x{cursor:pointer;color:#c8b890}
+      #menu .mn-x{cursor:pointer;color:#c8b890;min-width:48px;min-height:40px;font-size:16px}
       #menu .mn-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
       #menu button{font:inherit;background:#3a2a3e;color:#fff6dc;border:2px solid #6a5070;padding:5px 10px;cursor:pointer}
       #menu button:hover,#menu .mn-tab.on{border-color:#f2d070;color:#f2d070}
@@ -73,7 +73,7 @@
     document.head.appendChild(st); document.body.appendChild(el);
     el.addEventListener("click", (e) => {
       const t = e.target, a = t.dataset && t.dataset.a, tab = t.dataset && t.dataset.tab;
-      if (e.target === el) return M.toggle(false);
+      if (e.target === el) { if (performance.now() - M.openedAt > 450) M.toggle(false); return; }   // (not the tap that opened it)
       if (tab) return M.show(tab);
       if (a === "close") M.toggle(false);
       else if (a === "host") Net.host();
@@ -102,6 +102,7 @@
   M.toggle = function (v, tab) {
     if (!M.el) M.build();
     M.open = v === undefined ? !M.open : v;
+    if (M.open) M.openedAt = performance.now();
     M.el.style.display = M.open ? "flex" : "none";
     if (M.open) M.show(tab || M.tab); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   };

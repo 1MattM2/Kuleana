@@ -124,7 +124,9 @@
     if (e.code === "Escape" && !e.repeat) { window.Menu && Menu.toggle(true); for (const k in keys) keys[k] = false; return; }
     if (e.code === "KeyC" && !e.repeat) { window.Menu && Menu.toggle(true, "coop"); for (const k in keys) keys[k] = false; return; }
     keys[e.code] = true; heard(e);
-    if (window.TouchPad && TouchPad.release && TouchPad.active && !e.repeat) TouchPad.release();   // the keyboard always wins over the stick
+    // the keyboard always wins over the stick (a real keyboard only: the on-screen buttons send keys too, and
+    // pressing ROLL or ATK must not let go of the thumb that's steering)
+    if (e.isTrusted && window.TouchPad && TouchPad.release && TouchPad.active && !e.repeat) TouchPad.release();
     window.Ambience && Ambience.start();
     if (e.code === "KeyM") Ambience.toggleMute();
     if (e.code === "KeyE" || e.code === "Enter") pressedE = true;
@@ -162,7 +164,39 @@
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
   addEventListener("pointerup", () => { if (window.Cine) Cine.skipHeld = false; });
-  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; } if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (compUI.open) { compTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
+  // a tap or click in game pixels (the canvas fills the visible viewport)
+  const toG = (e) => { const r = screen.getBoundingClientRect(); return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * screen.width / SCALE, y: ((e.clientY - r.top) / Math.max(1, r.height)) * screen.height / SCALE }; };
+  // what a tap on the HUD does, if it lands on something: the weapon bar equips, the battle pack uses
+  function hudAt(g) {
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || (window.UI && UI.open) || (window.Cine && Cine.active)) return null;
+    if (itemsHud && !player.dead) { const sl = itemsHud.slots.find((q) => g.x >= q.x - 3 && g.x < q.x + q.w + 3 && g.y >= q.y - 3 && g.y < q.y + q.h + 9); if (sl) return sl.act; }
+    const B = barRect();
+    if (g.y >= B.y - 2 && g.y < B.y + SLOT + 4 && g.x >= B.x && g.x < B.x + B.w) { const k = Math.floor((g.x - B.x - 2) / SLOT); const id = barSlots()[Math.max(0, Math.min(B.n - 1, k))]; if (id) return { weapon: id }; }
+    return null;
+  }
+  function hudTap(h) {
+    if (h === "heal") useHeal();
+    else if (h === "talisman") { if (!dialog && fade.dir === 0) useTalisman(); }
+    else if (h && h.weapon) { const i = Combat.indexOf(h.weapon); if (i !== Combat.cur) Combat.select(i); }
+  }
+  // (the thumbstick doesn't start under a finger that's pressing the HUD)
+  if (window.TouchPad) TouchPad.hitHud = (e) => !(window.Title && Title.open) && !(window.Menu && Menu.open) && !!hudAt(toG(e));
+  addEventListener("pointerdown", (e) => {
+    if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return;
+    if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; }
+    if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; }
+    if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (compUI.open) { compTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; }
+    const g = toG(e), h = hudAt(g);
+    if (h) { if (!player.dead) hudTap(h); return; }
+    if (e.pointerType !== "mouse") {
+      // on a touch screen: a tap moves the talk on, and a tap on someone (or on the marker over them) talks to them
+      if (dialog) { pressedE = true; return; }
+      if (prompt) { const wx = g.x + cam.fx, wy = g.y + cam.fy; if (Math.abs(wx - prompt.x) < 26 && wy > prompt.y - 14 && wy < prompt.y + 52) { pressedE = true; if (window.TouchPad && TouchPad.release) TouchPad.release(); } }
+      return;
+    }
+    if (player.dead) return;
+    if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll();
+  });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => Combat.cycle(e.deltaY > 0 ? 1 : -1), { passive: true });
   addEventListener("blur", () => releaseAll());
@@ -970,7 +1004,9 @@
       player.moving = true;
       return;
     }
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || pick.open || (window.UI && UI.open) || (window.Cine && Cine.active && Cine.freeze) || fade.dir === 1 || Combat.busy) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || pick.open || (window.UI && UI.open) || (window.Cine && Cine.active && Cine.freeze) || fade.dir === 1) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
+    // mid-swing you can still walk, at half speed, still facing your blow
+    const swinging = Combat.busy;
     let ix = 0, iy = 0;
     if (keys.KeyA || keys.ArrowLeft) ix -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -978,14 +1014,14 @@
     if (keys.KeyS || keys.ArrowDown) iy += 1;
     let run = keys.ShiftLeft || keys.ShiftRight;
     if (TOUCH && TouchPad.mag > 0) { ix = TouchPad.x; iy = TouchPad.y; run = TouchPad.mag > 0.85; }
-    player.moving = ix !== 0 || iy !== 0;
-    if (player.moving) player.moveA = Math.atan2(iy, ix);
+    player.moving = !swinging && (ix !== 0 || iy !== 0);
+    if (ix || iy) player.moveA = Math.atan2(iy, ix);
     // brood mites latched on you: a tenth slower on your feet and in your blows for each (three at most)
     const latch = scene === "level" && Enemies.latchSlow ? Enemies.latchSlow() : 0;
     Combat.atkMul = 1 - latch;
-    if (player.moving) {
+    if (ix || iy) {
       hintTimer = Math.min(hintTimer, 4);
-      const gs = Gear.stats(), len = Math.hypot(ix, iy), sp = (run ? 140 : 90) * dt * gs.speed * (scene === "level" && !gs.waterWalk ? Level.slowAt(player.x, player.y) : 1) * (1 - latch);
+      const gs = Gear.stats(), len = Math.hypot(ix, iy), sp = (run ? 140 : 90) * (swinging ? 0.5 : 1) * dt * gs.speed * (scene === "level" && !gs.waterWalk ? Level.slowAt(player.x, player.y) : 1) * (1 - latch);
       const dx = (ix / len) * sp, dy = (iy / len) * sp;
       // the Kea (plasma) cloth: a trail of white light behind you, flecked with every element's colour
       if (gs.trail && Combat.clock - (player.trailT || 0) > (run ? 0.05 : 0.08)) { player.trailT = Combat.clock; Combat.after.push({ x: player.x, y: player.y, dir: player.dir, t0: Combat.clock, ghost: true, col: "#ffffff", long: 1 }); Combat.addPart({ x: player.x + (Math.random() - 0.5) * 10, y: player.y - 4 - Math.random() * 20, vx: (Math.random() - 0.5) * 10, vy: -12, drag: 1, life: 0.6, col: ["#ffffff", "#f2b45e", "#7ad860", "#5ab8ff", "#c8b4ff", "#ff5a6a"][(Math.random() * 6) | 0], size: 1, kind: "spark", glow: true }); }
@@ -993,13 +1029,14 @@
       else if (!blocked(player.x + dx, player.y - Math.abs(dx))) { player.x += dx; player.y -= Math.abs(dx); } // slide round corners
       else if (!blocked(player.x + dx, player.y + Math.abs(dx))) { player.x += dx; player.y += Math.abs(dx); }
       if (!blocked(player.x, player.y + dy)) player.y += dy;
+      if (swinging) { player.frame = 2; return; }
       if (Math.abs(ix) > 0 && Math.abs(ix) >= Math.abs(iy)) player.dir = ix > 0 ? "side" : "left";
       else player.dir = iy > 0 ? "down" : "up";
       const prev = player.frame;
       player.anim += dt * (run ? 10 : 7);
       player.frame = Math.floor(player.anim) % 4;
       if (player.frame !== prev && (player.frame === 1 || player.frame === 3)) footstep(run);
-    } else { player.frame = 0; player.anim = 0; }
+    } else { player.frame = swinging ? 2 : 0; player.anim = 0; }
   }
 
   // ------------------------------------------------------------------ particles
@@ -2173,7 +2210,7 @@
     if (hintTimer > 0 && !dialog) {
       sctx.globalAlpha = Math.min(1, hintTimer);
       sctx.font = `${7 * u}px 'Pixelify Sans', monospace`;
-      const msg = TOUCH ? "Left thumb: move   ATK attack   ROLL dodge   USE talk / revive   WPN weapon   HEAL / SPR items   INV inventory" : "WASD move  Shift run  J attack  Space dodge  Q/R weapon  E talk  H heal  T talisman  I inventory  Esc settings  C co-op";
+      const msg = TOUCH ? "Left thumb: move   ATK attack   ROLL dodge   USE talk / revive   Tap a weapon, heal or talisman to use it" : "WASD move  Shift run  J attack  Space dodge  Q/R weapon  E talk  H heal  T talisman  I inventory  Esc settings  C co-op";
       const w = sctx.measureText(msg).width;
       sctx.fillStyle = "rgba(20,14,24,0.7)";
       sctx.fillRect(6 * u, (VH - 58) * u, w + 10 * u, 14 * u);
