@@ -161,3 +161,32 @@ FIGHT      What each attack tests / telegraph / action / opening?  Identity vs o
 VFX        Layers per effect (ground, core, motion, particles, light, aftermath)?  Phases?
 REVIEW     Pose sheet ok?  In-level ok?  Next to benchmark ok?  AI-look checklist clear?  No errors?
 ```
+
+## What the player loved, and what they disliked (2026-12-05)
+
+**Loved** (the standard): the lion's mane jellyfish, the crab boss, the Gila monster, every shark, the spectral
+manta, the gecko, the clockwork tiki. **Disliked** (never again): the scorpion-man, the magma pelican, the
+sun-and-moon Eclipse Herald, the Orrery Titan as it was.
+
+What the loved ones share:
+- **A real animal underneath, built from its anatomy.** Spines traced from swimming, IK legs that plant, a bell
+  that pulses, wings that undulate. The motion is the animal's own (a jelly's fast clench and slow relax; a
+  ray's wave along the wing; a gecko's diagonal gait), and it is unmistakable.
+- **Rich material, many values.** The Gila's beaded black-and-salmon hide, the jelly's translucent layers, the
+  manta's star-filled membrane: each surface has its own ramp *and* its own structure (beads, feathers, lace).
+- **Parts that move on their own.** Tentacles, tails, legs and fins are simulated and lag behind the body.
+- **Readable at game scale.** A strong silhouette against its ground; sized against the hero honestly.
+- **The user's own art** where it exists (the tiki sprites): extended, never replaced.
+
+What the disliked ones did:
+- **Abstract maths shapes standing in for anatomy**: a pelican that was a grey band with a bill, a herald that
+  was a column of stars, a titan that was rings and glow. No bones, no joints, nothing to believe.
+- **One flat ramp** (grey on grey basalt, brown on brown), so the creature vanished into its level.
+- **Small, stiff, symmetrical**, with motion that is a sine on the whole body instead of parts moving.
+- **Glow and clutter covering a weak drawing** (the titan's rings and sparks).
+- **Hybrids without a real reference**: the scorpion-man should have been a scorpion's walk (eight legs in
+  alternating sets, tail arched over, pincers forward) with a man's torso on it.
+
+Rule: before drawing, find the real animal (or the closest real one for a myth) and write its anatomy and its
+gait into the truth sheet; build the body from those parts; give every surface a structure of its own; and give
+every significant creature several attacks that come from what it is.

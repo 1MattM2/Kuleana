@@ -141,88 +141,214 @@
   };
   E.NET.flametiki = { ser: (q, o) => { o.am = r2(q.aim); o.sw = r2(q.swell); }, app: (e, o) => { e.aim = o.am; e.swell = o.sw; } };
 
-  // ================================================================== the magma pelican
-  // TRUTH. A pelican: a great soaring seabird, long broad wings it rarely beats, a long bill with a pouch of
-  //   bare skin under it that it scoops with, the neck folded back in flight, a slow ponderous wingbeat and
-  //   long glides. This one lives on the mountain: charcoal-grey plumage, ember-tipped primaries; it scoops
-  //   molten lava in its pouch (the skin glows through, dripping) and pours it out over whatever it hunts.
-  // FIGHT. Reading the sky: it SCOOPS (a dive onto the fire, a splash), carries the load over you and HOVERS
-  //   (drips fall, the mark spreads on the ground), then POURS: a falling stream that splashes into a pool of
-  //   fire. Move out from under it. Low and empty, it SNAPS with its bill. It can be struck when it comes low.
-  ST.pelican = { hp: 110, r: 11, mat: "flesh", kb: 30, noStun: true, fly: true, barY: 52, colors: ["#4a4448", "#f07a1e", "#ffd66e"] };
-  E.SETUP.pelican = (e) => { e.z = 40; e.va = rnd(0, TAU); e.spd = 60; e.load = 0; e.cd = rnd(1, 2); e.flap = 0; e.hitSet = {}; e.orb = Math.random() < 0.5 ? 1 : -1; };
+  // ================================================================== the magma pelican (remade)
+  // TRUTH. The brown pelican (Pelecanus occidentalis), after flight footage (youtube o41PBZK3tic):
+  //   - wings two metres across, long and broad, with a sharp bend at the wrist; the hand (ten primaries) long and
+  //     fingered at the tip; secondaries along the forearm; rows of scalloped coverts over the arm;
+  //   - it flies in a few slow, deep beats (the downstroke strong, the upstroke with the wrist flexed so the hand
+  //     sweeps back and the span shortens), then a long glide on flat wings; it banks into its turns, one wing low;
+  //   - the neck folded back in an S, the head resting on the shoulders, the bill laid forward along the breast;
+  //     the feet tucked under a short square tail;
+  //   - it hunts by the plunge: climbs, turns over, folds its wings back and drops bill-first, twisting.
+  //   This one lives on the mountain: plumage of ash and charcoal, its primaries edged in ember, the head white
+  //   with a yellow wash, the hindneck chestnut; a long grey bill with a red hook; a pouch of bare dark skin it
+  //   scoops lava with, the fire glowing through it.
+  // LIGHT. The crater's orange from below, the sky's grey from above: lit tops, ember-warm undersides at the edges.
+  // CHARACTER. A heavy glider that patrols the fire in slow beats, then drops out of the sky like a thrown spear.
+  // FIGHT. It can be struck in the air (the blow lands where its shadow is). Three ways it hunts:
+  //   PECKING SWOOP: it banks round to line up; a line of embers marks the ground; it swoops low along it, bill
+  //     stabbing, lands where it ends and pecks at you in hops (two or three), then labours to take off (open).
+  //   LAVA POUR: it scoops lava in its pouch, carries it over you (drips mark where), hovers and pours a falling
+  //     stream that spreads into a burning pool. Move out from under it.
+  //   PLUNGE: it climbs high (its shadow shrinks), a ring narrows on the ground over you and locks; it folds its
+  //     wings and drops bill-first; the ground bursts; it sits dazed a moment (open).
+  //   Below half: shorter rests, and a swoop runs straight on into a plunge.
+  ST.pelican = { hp: 150, r: 12, mat: "flesh", kb: 30, noStun: true, fly: true, barY: 56, colors: ["#4a4448", "#f07a1e", "#ffd66e"] };
+  E.SETUP.pelican = (e) => { e.z = 34; e.va = rnd(0, TAU); e.spd = 60; e.load = 0; e.cd = rnd(1.4, 2.4); e.flap = 0; e.beats = 0; e.glideT = 1; e.bank = 0; e.fold = 0; e.legs = 0; e.hitSet = {}; e.orb = Math.random() < 0.5 ? 1 : -1; e.peck = 0; e.head = 0; };
   function nearestLava(e, L) {
     const tm = L.r3 && L.r3.tm; if (!tm) return null; let best = null, bd = 380;
     for (let k = 0; k < 60; k++) { const a = k / 60 * TAU * 3, r = 20 + k * 6, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; const v = Level.waterAt(x, y); if (v >= 12 && r < bd) { bd = r; best = { x, y }; } }
     return best;
   }
   AI.pelican = function (e, dt, t, P, L, api, d) {
-    const st = e.state, u = e.st; e.cd -= dt; e.moving = true; e.flap += dt * (st === "hover" || st === "pour" ? 3.2 : 1.2);
+    const hurt = e.hp < e.max * 0.5, st = e.state, u = e.st; e.cd -= dt * (hurt ? 1.35 : 1); e.moving = true; e.untouchable = false;
     const goZ = (z, k) => { e.z += (z - e.z) * Math.min(1, dt * k); };
-    const fly = (gx, gy, sp, rate) => { const want = Math.atan2(gy - e.y, gx - e.x); e.va += Math.max(-rate * dt, Math.min(rate * dt, angDiff(want, e.va))); e.spd += (sp - e.spd) * Math.min(1, dt * 2); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; };
-    e.untouchable = e.z > 30;
+    const turnTo = (want, rate) => { const dA = angDiff(want, e.va), step = Math.max(-rate * dt, Math.min(rate * dt, dA)); e.va += step; e.bank += ((Math.max(-1, Math.min(1, dA * 1.4))) - e.bank) * Math.min(1, dt * 3); };
+    const fly = (gx, gy, sp, rate) => { turnTo(Math.atan2(gy - e.y, gx - e.x), rate); e.spd += (sp - e.spd) * Math.min(1, dt * 2); const nx = e.x + Math.cos(e.va) * e.spd * dt, ny = e.y + Math.sin(e.va) * e.spd * dt; if (!Level.solidAt(nx, ny) || e.z > 24) { e.x = nx; e.y = ny; } else e.va += 2 * dt; };
+    // the wings: a few slow deep beats, then a long glide on flat wings (beats when climbing, gliding when it can)
+    const wingWork = (need) => { if (e.glideT > 0 && !need) { e.glideT -= dt; e.flap = Math.round(e.flap) + Math.min(0.25, (e.flap % 1)); } else { e.flap += dt * (need ? 1.6 : 1.1); if (Math.floor(e.flap) !== Math.floor(e.flap - dt * 1.1)) { e.beats++; if (e.beats > 2 + (Math.random() * 3 | 0)) { e.beats = 0; e.glideT = rnd(1.6, 3); } if (e.alerted && Math.random() < 0.3) sfx(api, "wingBeat"); } } };
+    e.fold += ((st === "plunge" ? 1 : st === "land" || st === "peck" || st === "dazed" ? 0.85 : st === "swoop" ? 0.35 : 0) - e.fold) * Math.min(1, dt * (st === "plunge" ? 9 : 4));
+    e.legs += ((st === "land" || st === "peck" || st === "dazed" || st === "takeoff" && u < 0.6 ? 1 : 0) - e.legs) * Math.min(1, dt * 5);
+    e.bank *= Math.exp(-dt * 1.5);
     if (!e.alerted || st === "idle" || st === "soar") {
-      e.state = e.alerted ? "soar" : "idle"; goZ(40, 1.5);
-      const a = Math.atan2(e.y - P.y, e.x - P.x) + e.orb * 0.6; fly(P.x + Math.cos(a) * 120, P.y + Math.sin(a) * 90, 70, 1.4);
+      e.state = e.alerted ? "soar" : "idle"; goZ(34, 1.5); wingWork(e.z < 28);
+      const a = Math.atan2(e.y - P.y, e.x - P.x) + e.orb * 0.55; fly(P.x + Math.cos(a) * 120, P.y + Math.sin(a) * 90, 64, 1.2);
       if (e.alerted && e.cd <= 0) {
+        const r = Math.random();
         if (e.load > 0.5) { e.state = "carry"; e.st = 0; }
-        else if (d < 70 && Math.random() < 0.5) { e.state = "stoop"; e.st = 0; e.hitSet = {}; e.aim = Math.atan2(P.y - e.y, P.x - e.x); sfx(api, "screech"); }
-        else { const lv = nearestLava(e, L); if (lv) { e.state = "scoop"; e.st = 0; e.lv = lv; sfx(api, "wingBeat"); } else e.cd = 1; }
+        else if (r < 0.42) { e.state = "bank"; e.st = 0; e.chain = hurt; }
+        else if (r < 0.72) { e.state = "climb"; e.st = 0; e.tx = P.x; e.ty = P.y; sfx(api, "wingBeat"); }
+        else { const lv = nearestLava(e, L); if (lv) { e.state = "scoop"; e.st = 0; e.lv = lv; sfx(api, "wingBeat"); } else { e.state = "bank"; e.st = 0; } }
       }
-    } else if (st === "scoop") {
-      // a long glide down onto the fire; skimming it, the bill opens and the pouch fills
-      const dl = Math.hypot(e.lv.x - e.x, e.lv.y - e.y); fly(e.lv.x, e.lv.y, 110, 2.4); goZ(dl < 60 ? 4 : 30, 2.5);
-      if (dl < 14 || u > 4) { e.load = 1; e.state = "rise"; e.st = 0; VX.spray(e.x, e.y, 10, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 80, g: 260, life: 0.6 }); sfx(api, "splash"); }
-    } else if (st === "rise") { goZ(44, 2); fly(P.x, P.y, 60, 1.5); if (u > 1.2) { e.state = "carry"; e.st = 0; } }
+    } else if (st === "bank") {
+      // lining up: it banks round, away and back; the line of its swoop marks the ground through where you stand
+      goZ(26, 2); wingWork(true);
+      const a0 = Math.atan2(P.y - e.y, P.x - e.x); turnTo(a0, 2.6); e.spd += (40 - e.spd) * Math.min(1, dt * 3); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt;
+      if (u > 0.2 && !e.line) { e.line = 1; e.aim = a0; L.fx.push({ kind: "swoopline", x: e.x, y: e.y, a: e.aim, len: 210, t: 0, dur: 1.4 }); sfx(api, "screech"); }
+      if (e.line) e.aim += Math.max(-dt * 0.4, Math.min(dt * 0.4, angDiff(a0, e.aim)));
+      if (u > 0.95) { e.line = 0; e.state = "swoop"; e.st = 0; e.hitSet = {}; e.va = e.aim; e.sx = e.x; e.sy = e.y; e.spd = 230; sfx(api, "whoosh"); }
+    } else if (st === "swoop") {
+      // low and fast along the line, the bill thrust out: a blow anywhere along it
+      goZ(7, 7); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; e.spd *= Math.exp(-dt * 0.9);
+      if (u > 0.08) hitAny(e, e.x + Math.cos(e.va) * 16, e.y + Math.sin(e.va) * 12, 14, 1, e.hitSet, "bite");
+      if (Math.random() < 0.5) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y + rnd(-3, 3), vx: -Math.cos(e.va) * 30, vy: -Math.sin(e.va) * 20 - 10, g: -6, life: 0.6, kind: "puff", pal: "ash", size: 2 + Math.random() * 2, a: 0.5 });
+      if (u > 0.85 || Level.solidAt(e.x + Math.cos(e.va) * 12, e.y + Math.sin(e.va) * 12)) {
+        if (e.chain) { e.chain = 0; e.state = "climb"; e.st = 0; e.tx = P.x; e.ty = P.y; } else { e.state = "land"; e.st = 0; e.pecks = 2 + (hurt ? 1 : 0); sfx(api, "boom"); VX.billow(e.x, e.y, 5, "dust", { sp: 26, rise: 5, size: 2.2, grow: 3 }); }
+      }
+    } else if (st === "land") { e.spd *= Math.exp(-dt * 8); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; goZ(0, 9); if (u > 0.35) { e.state = "peck"; e.st = 0; e.hitSet = {}; } }
+    else if (st === "peck") {
+      // on the ground: hops toward you and stabs, two or three times (each: a cock of the head, a stab, recover)
+      goZ(0, 10); e.moving = false; const a = Math.atan2(P.y - e.y, P.x - e.x); turnTo(a, 5);
+      const k = u / 0.55, ph = k % 1; e.peck = ph < 0.45 ? -sm(ph / 0.45) * 0.6 : ph < 0.6 ? 1 : 1 - sm((ph - 0.6) / 0.4);
+      if (ph < 0.3) { const nx = e.x + Math.cos(a) * 34 * dt, ny = e.y + Math.sin(a) * 34 * dt; if (!Level.solidAt(nx, ny)) { e.x = nx; e.y = ny; } }
+      if (ph > 0.45 && ph < 0.62) { if (!e.stab) { e.stab = 1; sfx(api, "bite"); e.hitSet = {}; } hitAny(e, e.x + Math.cos(e.va) * 22, e.y + Math.sin(e.va) * 16, 11, 1, e.hitSet, "bite"); } else e.stab = 0;
+      if (k >= e.pecks) { e.state = "takeoff"; e.st = 0; e.spd = 0; e.peck = 0; }
+    } else if (st === "takeoff") {
+      // a heavy run-up, great beats, slowly into the air (the opening)
+      e.flap += dt * 2.6; e.glideT = 0; e.spd += (70 - e.spd) * Math.min(1, dt * 1.2); e.x += Math.cos(e.va) * e.spd * dt * (u > 0.4 ? 1 : 0.4); e.y += Math.sin(e.va) * e.spd * dt * (u > 0.4 ? 1 : 0.4);
+      goZ(u > 0.5 ? 30 : 0, 1.6); if (Math.random() < 0.3 && u < 0.7) VX.billow(e.x, e.y, 1, "dust", { sp: 18, rise: 4, size: 2, grow: 3 });
+      if (u > 1.5) { e.state = "soar"; e.st = 0; e.cd = rnd(1.8, 2.8); e.orb = -e.orb; }
+    } else if (st === "climb") {
+      // up and up over you, beating hard; the ring on the ground follows you, then locks
+      goZ(96, 1.3); wingWork(true); fly(P.x, P.y, 80, 2);
+      if (u < 1.3) { e.tx += (P.x - e.tx) * Math.min(1, dt * 4); e.ty += (P.y - e.ty) * Math.min(1, dt * 4); }
+      if (!e.ring) { e.ring = 1; L.fx.push({ kind: "plungering", x: e.tx, y: e.ty, t: 0, dur: 2.2, src: e }); }
+      if (u > 1.9 && e.z > 70) { e.ring = 0; e.state = "plunge"; e.st = 0; e.px0 = e.x; e.py0 = e.y; e.z0 = e.z; e.hitSet = {}; sfx(api, "whoosh"); sfx(api, "screech"); }
+    } else if (st === "plunge") {
+      // folded, bill-first, twisting: straight down onto the mark
+      const k = sm(Math.min(1, u / 0.42)); e.x = e.px0 + (e.tx - e.px0) * k; e.y = e.py0 + (e.ty - e.py0) * k; e.z = e.z0 * (1 - k * k); e.twist = u * 14;
+      if (u >= 0.42) {
+        e.z = 0; e.state = "dazed"; e.st = 0; Combat.shake = Math.min(1, Combat.shake + 0.6); sfx(api, "stone"); sfx(api, "boom");
+        L.fx.push({ kind: "plungehit", x: e.x, y: e.y, t: 0, dur: 1.6, R: 30 });
+        hitAny(e, e.x, e.y, 26, 2, e.hitSet, "bite");
+      }
+    } else if (st === "dazed") { e.moving = false; e.head = Math.sin(u * 18) * (1 - u / 1.5); if (u > 1.5) { e.state = "takeoff"; e.st = 0; e.head = 0; } }
+    else if (st === "scoop") {
+      const dl = Math.hypot(e.lv.x - e.x, e.lv.y - e.y); fly(e.lv.x, e.lv.y, 110, 2.4); goZ(dl < 60 ? 4 : 30, 2.5); wingWork(false);
+      if (dl < 14 || u > 4) { e.load = 1; e.state = "rise"; e.st = 0; VX.spray(e.x, e.y, 12, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 80, g: 260, life: 0.6 }); sfx(api, "splash"); }
+    } else if (st === "rise") { goZ(40, 2); wingWork(true); fly(P.x, P.y, 60, 1.5); if (u > 1.2) { e.state = "carry"; e.st = 0; } }
     else if (st === "carry") {
-      // over you, the load dripping; then it stalls to pour
-      goZ(44, 2); fly(P.x + (P.vx || 0) * 0.4, P.y + (P.vy || 0) * 0.4, 90, 2.2);
-      if (Math.random() < 0.3) L.fx.push({ kind: "drip", x: e.x + Math.cos(e.va) * 10, y: e.y, t: 0, dur: 0.6, z: e.z });
+      goZ(40, 2); wingWork(false); fly(P.x + (P.vx || 0) * 0.4, P.y + (P.vy || 0) * 0.4, 90, 2.2);
+      if (Math.random() < 0.3) L.fx.push({ kind: "drip", x: e.x + Math.cos(e.va) * 14, y: e.y + Math.sin(e.va) * 10, t: 0, dur: 0.6, z: e.z });
       if ((d < 30 && u > 0.8) || u > 3.5) { e.state = "hover"; e.st = 0; e.px = P.x; e.py = P.y; sfx(api, "wingBeat"); }
     } else if (st === "hover") {
-      e.spd *= Math.exp(-dt * 5); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; goZ(40, 2);
-      if (u > 0.85) { e.state = "pour"; e.st = 0; L.fx.push({ kind: "lavapour", x: e.x + Math.cos(e.va) * 10, y: e.y + 2, t: 0, dur: 3, R: 18, z: e.z, dmg: 1 }); sfx(api, "fire"); }
-    } else if (st === "pour") { e.load = Math.max(0, 1 - u / 0.7); if (u > 0.9) { e.load = 0; e.state = "soar"; e.st = 0; e.cd = rnd(2, 3.2); e.orb = -e.orb; } }
-    else if (st === "stoop") {
-      // low and empty: it drops and stabs with its bill
-      goZ(6, 6); fly(e.x + Math.cos(e.aim) * 40, e.y + Math.sin(e.aim) * 40, 160, 5);
-      if (u > 0.2 && u < 0.5) hitAny(e, e.x + Math.cos(e.va) * 14, e.y + Math.sin(e.va) * 10, 13, 1, e.hitSet, "bite");
-      if (u > 0.8) { e.state = "soar"; e.st = 0; e.cd = rnd(1.4, 2.2); }
-    }
-    if (Level.solidAt(e.x, e.y) && e.z < 20) { e.va += Math.PI * dt * 2; }
+      e.flap += dt * 2.8; e.glideT = 0; e.spd *= Math.exp(-dt * 5); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; goZ(40, 2);
+      if (u > 0.85) { e.state = "pour"; e.st = 0; L.fx.push({ kind: "lavapour", x: e.x + Math.cos(e.va) * 14, y: e.y + 2, t: 0, dur: 3, R: 18, z: e.z, dmg: 1 }); sfx(api, "fire"); }
+    } else if (st === "pour") { e.flap += dt * 2.8; e.load = Math.max(0, 1 - u / 0.7); if (u > 0.9) { e.load = 0; e.state = "soar"; e.st = 0; e.cd = rnd(2, 3.2); e.orb = -e.orb; } }
     e.face = Math.cos(e.va) >= 0 ? 1 : -1;
   };
-  // drawn from above in its own frame: broad wings with a slow beat (the tips curling up), the body, the head
-  // and bill thrust forward, the pouch under it glowing with the lava it carries
+  // ---- the swoop's line on the ground: chevrons of ember light running along the path it will take
+  E.FX.swoopline = { draw(ctx, r, ox, oy, t) {
+    const u = r.t / r.dur, a = r.a, ca = Math.cos(a), sa = Math.sin(a), fade = u < 0.15 ? u / 0.15 : u > 0.75 ? (1 - u) / 0.25 : 1;
+    for (let s = 20; s < r.len; s += 2) { const run = ((s / 18 - t * 3) % 1 + 1) % 1, X = r.x - ox + ca * s, Y = r.y - oy + sa * s * 0.85; ctx.globalAlpha = fade * (0.25 + 0.5 * (1 - s / r.len)); ctx.fillStyle = "#1a0e0a"; ctx.fillRect(Math.round(X - sa * 5), Math.round(Y + ca * 5), 1, 1); ctx.fillRect(Math.round(X + sa * 5), Math.round(Y - ca * 5), 1, 1); if (run < 0.18) { ctx.globalAlpha = fade * 0.9; ctx.fillStyle = run < 0.06 ? "#ffe6a0" : "#f07a1e"; for (let k = -4; k <= 4; k++) ctx.fillRect(Math.round(X - Math.abs(k) * ca * 0.8 - sa * k), Math.round(Y - Math.abs(k) * sa * 0.7 + ca * k), 1, 1); } }
+    ctx.globalAlpha = 1;
+  } };
+  // ---- the plunge's mark: a ring that tightens over you and locks (its shadow growing into it), then the impact
+  E.FX.plungering = { draw(ctx, r, ox, oy, t) {
+    const e = r.src; if (e) { r.x = e.tx; r.y = e.ty; } const u = r.t / r.dur, R = 34 * (1 - u * 0.55), X = r.x - ox, Y = r.y - oy, locked = e && e.state === "climb" && e.st > 1.3 || u > 0.6;
+    for (let k = 0; k < 48; k++) { const a = k / 48 * TAU + t * (locked ? 0 : 1.5); if ((k & 3) === 3) continue; ctx.fillStyle = locked ? (k % 2 ? "#ff9a3a" : "#ffe0a0") : "#c86a3a"; ctx.globalAlpha = 0.45 + u * 0.5; ctx.fillRect(Math.round(X + Math.cos(a) * R), Math.round(Y + Math.sin(a) * R * 0.5), 2, 1); }
+    ctx.globalAlpha = 0.18 + u * 0.25; ctx.fillStyle = "#1a0a06"; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), R * 0.55, R * 0.27, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    if (e && e.state !== "climb") r.t = r.dur;
+  } };
+  E.FX.plungehit = { draw(ctx, r, ox, oy, t) {
+    const u = r.t / r.dur, X = r.x - ox, Y = r.y - oy;
+    if (!r.burst) { r.burst = 1; VX.spray(r.x, r.y - 2, 18, ["#1a1410", "#3a3028", "#6a5a4a", "#9a8a74", "#c8b8a0", "#ffffff"], { sp: 150, g: 360, life: 0.8 }); VX.billow(r.x, r.y, 12, "dust", { sp: 46, rise: 12, r: 10, size: 3, grow: 5 }); for (let k = 0; k < 16; k++) Combat.addPart({ x: r.x, y: r.y - 4, vx: rnd(-120, 120), vy: rnd(-160, -40), g: 300, life: 0.7, col: k % 2 ? "#ffb040" : "#ff6a1a", size: 1, kind: "spark", glow: true }); }
+    VX.cracks(ctx, X, Y, r.R * 1.3, u, ["#120a08", "#2a1a12", "#4a3428", "#8a6a50"], 7, 7, [255, 120, 40]);
+    if (u < 0.5) VX.shock(ctx, X, Y, r.R * 1.8, u * 2, ["#2a2018", "#6a5a48", "#b8a088", "#fff0d0"], 3);
+  }, glow(g, r, ox, oy) { const u = r.t / r.dur; L0.glow(g, r.x - ox, r.y - oy, 50, "255,140,60", 0.6 * (1 - u)); } };
+
+  // ---- the body, drawn from above into its own buffer: two wings of real feathers on a skeleton (shoulder,
+  // elbow, wrist; the hand flexing back on the upstroke and folding in the plunge), coverts in scalloped rows,
+  // the secondaries along the forearm, ten primaries fanned and fingered at the hand; the body, the short tail,
+  // the S of the neck with the white head on it and the long bill laid forward, the pouch beneath it
+  const PL = { cov: [[86, 76, 70], [116, 104, 96], [146, 134, 122], [176, 164, 150], [204, 194, 178], [230, 222, 206]], sec: [[58, 50, 48], [86, 76, 70], [114, 102, 94], [144, 132, 120], [172, 160, 146]], pri: [[30, 26, 26], [50, 44, 42], [74, 64, 60], [102, 90, 84], [132, 120, 110]],
+    body: [[52, 48, 50], [84, 78, 78], [118, 112, 108], [156, 150, 142], [196, 190, 178]], head: [[150, 140, 126], [206, 198, 182], [238, 232, 218], [252, 248, 238]], crown: [236, 206, 110], neck: [[56, 28, 20], [92, 48, 30], [130, 74, 46]],
+    bill: [[88, 78, 76], [132, 118, 110], [178, 162, 148], [214, 200, 184]], hook: [196, 70, 50], pouch: [[40, 36, 30], [62, 56, 44], [84, 76, 58]], ember: [[150, 50, 18], [232, 120, 40], [255, 196, 96]], foot: [[60, 64, 70], [96, 100, 106]] };
+  const pkc = (c, fl) => (fl ? 0xffffffff : (255 << 24) | ((c[2] | 0) << 16) | ((c[1] | 0) << 8) | (c[0] | 0));
+  function pelicanBuf(e) { const S = 128; if (!e._pb || e._pb.S !== S) { const [cv, cx] = K.canvas(S, S), img = cx.createImageData(S, S), [sc, sx] = K.canvas(S, S); e._pb = { S, cv, cx, img, d: new Uint32Array(img.data.buffer), sc, sx }; } return e._pb; }
   E.DRAW.pelican = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = e.x - ox, y = e.y - oy + introY, z = e.z || 0, ca = Math.cos(e.va), sa = Math.sin(e.va);
-    const sh = 1 - Math.min(0.6, z / 90); ctx.fillStyle = `rgba(10,6,6,${0.3 * sh})`; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), 30 * sh, 9 * sh, 0, 0, TAU); ctx.fill();
-    const S = 84, C = S / 2; let Bf = e._pb; if (!Bf) { const [cv, cx] = K.canvas(S, S), img = cx.createImageData(S, S); Bf = e._pb = { cv, cx, img, d: new Uint32Array(img.data.buffer) }; }
-    const d = Bf.d, beat = Math.sin(e.flap * TAU / 2), load = e.load || 0, span = 36;
-    const PKc = (c) => (fl ? 0xffffffff : (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]);
-    const WG = [[34, 30, 34], [56, 50, 58], [84, 78, 88], [122, 116, 126], [164, 158, 168]];
-    for (let Y = 0; Y < S; Y++) for (let X = 0; X < S; X++) {
-      const dx = X - C, dy = (Y - C) / 0.85, u = dx * ca + dy * sa, v = -dx * sa + dy * ca, av = Math.abs(v), f = av / span;
-      let c = null;
-      // the wings: a long broad chord, the primaries fingered at the tip (gaps between them), lifting with the beat
-      if (av > 3 && f <= 1) {
-        const lift = beat * f * f, wrist = Math.sin(Math.min(1, f / 0.45) * Math.PI / 2), lead = 3 + wrist * 5 - Math.max(0, f - 0.45) * 12 + lift * 2, trail = -9 - f * 2 + Math.sin(f * 9) * 1.2;
-        let ok = u <= lead && u >= trail; if (f > 0.82) { const fing = Math.floor((u - trail) / 2.2); if ((fing & 1) && f > 0.82 + (u - trail) * 0.01) ok = false; if (f > 0.96 - (lead - u) * 0.02) ok = false; }
-        if (ok) { const shade = (u - trail) / (lead - trail) * 0.6 - f * 0.25 + lift * 0.4 + (v < 0 ? 0.15 : -0.05); let k = shade > 0.45 ? 3 : shade > 0.2 ? 2 : shade > -0.05 ? 1 : 0; if (u > lead - 1.4) k = 4; if (f > 0.7 && u < trail + 4) k = 0; c = f > 0.9 && u < trail + 3 ? [255, 138, 58] : WG[k]; }
+    const Bf = pelicanBuf(e), S = Bf.S, C = S / 2, d = Bf.d; d.fill(0);
+    const x = e.x - ox, y = e.y - oy + introY, z = e.z || 0, va = e.va + (e.state === "plunge" ? Math.sin(e.twist || 0) * 0.5 : 0), ca = Math.cos(va), sa = Math.sin(va);
+    const bank = (e.bank || 0) * 0.55, fold = e.fold || 0, ph = (e.flap || 0) % 1, beat = Math.sin(ph * TAU);
+    // the beat: down fast (0..0.4), up slow with the wrist flexed (0.4..1); gliding: flat, full span
+    const down = ph < 0.4, ext = Math.max(0, (down ? 1 : 0.3 + 0.7 * Math.abs(Math.cos((ph - 0.4) / 0.6 * Math.PI))) * (1 - fold) + fold * 0.18), lift = down ? Math.cos(ph / 0.4 * Math.PI) : -Math.cos((ph - 0.4) / 0.6 * Math.PI);
+    // project a point of the bird (u forward, v to its left, h up) into the buffer
+    const proj = (u, v, h) => { const hh = h + v * Math.sin(bank) * 0.6, vv = v * Math.cos(bank * 0.6); return [C + u * ca - vv * sa, C + (u * sa + vv * ca) * 0.86 - hh]; };
+    const put = (X, Y, c) => { X |= 0; Y |= 0; if (X < 0 || Y < 0 || X >= S || Y >= S) return; d[Y * S + X] = pkc(c, fl); };
+    // a tapered feather from (u0,v0) along direction (du,dv), length l, width w; shaded across its vane
+    const feather = (u0, v0, h0, du, dv, l, w, ramp, lit, ember) => {
+      const nu = -dv, nv = du, n = Math.ceil(l * 2);
+      for (let i = 0; i <= n; i++) {
+        const f = i / n, ww = w * Math.pow(Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.5 + 0.0001), 0.5) * (1 - f * 0.45), uu = u0 + du * l * f, v1 = v0 + dv * l * f;
+        for (let o = -ww; o <= ww; o += 0.5) {
+          const q = o / Math.max(0.5, ww), sideLit = (q < 0 ? 0.2 : -0.1) + lit;
+          let k = Math.round(1 + sideLit * 2 - Math.abs(q) * 0.8 + PAL.bayer(i, o * 2) * 0.6); k = Math.max(0, Math.min(ramp.length - 1, k));
+          let c = ramp[k]; if (Math.abs(q) < 0.12 && f < 0.85) c = ramp[Math.min(ramp.length - 1, k + 1)];      // the shaft
+          if (q < -0.78) c = ramp[Math.min(ramp.length - 1, k + 2)]; else if (q > 0.85) c = ramp[Math.max(0, k - 1)];   // its lit margin, its shadowed one
+          if (ember && f > 0.86 && q < -0.4) c = PL.ember[f > 0.95 ? 1 : 0];
+          const [X, Y] = proj(uu + nu * o, v1 + nv * o, 0); put(X, Y, c);
+        }
       }
-      // the body, the tail fan, the head
-      if (!c && u > -17 && u < 7 && av < 5 - Math.max(0, -u - 8) * 0.4) { const l = -v * 0.12 + 0.4; c = WG[l > 0.6 ? 3 : l > 0.25 ? 2 : 1]; if (u < -14) c = WG[0]; }
-      if (!c && Math.hypot(u - 9, v) < 3.6) c = Math.hypot(u - 8.3, v + 1) < 1.6 ? WG[4] : WG[2];
-      // the bill, long and pale; the pouch under it, swollen and glowing with lava when full
-      if (!c && u > 11 && u < 26 && av < 1.6) c = v < 0 ? [214, 182, 120] : [184, 150, 96];
-      if (!c && u > 12 && u < 24 && v > 0) { const pw = 1.4 + Math.sin((u - 12) / 12 * Math.PI) * (1.4 + load * 3); if (v < pw) c = load > 0.3 ? (v > pw - 0.8 ? [122, 26, 10] : K.noise(u / 3 + t * 2, v) > 0.55 ? [255, 192, 74] : [240, 122, 30]) : [200, 150, 110]; }
-      d[Y * S + X] = c ? PKc(c) : 0;
+    };
+    // ---- the wings (the far one first: the one away from the light)
+    for (const s of [1, -1]) {
+      const lit = s > 0 ? 0.15 : -0.05;
+      // the bones: shoulder, elbow, wrist, tip (angles from straight out, + = swept back)
+      const hum = 0.1 + fold * 0.9, fore = 0.25 + (1 - ext) * 0.9 + fold * 1.3, hand = -0.05 + (1 - ext) * 1.5 + fold * 1.4, span = Math.cos(lift * 0.55);   // (a raised or lowered wing is foreshortened, seen from above)
+      const dir = (a) => [-Math.sin(a), s * Math.cos(a)], L1 = 10 * span, L2 = 15 * span, L3 = 17 * span * (0.75 + ext * 0.25);
+      const Sh = [2, s * 4], d1 = dir(hum), El = [Sh[0] + d1[0] * L1, Sh[1] + d1[1] * L1], d2 = dir(fore), Wr = [El[0] + d2[0] * L2, El[1] + d2[1] * L2], d3 = dir(hand), Tp = [Wr[0] + d3[0] * L3, Wr[1] + d3[1] * L3];
+      // (folding, every feather comes to lie back along the body)
+      const lay = (v2) => { const k = Math.min(1, fold * 1.15), x2 = v2[0] * (1 - k) - k, y2 = v2[1] * (1 - k), l = Math.hypot(x2, y2) || 1; return [x2 / l, y2 / l]; };
+      const back = (a) => lay(dir(a + Math.PI / 2 * 0.98));
+      // primaries: ten, fanned from the wrist along the hand, the outer five fingered; tipped in ember
+      for (let i = 0; i <= 9; i++) { const f = i / 9, ru = Wr[0] + d3[0] * L3 * f * 0.55, rv = Wr[1] + d3[1] * L3 * f * 0.55, a = hand + 0.06 + (1 - f) * (0.55 + ext * 0.4), [du, dv] = lay(dir(a)), len = (13 + f * 9) * (0.8 + ext * 0.2); feather(ru, rv, 0, du, dv, len, 2.6 - f * 0.5, PL.pri, lit + lift * 0.15, i >= 6); }
+      // secondaries along the forearm, trailing back
+      for (let i = 0; i < 12; i++) { const f = i / 11, ru = El[0] + (Wr[0] - El[0]) * f, rv = El[1] + (Wr[1] - El[1]) * f, [du, dv] = back(fore - 0.15), len = 12 - f * 2; feather(ru, rv, 0, du, dv, len, 2.3, PL.sec, lit + lift * 0.2, false); }
+      // tertials and the arm's own feathers by the body
+      for (let i = 0; i < 6; i++) { const f = i / 5, ru = Sh[0] + (El[0] - Sh[0]) * f, rv = Sh[1] + (El[1] - Sh[1]) * f, [du, dv] = back(hum + 0.2), len = 11 - f; feather(ru, rv, 0, du, dv, len, 2.3, PL.sec, lit, false); }
+      // coverts over the arm and forearm: shorter, paler, scalloped rows
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 16; i++) { const f = i / 15, A = f < 0.4 ? [Sh, El, f / 0.4] : [El, Wr, (f - 0.4) / 0.6], ru = A[0][0] + (A[1][0] - A[0][0]) * A[2], rv = A[0][1] + (A[1][1] - A[0][1]) * A[2], ang = (f < 0.4 ? hum : fore) + 0.2, [du, dv] = back(ang), [lu, lv] = dir(ang); feather(ru - du * row * 1.6 + lu * 0, rv - dv * row * 1.6, 0, du, dv, 6 - row * 1, 2, PL.cov, lit + 0.45 + lift * 0.2 - row * 0.1, false); }
+      // the leading edge, lit
+      for (const [A, Bp] of [[Sh, El], [El, Wr]]) for (let k = 0; k <= 20; k++) { const f = k / 20, [X, Y] = proj(A[0] + (Bp[0] - A[0]) * f, A[1] + (Bp[1] - A[1]) * f, 0); put(X, Y, s > 0 ? PL.cov[5] : PL.cov[4]); }
     }
-    Bf.cx.putImageData(Bf.img, 0, 0); ctx.drawImage(Bf.cv, Math.round(x - C), Math.round(y - z - C));
-    if (!fl) { const ex = x + ca * 9.5 - sa * -1.4, ey = y - z + (sa * 9.5 + ca * -1.4) * 0.85; ctx.fillStyle = "#e8a020"; ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1); }
-    if (g && load > 0.3) glow(g, x + ca * 20, y - z + sa * 20 * 0.85, 22, "255,130,40", 0.5);
-    if (e.state === "hover") telegraph(ctx, x, y - z - 22, t);
+    // ---- the tail: short and square
+    for (let i = -3; i <= 3; i++) feather(-12, i * 1.2, 0, -1, i * 0.05, 7, 1.6, PL.sec, 0.2 - Math.abs(i) * 0.05, false);
+    // the feet, tucked under it in flight; down and spread when it stands
+    const lg = e.legs || 0;
+    if (lg > 0.3) for (const s of [1, -1]) for (let k = 0; k < 5; k++) { const [X, Y] = proj(-4 + k * 0.6 * lg, s * (3 + k * 0.5), -k * 0.2); put(X, Y, PL.foot[k % 2]); put(X + 1, Y, PL.foot[0]); }
+    // ---- the body: a long plump oval, lit on its upper left
+    for (let u = -14; u <= 8; u += 0.5) { const f = (u + 14) / 22, w = 6.2 * Math.sin(Math.min(1, f * 1.1) * Math.PI * 0.95 + 0.15); for (let v = -w; v <= w; v += 0.5) { const q = v / w, l = 0.55 + q * 0.3 - (1 - f) * 0.2 + PAL.bayer(u * 2, v * 2) * 0.25; const [X, Y] = proj(u, v, 1); put(X, Y, PL.body[Math.max(0, Math.min(4, Math.round(l * 4)))]); } }
+    // the neck's S folded on the shoulders: a chestnut ridge (the hindneck), the white throat either side
+    const pk = e.peck || 0, hd = e.head || 0, neckOut = Math.max(0, pk) * 10 - Math.min(0, pk) * -3 + (e.state === "plunge" ? 4 : 0);
+    for (let u = 4; u <= 9 + neckOut; u += 0.5) for (let v = -3.2; v <= 3.2; v += 0.5) { const q = v / 3.2, c = Math.abs(q) < 0.35 ? PL.neck[Math.abs(q) < 0.15 ? 2 : 1] : PL.head[Math.max(0, Math.min(3, Math.round(1.8 + q * 1.2)))]; const [X, Y] = proj(u, v + hd * 2, 2); put(X, Y, c); }
+    // the head: white, the yellow wash on the crown, the eye pale with a dark centre
+    const hu = 10 + neckOut, hv = hd * 2.4;
+    for (let a = 0; a < 48; a++) for (let r = 0; r < 3.6; r += 0.5) { const an = a / 48 * TAU, uu = hu + Math.cos(an) * r * 1.15, vv = hv + Math.sin(an) * r, q = Math.sin(an), lit2 = 0.7 - q * 0.25 - r / 3.6 * 0.4; let c = PL.head[Math.max(0, Math.min(3, Math.round(lit2 * 3)))]; if (r < 2 && Math.cos(an) < 0.3) c = PL.crown; const [X, Y] = proj(uu, vv, 3); put(X, Y, c); }
+    for (const s of [1, -1]) { const [X, Y] = proj(hu + 1, hv + s * 2.2, 3); put(X, Y, [236, 220, 180]); put(X + (s > 0 ? 0 : 1), Y, [30, 24, 20]); }
+    // the bill, long and flat, a red hook at its tip; the pouch under it (dark skin, glowing when full of lava)
+    const bl = 20 + Math.max(0, pk) * 4, load = e.load || 0;
+    for (let u = 0; u <= bl; u += 0.5) { const f = u / bl, w = 1.6 - f * 0.5, uu = hu + 2 + u; for (let v = -w; v <= w; v += 0.5) { const q = v / w; let c = PL.bill[Math.max(0, Math.min(3, Math.round(2 - q * 1 - f * 0.6)))]; if (f > 0.93) c = PL.hook; const [X, Y] = proj(uu, hv + v, 3.5); put(X, Y, c); }
+      if (f > 0.08 && f < 0.85) { const pw = 1.2 + Math.sin((f - 0.08) / 0.77 * Math.PI) * (1.2 + load * 2.6); for (const s of [1, -1]) for (let v = 1.4; v < 1.4 + pw; v += 0.5) { let c = PL.pouch[v > pw ? 0 : 1]; if (load > 0.25) { const n = K.noise(u / 3 + t * 1.6, v + e.x * 0.01); c = n > 0.6 ? FIRE_RGB[4] : n > 0.4 ? FIRE_RGB[3] : FIRE_RGB[2]; if (v > 1.4 + pw - 0.6) c = [90, 30, 12]; } const [X, Y] = proj(uu, hv + s * v, 3.2); put(X, Y, c); } } }
+    Bf.cx.putImageData(Bf.img, 0, 0);
+    // ---- its shadow on the ground: the same silhouette, smaller and softer the higher it is
+    const hz = Math.min(1, z / 110), ssc = 1 - hz * 0.45; Bf.sx.clearRect(0, 0, S, S); Bf.sx.globalCompositeOperation = "source-over"; Bf.sx.drawImage(Bf.cv, 0, 0); Bf.sx.globalCompositeOperation = "source-in"; Bf.sx.fillStyle = "#0a0606"; Bf.sx.fillRect(0, 0, S, S); Bf.sx.globalCompositeOperation = "source-over";
+    ctx.save(); ctx.globalAlpha = 0.36 * (1 - hz * 0.5); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(ssc, ssc * 0.8); ctx.drawImage(Bf.sc, -C, -C); ctx.restore();
+    ctx.drawImage(Bf.cv, Math.round(x - C), Math.round(y - z - C));
+    if (g && load > 0.3) glow(g, x + ca * 26, y - z + sa * 22, 24, "255,130,40", 0.5);
+    if (g) glow(g, x, y - z, 30, "255,120,50", 0.08);       // the crater's light on its underside
+    if (e.state === "hover" || e.state === "bank" && e.st < 0.5 || e.state === "climb" && e.st < 0.4) telegraph(ctx, x, y - z - 30, t);
   };
+  const FIRE_RGB = [[58, 10, 6], [138, 30, 8], [210, 80, 26], [248, 150, 46], [255, 214, 110], [255, 246, 216]];
   // a drip of lava from its pouch, falling to the ground with a hiss
   E.FX.drip = { draw(ctx, r, ox, oy) { const u = r.t / r.dur, h = (r.z || 40) * (1 - u * u); ctx.fillStyle = "#ffc04a"; ctx.fillRect(Math.round(r.x - ox), Math.round(r.y - oy - h), 1, 2); if (u > 0.95) { ctx.fillStyle = "#c8400e"; ctx.fillRect(Math.round(r.x - ox) - 1, Math.round(r.y - oy), 3, 1); } } };
   // the pour: a stream falling from the pouch, splashing, a pool of fire spreading where it lands, cooling
@@ -239,7 +365,7 @@
     },
     glow(g, r, ox, oy) { if (r.t > 0.3) L0.glow(g, r.x - ox, r.y - oy, 40, "255,130,40", 0.5 * (1 - r.t / r.dur)); },
   };
-  E.NET.pelican = { ser: (q, o) => { o.va = r2(q.va); o.z = r1(q.z); o.ld = r2(q.load); o.fp = r2(q.flap); }, app: (e, o) => { e.va = o.va; e.z = o.z; e.load = o.ld; e.flap = o.fp; } };
+  E.NET.pelican = { ser: (q, o) => { o.va = r2(q.va); o.z = r1(q.z); o.ld = r2(q.load); o.fp = r2(q.flap); o.bk = r2(q.bank); o.fo = r2(q.fold); o.lg = r2(q.legs); o.pk = r2(q.peck); o.hd = r2(q.head); o.tw = r1(q.twist); o.tx = r1(q.tx); o.ty = r1(q.ty); }, app: (e, o) => { e.va = o.va; e.z = o.z; e.load = o.ld; e.flap = o.fp; e.bank = o.bk; e.fold = o.fo; e.legs = o.lg; e.peck = o.pk; e.head = o.hd; e.twist = o.tw; e.tx = o.tx; e.ty = o.ty; } };
 
   // ================================================================== the gargoyle
   // TRUTH. A grotesque of the lava tubes: a hunched beast of grey basalt, the size of a man crouching, with heavy
