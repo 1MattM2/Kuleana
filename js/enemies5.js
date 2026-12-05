@@ -75,7 +75,7 @@
   const maSync = (e) => { e.body[0].x = e.headX; e.body[0].y = e.headY; follow(e.body, MA_SP, 1, 0.2); const m = e.body[Math.min(MA_MID, e.body.length - 1)]; e.x = m.x; e.y = m.y; };
   AI.mooalii = function (e, dt, t, P, L, api, d, live) {
     const heroes = E.alive || [], hd = Math.hypot(P.x - e.headX, P.y - 10 - e.headY), toP = Math.atan2(P.y - 10 - e.headY, P.x - e.headX);
-    if (!e.announced && e.alerted) { e.announced = true; L.banner = { title: e.name, sub: "The guardian of the summit wakes", t0: t }; sfx(api, "mooRoar"); }
+    if (!e.announced && e.alerted) { e.announced = true; L.banner = { title: e.name, sub: e.type === "gilanui" ? "The heart of the tubes wakes" : "The guardian of the summit wakes", t0: t }; sfx(api, "mooRoar"); }
     e.cd -= dt; e.armor = 1; e.moving = false;
     e.tongue = Math.max(0, e.tongue - dt * 3); e.dew = Math.max(0, e.dew - dt * 1.2); e.push = Math.max(0, e.push - dt * 2);
     // its ways: the head cocks to a new angle and holds; a slow blink; the tongue tastes the air

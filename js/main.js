@@ -370,8 +370,11 @@
   // a talisman: a one-use super attack: its element's weapon special, grander
   function useTalisman() {
     const k = Gear.pick(); if (!k) return;
-    const Tm = Gear.TALISMANS[k], E = Gear.ELEMENTS[Tm.el], wi = Combat.indexOf(Tm.weapon); if (wi < 0 || !Gear.spend(k)) return;
+    const Tm = Gear.TALISMANS[k], E = Gear.ELEMENTS[Tm.el], wi = Tm.fn ? -2 : Combat.indexOf(Tm.weapon);
     const a = player.dir === "left" ? Math.PI : player.dir === "up" ? -Math.PI / 2 : player.dir === "down" ? Math.PI / 2 : 0;
+    // Kekoa's war chants: attacks of their own (js/crafts.js)
+    if (Tm.fn) { if (scene !== "level" || !Gear.spend(k)) return; Crafts.WAR[Tm.fn](player, a); banner = { title: Tm.name.toUpperCase(), sub: "Kekoa's war chant", t0: time }; Combat.flash = 0.5; Combat.flashCol = E.glow; Combat.shake = 0.8; Ambience.sfx && Ambience.sfx("warcry"); return; }
+    if (wi < 0 || !Gear.spend(k)) return;
     Combat.unleash(player, wi, a, Tm.r, 1.6, true);
     if (window.Net && Net.active()) Net.send({ t: "atk", id: mySlot(), w: wi, m: -1, a: Math.round(a * 1000) / 1000, b: [Tm.r, 1.6] });
     banner = { title: Tm.name.toUpperCase(), sub: Combat.weapons[wi].ult.name, t0: time };
@@ -697,7 +700,7 @@
     return [weapons, armors, items, Gear.pack()];
   };
   function openLoadout(dest) { loadoutUI.open = true; loadoutUI.dest = dest; loadoutUI.sec = 0; loadoutUI.sel = [0, 0, 0, 0]; loadoutUI.msg = ""; Gear.packTidy(true); Ambience.sfx && Ambience.sfx("equip"); }
-  const itemName = (id) => (id === "tonic" ? "ʻŌhelo tonic" : id === "salve" ? "Noni salve" : Gear.TALISMANS[id].name);
+  const itemName = (id) => (id === "tonic" ? "ʻŌhelo tonic" : id === "salve" ? "Noni salve" : id === "draught" ? "Māmaki draught" : Gear.TALISMANS[id].name);
   function prepAct(sec, i) {
     const L = prepLists();
     if (sec === 0) toggleEquip(L[0][i]);
@@ -1433,7 +1436,7 @@
   }
   function itemIcon(ctx, id, x, y) {
     ctx.fillStyle = "#140c16"; ctx.fillRect(x, y, 16, 16); ctx.fillStyle = "#3a2a3e"; ctx.fillRect(x + 1, y + 1, 14, 14);
-    if (id === "tonic" || id === "salve" || Gear.TALISMANS[id]) { ctx.drawImage(ItemArt.item(id, 16), x, y); if (Gear.TALISMANS[id]) { ctx.fillStyle = Gear.ELEMENTS[Gear.TALISMANS[id].el].col; ctx.fillRect(x + 1, y + 14, 14, 1); } }
+    if (id === "tonic" || id === "salve" || id === "draught" || Gear.TALISMANS[id]) { ctx.drawImage(ItemArt.item(id, 16), x, y); if (Gear.TALISMANS[id]) { ctx.fillStyle = Gear.ELEMENTS[Gear.TALISMANS[id].el].col; ctx.fillRect(x + 1, y + 14, 14, 1); } }
   }
   function drawItems(ctx) {
     // the battle pack, top right: the heal (H) and the talisman (T) you're carrying; in a level each is
@@ -2035,7 +2038,7 @@
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
-        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); if (window.Caches) Caches.update(gdt, time, player); }
+        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); if (window.Caches) Caches.update(gdt, time, player); if (window.Crafts) Crafts.update(gdt, player); }
         if (Level.cur.banner) { banner = { title: Level.cur.banner.title, sub: Level.cur.banner.sub || "", t0: time }; if (window.Net && Net.isHost()) Net.send({ t: "banner", title: banner.title, sub: banner.sub }); Level.cur.banner = null; }
       }
     }

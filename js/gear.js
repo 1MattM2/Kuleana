@@ -187,7 +187,7 @@
   Gear.pack = () => S.pack;
   Gear.packFree = (id) => Gear.count(id) - S.pack.filter((q) => q === id).length;   // units not already packed
   // the battle pack holds one heal and one talisman; each is used once, then it's gone for that level
-  const isHeal = (id) => id === "tonic" || id === "salve";
+  const isHeal = (id) => id === "tonic" || id === "salve" || id === "draught";
   Gear.isHeal = isHeal;
   Gear.packAdd = (id) => { if (S.pack.length >= Gear.PACK || Gear.packFree(id) <= 0) return false; const same = S.pack.findIndex((q) => isHeal(q) === isHeal(id)); if (same >= 0) S.pack.splice(same, 1); S.pack.push(id); S.pack.sort((a, b) => (isHeal(a) ? 0 : 1) - (isHeal(b) ? 0 : 1)); Gear.changed(); return true; };
   Gear.packRemove = (i) => { S.pack.splice(i, 1); Gear.changed(); };
