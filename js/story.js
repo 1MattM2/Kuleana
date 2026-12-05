@@ -299,8 +299,8 @@
   // a captive taken up: the scene where they're freed (in the land), and their homecoming queued
   Story.rescued = function (who) {
     const L = Level.cur, b = L && L.pickups.find((q) => q.reward === "rescue:" + who), pos = b ? { x: b.x, y: b.y } : { x: G().player.x + 30, y: G().player.y };
-    if (G().test()) return false;
     const S = { vendor: "freeVendor", smith: "freeSmith", photog: "findKawika", medic: "freeMedic", warrior: "freeWarrior" }[who];
+    // (in the test world too: the scenes are worth seeing; the test world just doesn't keep anything)
     if (!S || !Story.SCENES[S]) return false;
     Story.pos = pos; Story.play(S);
     return true;
@@ -474,7 +474,7 @@
   };
   // arriving at the sanctum after the catacombs: the gate shatters behind you; Kahu Lā is gone
   Story.levelTick = function (L, P) {
-    if (!window.Cine || Cine.active || G().fadeBusy() || G().test()) return false;
+    if (!window.Cine || Cine.active || G().fadeBusy()) return false;
     if (L.name === "sanctum" && F("keeperDue") && !F("keeperTaken")) { Story.play("keeperGone"); return true; }
     return false;
   };
@@ -581,7 +581,7 @@
   // ================================================================== Section 5: the summit
   // the fight at the crater waits for this: Kū at the fire with his shards, Māui, Kahu Lā bound
   Story.arenaCine = function (a, L) {
-    if (F("seen_" + a.cine) || G().test()) return false;
+    if (F("seen_" + a.cine)) return false;
     if (!window.Cine || Cine.active) return true;
     Story.arena = a; Story.play(a.cine); return true;
   };
@@ -592,14 +592,15 @@
     const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 1, h: 64 }));
     c.actor("keeper", { who: "keeper", x: cx + 92, y: cy + 76, dir: "left" });
     const binds = c.fx((ctx, ox, oy, t) => { const k = Cine.actors.get("keeper"); if (!k) return; ctx.strokeStyle = "#5ae8ff"; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(Math.round(k.x - ox), Math.round(k.y - oy - 14 + i * 5), 8, 2, 0, 0, TAU); ctx.stroke(); } });
-    await c.pan(cx, cy - 20, 1.6);
+    await c.pan(cx, cy - 70, 2.4);
+    await c.wait(1);
     await c.say("narrator", "At the crater's lip, over the lake of fire, a shape made of smoke and seams of burning stone, three times a man's height. Kū.");
     // the shards into the fire, one by one: each a flare of its colour out of the lava, and he grows
     const cols = ["242,180,94", "255,138,58", "122,216,96", "90,184,255", "168,196,255", "90,242,232", "255,90,106", "216,196,154"];
     for (let k = 0; k < 8; k++) {
       const col = cols[k], t0 = c.time();
       const stop = c.fx((ctx, ox, oy, t, gl, age) => { if (age > 1.2) return; const u = Math.min(1, age / 0.5), x = cx + 30 - u * 20 - ox, y = cy - 40 + Math.sin(u * Math.PI) * -40 + u * 40 - oy; ctx.fillStyle = `rgb(${col})`; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); if (age > 0.5) { const v = (age - 0.5) / 0.7; for (let yy = 0; yy < 60 * (1 - v); yy++) { ctx.fillStyle = `rgba(${col},${0.8 * (1 - v)})`; ctx.fillRect(Math.round(cx - ox - 6 + Math.sin(yy * 0.4 + t * 12) * 2), Math.round(cy - oy + 10 - yy), 12, 1); } } });
-      c.sfx("fire"); await c.wait(0.75); ku.form += 0.025; if (k === 3) await c.say("ku", "Fire. Stone. Water. Life. Every piece of it they broke from me.", { auto: 2.6 }); stop();
+      c.sfx("fire"); await c.wait(0.75); ku.form += 0.025; if (k === 3) await c.say("ku", "Fire. Stone. Water. Life. Every piece of it they broke from me."); stop();
     }
     c.shake(0.6); c.flash("255,200,120", 0.5);
     await c.say("ku", "Eight. The fire remembers itself.");
@@ -629,14 +630,24 @@
   // she falls; Kū returns for what the fire still lacks
   Story.ON_CLEAR.ascent = "phoenixFall";
   const cleared0 = Story.cleared;
-  Story.cleared = function (name) { if (name === "ascent" && !G().test() && G().scene() === "level") { setTimeout(() => Story.play("phoenixFall"), 2600); return; } cleared0(name); };
+  Story.cleared = function (name) { if (name === "ascent") return; cleared0(name); };
+  // a boss down (every time, not only the first clear, so the test world sees it too): the scene that follows it,
+  // once; it waits for whatever else is playing and for the dust to settle
+  Story.BOSS_DOWN = { ascent: "phoenixFall" };
+  Story.bossDown = function (name) {
+    const id = Story.BOSS_DOWN[name]; if (!id || F("seen_" + id) || !Story.SCENES[id]) return;
+    const go = (n) => { if (F("seen_" + id) || G().scene() !== "level") return; if ((window.Cine && Cine.active) || G().fadeBusy()) { if (n < 40) setTimeout(() => go(n + 1), 500); return; } Story.play(id); };
+    setTimeout(() => go(0), 3000);
+  };
   Story.SCENES.phoenixFall = async (c) => {
     const cx = 40 * T, cy = 14 * T, P0 = G().player; await c.bars(true);
     const ku = c.actor("ku", godActor("ku", cx, cy + 10, (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha, scale: a.sc }), { form: 0.45, alpha: 0, sc: 1, h: 150 }));
     const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 0, h: 64 }));
     const kp = c.actor("keeper", { who: "keeper", x: cx + 80, y: cy + 74, dir: "left", alpha: 0 });
-    await c.pan(cx, cy, 1.4);
-    for (let k = 0; k <= 20; k++) { ku.alpha = maui.alpha = kp.alpha = k / 20; await c.wait(0.04); }
+    await c.wait(1.2);
+    await c.pan(cx, cy - 60, 2.2);
+    for (let k = 0; k <= 30; k++) { ku.alpha = maui.alpha = kp.alpha = k / 30; await c.wait(0.06); }
+    await c.wait(0.8);
     await c.say("ku", "She bought me the time I needed. The fire is lit. But it is not whole.");
     await c.say("ku", "So it will take something else instead. Something with the old ward in its blood.");
     c.emote("keeper", "...", 2);

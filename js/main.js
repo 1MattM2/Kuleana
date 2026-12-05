@@ -2308,6 +2308,7 @@
     if (window.Companions) for (const o of Companions.drawables(sc)) out.push(o);
     if (window.Caches) for (const o of Caches.drawables(sc)) out.push(o);
     if (window.AbyssStory) for (const o of AbyssStory.drawables(sc)) out.push(o);
+    if (window.Story && Story.drawables) for (const o of Story.drawables(sc)) out.push(o);
     return out;
   }
   const hudHidden = () => !!(window.Cine && Cine.active && Cine.hideHud);

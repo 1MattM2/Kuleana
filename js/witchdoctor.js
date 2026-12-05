@@ -35,7 +35,8 @@
     const L = Level.cur; if (!L) return; Combat.shake = 1;
     for (let k = 0; k < 50; k++) Combat.addPart({ x: e.x + (Math.random() - 0.5) * 30, y: e.y - 10, vx: (Math.random() - 0.5) * 200, vy: -Math.random() * 180, g: 300, life: 1, col: e.real ? (k % 2 ? "#3a2028" : "#ff3a4a") : (k % 2 ? "#e8b04a" : "#fff0b0"), size: 1 + (k % 2), kind: "debris" });
     if (!e.real) {
-      // a lie: the true altar rises from the floor at the hall's foot
+      // a lie: the scene (js/wdstory.js): the true altar rises, he calls his master up out of it, and Kū takes him
+      if (E.WD_LIE && !Level.netGuest) { E.WD_LIE(e, L); return; }
       L.banner = { title: "THE GOLDEN ALTAR WAS A LIE", sub: "Something rises at the foot of the hall", t0: Combat.clock };
       if (Level.netGuest) return;
       const a = E.spawn("wdaltar", 25 * T, 76.4 * T, 0, L); if (!a) return; a.real = 1; a.name = "THE TRUE ALTAR"; a.hp = a.max = Math.round(a.max * 1.3); a.enter = "burst"; a.introT = 1.2; L.enemies.push(a);
@@ -45,7 +46,7 @@
       L.banner = { title: "THE TRUE ALTAR BREAKS", sub: "", t0: Combat.clock };
       const wd = L.enemies.find((q) => q.type === "anaana" && !q.dead);
       if (wd) { wd.state = "doomed"; wd.st = 0; wd.doomed = 1; }
-      if (window.Story && !__G.test() && Story.play) { Story.SCENES.kuConsumes = E.WD_SCENE; setTimeout(() => Story.play("kuConsumes"), 900); } else if (wd) wd.dead = true;
+      if (window.Story && Story.play) { Story.SCENES.kuConsumes = E.WD_SCENE; setTimeout(() => Story.play("kuConsumes"), 900); } else if (wd) wd.dead = true;
     }
   };
   // ---------------------------------------------------------------- the sorcerer, bound to his altar
@@ -55,7 +56,7 @@
     if (!ar) return ai0.call(this, e, dt, t, P, L, api, d);
     if (e.doomed) { e.moving = false; e.untouchable = true; return; }
     // the first moment: his altar wakes with him, and the death prayer begins
-    if (!e.altarUp && !Level.netGuest) { e.altarUp = 1; e.boss = false; e.noBar = 1; const a = E.spawn("wdaltar", 25 * T, 60.2 * T, 0, L); if (a) { L.enemies.push(a); if (ar.live) ar.live.push(a); } L.altarEnd = Combat.clock + TIME; L.banner = { title: "HE CANNOT DIE", sub: "Break his altar before the death prayer is done", t0: t }; }
+    if (!e.altarUp && !Level.netGuest) { e.altarUp = 1; e.boss = false; e.noBar = 1; const a = E.spawn("wdaltar", 25 * T, 58.6 * T, 0, L); if (a) { L.enemies.push(a); if (ar.live) ar.live.push(a); } L.altarEnd = Combat.clock + TIME; L.banner = { title: "HE CANNOT DIE", sub: "Break his altar before the death prayer is done", t0: t }; }
     // immortal: his strength is the altar's; his stages follow how broken it is
     const al = L.enemies.find((q) => q.type === "wdaltar" && !q.dead), frac = !al ? 0.05 : al.real ? 0.05 + 0.6 * (al.hp / al.max) : 0.67 + 0.33 * (al.hp / al.max);
     e.hp = Math.max(1, Math.round(e.max * frac)); e.armor = 0.0001;
@@ -111,7 +112,7 @@
     if (pray && Math.sin(t * 10) > 0) { put(mx - 2, my - 2, "#c8a8ff"); put(mx + 2, my - 2, "#c8a8ff"); }
     if (g) L0.glow(g, x, y - 40, 40, "150,110,255", pray ? 0.5 : 0.2);
   }
-  E.DRAW.anaana = drawWD;
+  E.DRAW.anaana = drawWD; E.drawWD = drawWD;
   // the scene: Kū comes for his servant
   {
     const WD_SCENE = async (c) => {

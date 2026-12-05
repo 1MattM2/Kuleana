@@ -78,7 +78,7 @@
     const t = G().time(), cine = window.Cine && Cine.active, busy = cine || G().fadeBusy();
     // checkpoints: a shrine of the old ones before each great fight
     for (const a of L.arenas) if (a.checkpoint && !L["cp_" + a.title] && Math.hypot(P.x - a.checkpoint[0] * T, P.y - a.checkpoint[1] * T) < 90) { L["cp_" + a.title] = 1; L.checkpoint = { wake: { x: a.checkpoint[0] * T, y: a.checkpoint[1] * T + 20 } }; say(L, "A SHRINE OF THE OLD ONES", "If you fall, you'll wake here"); }
-    if (busy || G().test()) return false;
+    if (busy) return false;
     if (L.name === "labyrinth") return labyrinthTick(L, P, t);
     if (L.name === "arena") return arenaTick(L, P, t);
     if (L.name === "hall") return hallTick(L, P, t);
@@ -283,7 +283,8 @@
   Story.ON_CLEAR.arena = "plasmaForge";
   // the arena's and the hall's endings play right there, a moment after the last blow
   const cleared1 = Story.cleared;
-  Story.cleared = function (name) { if ((name === "arena" || name === "hall") && !G().test() && G().scene() === "level") { setTimeout(() => Story.play(name === "arena" ? "plasmaForge" : "ending"), 2600); return; } cleared1(name); };
+  Story.cleared = function (name) { if (name === "arena" || name === "hall") return; cleared1(name); };
+  Story.BOSS_DOWN.arena = "plasmaForge"; Story.BOSS_DOWN.hall = "ending";
   S.plasmaForge = async (c) => {
     const sx = NOOK.smith[0] * T, sy = NOOK.smith[1] * T; c.hero(sx + 30, sy + 6, "side"); await c.bars(true); await c.pan(sx, sy - 20, 1);
     await c.say("smith", "Six shards of night. Bring them here. All of them.");

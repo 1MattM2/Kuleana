@@ -1282,6 +1282,7 @@
     if (Level.onProgress) Level.onProgress(L);
     L.banner = { title: "THE WAY IS OPEN", t0: t };
     if (a.unlocks || a.final) { const first = !Level.cleared.has(L.name); Level.cleared.add(L.name); if (Level.onUnlock) Level.onUnlock(); if (first && window.Story && Story.cleared) Story.cleared(L.name); }
+    if (a.final && window.Story && Story.bossDown) Story.bossDown(L.name);
     if (a.unlocks && !Level.unlocked.has(a.unlocks)) { Level.unlock(a.unlocks); L.banner = { title: "THE WAY IS OPEN", sub: "A new land glows on Kahu Lā's globe", t0: t }; }
     if (a.final) L.banner = { title: a.zoneDone || "ZONE 1 CLEARED", sub: a.zoneSub || "The Volcanic Highlands are at peace", t0: t };
     // the land's reward (a weapon, armour, or a captive to free) appears where the fight ended, to be taken
