@@ -700,6 +700,46 @@
     }
     if (o.ringed) for (let a = 0; a < TAU; a += 0.08) { const x = Math.cos(a) * R * 1.8, y = Math.sin(a) * R * 0.5; if (y < 0 && x * x / (R * R) + (y * y) / (R * R) < 1) continue; put(cx + x, cy + y, C[3], 0); }
   }
+  const TI = [[18, 18, 30], [34, 36, 56], [52, 56, 84], [76, 82, 112], [104, 110, 140]], RUST = [[110, 70, 44], [150, 100, 62], [186, 132, 84]];
+  function titan(put, e, t, p2) {
+    const cx = OCX, cy = OCY + 8, br = Math.sin(t * 2) * 0.8, st = e.state || "", reach = st === "beam" || st === "align" ? 1 : st === "starfall" || st === "nova" ? -1 : 0;
+    const poly = (pts, z, vein) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [px, py] of pts) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+      for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
+        let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y + 0.5) !== (yj > y + 0.5) && x + 0.5 < ((xj - xi) * (y + 0.5 - yi)) / (yj - yi || 1e-6) + xi) ins = !ins; }
+        if (!ins) continue;
+        const lx = (x - x0) / Math.max(1, x1 - x0), ly = (y - y0) / Math.max(1, y1 - y0), n = K.noise(x / 4, y / 4), l = (1 - lx) * 0.5 + (1 - ly) * 0.3 + PAL.bayer(x, y) * 0.15 + (n - 0.5) * 0.3;
+        let c = TI[Math.max(0, Math.min(4, Math.floor(l * 5)))];
+        if (K.noise(x / 7 + 3, y / 7) > 0.76) c = RUST[Math.max(0, Math.min(2, Math.floor(l * 3)))];
+        if (vein && Math.abs(K.noise(x / 6 + 9, y / 6) - 0.5) < 0.035) c = (x + y) % 3 ? [80, 230, 255] : [220, 80, 220];
+        put(x, y, c, 0, z);
+      }
+    };
+    // legs (digitigrade, clawed), the hips
+    poly([[cx - 10, cy + 6], [cx - 3, cy + 6], [cx - 5, cy + 20], [cx - 2, cy + 32], [cx - 9, cy + 32], [cx - 13, cy + 20]], -0.5, 1);
+    poly([[cx + 3, cy + 6], [cx + 10, cy + 6], [cx + 13, cy + 20], [cx + 9, cy + 32], [cx + 2, cy + 32], [cx + 5, cy + 20]], -0.5, 1);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) put(cx + s * (6 + k * 2) - (s > 0 ? 0 : 0) + j * s * 0.5, cy + 32 + j, [190, 190, 220], 0, -0.4);
+    // the torso: a V of plates, ribbed, the star in its chest
+    poly([[cx - 16, cy - 30 + br], [cx + 16, cy - 30 + br], [cx + 11, cy - 6], [cx + 6, cy + 8], [cx - 6, cy + 8], [cx - 11, cy - 6]], 0, 1);
+    for (let k = 0; k < 4; k++) for (let x = -8 + k; x <= 8 - k; x++) put(cx + x, cy - 4 + k * 3, [26, 28, 44], 0, 0.1);
+    const SR = 6 + Math.sin(t * 4) * 0.6;
+    for (let py = -SR; py <= SR; py++) for (let px = -SR; px <= SR; px++) { const q = Math.hypot(px, py) / SR; if (q > 1) continue; const c = !p2 ? (q < 0.4 ? [255, 240, 255] : q < 0.75 ? [240, 110, 230] : [170, 50, 180]) : q > 0.8 ? (Math.sin(Math.atan2(py, px) * 6 + t * 8) > 0 ? [255, 240, 255] : [180, 150, 255]) : [2, 1, 6]; put(cx + px, cy - 18 + py + br, c, 0, 0.3); }
+    // the shoulders: great plates with spines; the arms long, the hands hooked claws (raised as it works the heavens)
+    for (const s of [-1, 1]) {
+      poly([[cx + s * 12, cy - 34 + br], [cx + s * 24, cy - 30 + br], [cx + s * 22, cy - 22], [cx + s * 12, cy - 24]], 0.2, 0);
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 6; j++) put(cx + s * (14 + k * 4) + s * j * 0.3, cy - 34 + br - j, [130, 136, 170], 0, 0.2);
+      const ea = reach > 0 ? -0.4 : reach < 0 ? -1.9 : 0.25, ex = cx + s * 22 + s * Math.cos(Math.PI / 2 - ea) * 14, ey = cy - 24 + Math.sin(Math.PI / 2 - ea) * 14;
+      poly([[cx + s * 19, cy - 26], [cx + s * 25, cy - 26], [ex + s * 3, ey], [ex - s * 3, ey]], 0.15, 1);
+      const hx = ex + s * Math.cos(Math.PI / 2 - ea * 1.3) * 14, hy = ey + Math.sin(Math.PI / 2 - ea * 1.3) * 14;
+      poly([[ex - s * 3, ey], [ex + s * 3, ey], [hx + s * 2, hy], [hx - s * 2, hy]], 0.15, 1);
+      for (let c2 = 0; c2 < 2; c2++) for (let j = 0; j < 9; j++) { const a = Math.PI / 2 + s * (0.2 + c2 * 0.5) - j * 0.12 * s; put(hx + Math.cos(a) * j * s * 0.6 + s * c2 * 2, hy + Math.sin(a) * j, j > 6 ? [230, 220, 255] : [150, 140, 190], 0, 0.25); }
+    }
+    // the helm: a crest swept back, spines like antennae, the glowing face, mandibles
+    poly([[cx - 8, cy - 46 + br], [cx + 8, cy - 46 + br], [cx + 7, cy - 34 + br], [cx + 3, cy - 30 + br], [cx - 3, cy - 30 + br], [cx - 7, cy - 34 + br]], 0.35, 0);
+    for (const s of [-1, 1]) for (let j = 0; j < 12; j++) put(cx + s * (4 + j * 0.9), cy - 46 + br - j * 1.1 + (j > 8 ? (j - 8) * 0.8 : 0), [110, 116, 150], 0, 0.35);
+    for (let py = -4; py <= 2; py++) for (let px = -3; px <= 3; px++) if (px * px / 9 + py * py / 16 <= 1) put(cx + px, cy - 40 + py + br, p2 ? [200, 160, 255] : (Math.abs(px) < 2 && py < 0 ? [220, 255, 255] : [80, 230, 255]), 0, 0.4);
+    for (const s of [-1, 1]) for (let j = 0; j < 5; j++) put(cx + s * (2 + j * 0.4), cy - 33 + br + j, [190, 180, 210], 0, 0.4);
+  }
   E.DRAW.orrery = (e, ctx, ox, oy, t, g, introY, fl) => {
     const x = e.x - ox, y = e.y - oy + introY, open = e.open || 0, p2 = e.phase >= 2, spin = e.spin;
     let B = e._ob; if (!B) { const [cv, cx] = K.canvas(OW, OH), img = cx.createImageData(OW, OH); B = e._ob = { cv, cx, img, d: new Uint32Array(img.data.buffer), z: new Float32Array(OW * OH) }; }
@@ -718,15 +758,10 @@
         put(sx, sy, c, 0, py + (p2 ? 0 : 0)); put(sx, sy + 1, BRASS[0], 0, py - 0.5); if (k === 2) put(sx, sy - 1, BRASS[lit > 0 ? 3 : 2], 0, py + 0.1);
       }
     }
-    // the star (phase I: white-gold, banded with flares; phase II: dark, a burning rim)
-    const SR = 16 + Math.sin(t * 4) * 0.7;
-    for (let py = -SR; py <= SR; py++) for (let px = -SR; px <= SR; px++) {
-      const q = Math.hypot(px, py) / SR; if (q > 1) continue;
-      let c;
-      if (!p2) { const n = K.noise((px + t * 6) / 5, (py - t * 3) / 5); c = q > 0.9 ? [255, 170, 60] : q > 0.7 ? [255, 210, 110] : n > 0.6 ? [255, 250, 220] : [255, 236, 170]; }
-      else c = q > 0.88 ? (Math.sin(Math.atan2(py, px) * 6 + t * 8) > 0 ? [255, 240, 255] : [180, 150, 255]) : [2, 1, 6];
-      put(OCX + px, OCY + py, c, 0, -Math.hypot(px, py) * 0.2 + 2);
-    }
+    // the Titan itself, after the concept: an alien in a carapace of blue-grey plates mottled with rust, veins of
+    // cyan and magenta glowing in the seams, long arms ending in hooked claws, a crested helm with a glowing
+    // face and mandibles; in its chest the star burns as its heart (phase II: gone dark, a burning rim)
+    titan(put, e, t, p2);
     // the worlds on their rings (phase I), or (phase II) circling low on the ground (drawn on the ground below)
     if (!p2) for (let i = 0; i < WORLDS.length; i++) {
       const W2 = WORLDS[i]; if (e.state === "fling" && e.fw === i) continue;

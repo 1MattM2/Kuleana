@@ -715,7 +715,7 @@
       const lit = (-dx * 0.5 - dy * 0.7) / R0 + Math.sqrt(Math.max(0, 1 - (r / R0) ** 2)) * 0.5;
       // nebula bands: each stripe a gas of its own colour, stars inside
       const neb = K.fbm(X / 14 + whorl * 3, Y / 14, 2), hue = (band * 3 + whorl) % 3;
-      let c = hue < 1 ? [70, 40, 140] : hue < 2 ? [30, 110, 140] : [180, 130, 60];
+      let c = hue < 1 ? [120, 46, 170] : hue < 2 ? [46, 70, 180] : [210, 80, 160];   // the concept's galaxy: violet, deep blue, rose
       c = mixRGB([12, 10, 26], c, 0.35 + neb * 0.6);
       if (H2(X + drift, Y, 41) > 0.975) c = [255, 255, 255];
       // the walls of its chambers: curved lines across the whorl, glowing (bright in the second phase)
@@ -730,10 +730,17 @@
     // the shadow; the tentacles behind (on the far side of its mouth), the shell, the hood and eye
     F.shadow(ctx, x, y, 34, 8, 0.35);
     const mx = x + f * 36, my = y - z + 18, tent = e.tent || 0;
-    const tentacles = (front) => { if (tent <= -0.95) return; const n = 16, reach = 18 + Math.max(0, tent) * 26, a0 = f > 0 ? 0 : Math.PI, aimA = e.state === "lash" ? (e.aim || a0) : a0; for (let k = 0; k < n; k++) { if ((k % 2 === 0) !== front) continue; const spread = (k / (n - 1) - 0.5) * 1.6, L2 = reach * (1 + tent * 0) * (0.6 + 0.4 * Math.sin(k * 1.7)) * (1 + Math.min(0, tent)); let px = mx, py = my; for (let s = 0; s < L2; s++) { const a = aimA + spread * (1 - s / L2 * 0.4) + Math.sin(t * 3 + k + s * 0.25) * 0.15; px += Math.cos(a); py += Math.sin(a) * 0.7 + 0.25; ctx.fillStyle = fl ? "#fff" : s > L2 - 3 ? "#f0d8b8" : (k + s) % 4 ? "#c89a70" : "#8a6040"; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); } } };
+    const tentacles = (front) => { if (tent <= -0.95) return; const n = 22, reach = 34 + Math.max(0, tent) * 30, a0 = f > 0 ? 0 : Math.PI, aimA = e.state === "lash" ? (e.aim || a0) : a0; for (let k = 0; k < n; k++) { if ((k % 2 === 0) !== front) continue; const spread = (k / (n - 1) - 0.5) * 2.2, L2 = reach * (0.6 + 0.4 * Math.sin(k * 1.7)) * (1 + Math.min(0, tent)); let px = mx, py = my, la = 0; for (let s2 = 0; s2 < L2; s2++) { const a = aimA + spread * (1 - s2 / L2 * 0.3) + Math.sin(t * 3 + k + s2 * 0.25) * 0.22; la = a; px += Math.cos(a); py += Math.sin(a) * 0.7 + 0.18; const w = s2 < L2 * 0.4 ? 2 : 1; ctx.fillStyle = fl ? "#fff" : (k + s2) % 5 ? "#b8aac8" : "#6a5a80"; ctx.fillRect(Math.round(px), Math.round(py), w, w); if (s2 % 5 === 2 && s2 < L2 - 4) { ctx.fillStyle = "#e8f0ff"; ctx.fillRect(Math.round(px - Math.sin(a) * 2), Math.round(py + Math.cos(a) * 2), 1, 1); } } ctx.fillStyle = "#e8e0f0"; ctx.fillRect(Math.round(px + Math.cos(la) * 2), Math.round(py + Math.sin(la) * 2), 1, 2); ctx.fillRect(Math.round(px + Math.cos(la) * 3 - Math.sin(la) * 2), Math.round(py + 1), 1, 1); ctx.fillStyle = "#ff3a5a"; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); } };
     tentacles(false);
     ctx.drawImage(B.cv, Math.round(x - NC), Math.round(y - z - NC));
-    if (tent > -0.95) { ctx.fillStyle = fl ? "#fff" : "#6a3a2a"; for (let k = -6; k <= 6; k++) ctx.fillRect(Math.round(mx - f * 6 + Math.abs(k) * f * 0.3), Math.round(my - 12 + k * 0.8), 6, 1); ctx.fillStyle = "#e8c070"; ctx.fillRect(Math.round(mx - f * 2), Math.round(my - 10), 2, 2); ctx.fillStyle = "#0a0408"; ctx.fillRect(Math.round(mx - f * 2 + (f > 0 ? 1 : 0)), Math.round(my - 10), 1, 1); }
+    if (tent > -0.95) {
+      const hx = mx - f * 4, hy = my - 10, put2 = (px, py, c) => { ctx.fillStyle = fl ? "#fff" : c; ctx.fillRect(Math.round(hx + px * f), Math.round(hy + py), 1, 1); };
+      for (let py = -12; py <= 10; py++) for (let px = -10; px <= 12; px++) { const inBeak = px > -8 + Math.abs(py) * 0.2 && px < 12 - Math.abs(py) * 0.9 && Math.abs(py) < 11 - Math.max(0, px - 4) * 0.8; if (!inBeak) continue; const plate = Math.floor((px + 10) / 5 + (py + 12) / 7) % 2, lit = (-px - py) / 22; put2(px, py, lit > 0.25 ? "#d8d4e0" : plate ? "#9a96a8" : "#6a6678"); }
+      for (let px = 2; px <= 11; px++) { const o = Math.max(0, 4 - Math.abs(px - 6)) * (0.6 + Math.max(0, tent) * 0.4); for (let py = 3; py <= 3 + o; py++) put2(px, py, py === 3 || py === Math.floor(3 + o) ? "#f0e8e0" : "#2a0612"); }
+      for (let py = -7; py <= -1; py++) for (let px = 1; px <= 7; px++) { const r = Math.hypot(px - 4, py + 4); if (r > 3.4) continue; put2(px, py, r < 1.2 ? "#14040a" : r < 2.4 ? "#ff3a6a" : "#8a1a3a"); }
+      put2(3, -5, "#ffffff");
+      if (g) L0.glow(g, hx + 4 * f, hy - 4, 16, "255,60,110", 0.6);
+    }
     tentacles(true);
     if (g) { L0.glow(g, x, y - z, 60, p2 ? "255,210,140" : "150,120,255", p2 ? 0.45 : 0.25); }
     if (e.state === "windRam" || e.state === "withdraw" || e.state === "spiral") telegraph(ctx, x, y - z - 52, t);
