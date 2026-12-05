@@ -330,6 +330,7 @@
   };
   C.ghost = function (actor, wi, mi, a, real) {
     const w = WEAPONS[wi]; if (!w) return;
+    actor.swA = a; actor.swT0 = C.clock;   // (so a partner's weapon is drawn swinging the same way)
     const m = mi < 0 ? w.ult : w.moves[mi]; if (!m) return;
     const prev = C.powNow; C.powNow = powOf(w, actor === C.local);
     try { withActor(actor, real, () => m.start({ x: actor.x, y: actor.y, a, p: actor })); } finally { C.powNow = prev; }
@@ -1299,17 +1300,20 @@
     ctx.fillStyle = sil ? "#28507a" : "#b2724a"; ctx.fillRect(x - 1, y - 1, 2, 2);
     ctx.fillStyle = sil ? "#56cdee" : "#ce8e62"; ctx.fillRect(x - 1, y - 1, 1, 1);
   }
+  // p is your hero or a partner's (who carries p.w, and swings while p.busy)
   C.drawWeapon = function (ctx, ox, oy, p, sil) {
-    const w = WEAPONS[C.cur]; if (!w.spr) return;
+    const me = p === C.local, w = WEAPONS[me ? C.cur : p.w]; if (!w || !w.spr) return;
+    const swing = me ? !!C.move : !!p.busy;
     const art = (c) => (sil ? silOf(c) : c);
-    if (w.id === "chain" && !C.move) { ctx.save(); ctx.translate(Math.round(p.x - ox + (p.dir === "left" ? -6 : 6)), Math.round(p.y - 8 - oy)); ctx.drawImage(art(w.spr.c), -15, -7); ctx.restore(); return; }
+    if (w.id === "chain" && !swing) { ctx.save(); ctx.translate(Math.round(p.x - ox + (p.dir === "left" ? -6 : 6)), Math.round(p.y - 8 - oy)); ctx.drawImage(art(w.spr.c), -15, -7); ctx.restore(); return; }
     if (w.spr.none) return;
-    if (w.spr.gauntlet) { const fx_ = p.dir === "left" ? -7 : 7, lift = C.move ? -3 : 0; ctx.drawImage(art(w.spr.c), 9, 2, 14, 11, Math.round(p.x - ox + fx_ - 7), Math.round(p.y - 14 - oy + lift), 14, 11); return; }
+    if (w.spr.gauntlet) { const fx_ = p.dir === "left" ? -7 : 7, lift = swing ? -3 : 0; ctx.drawImage(art(w.spr.c), 9, 2, 14, 11, Math.round(p.x - ox + fx_ - 7), Math.round(p.y - 14 - oy + lift), 14, 11); return; }
     let ang, ext = 0, hx, hy;
-    if (C.move) {
-      const main = C.fx.find((f) => (f.type === "arc" || f.type === "thrust") && f.follow && C.clock - f.t0 >= 0);
+    if (swing) {
+      const main = C.fx.find((f) => (f.type === "arc" || f.type === "thrust") && f.follow && (me ? !f.p || f.p === p : f.p === p) && C.clock - f.t0 >= 0);
       if (main && main.type === "arc") { const pr = (C.clock - main.t0) / main.dur; ang = main.a0 + (main.a1 - main.a0) * easeOut(pr / 0.5); }
-      else { ang = C.aim; ext = 6 * Math.sin(Math.min(1, C.moveT / (C.move.dur * 0.5)) * Math.PI); }
+      else if (me) { ang = C.aim; ext = 6 * Math.sin(Math.min(1, C.moveT / (C.move.dur * 0.5)) * Math.PI); }
+      else { ang = p.swA !== undefined ? p.swA : (REST[p.dir] || REST.down)[2]; ext = 6 * Math.sin(Math.min(1, (C.clock - (p.swT0 || -9)) / 0.25) * Math.PI); }
       // mid-swing the hand travels round the shoulder, out at arm's length
       hx = p.x - ox + Math.cos(ang) * (8 + ext); hy = p.y - 12 - oy + Math.sin(ang) * (7 + ext) * 0.8;
     } else {
@@ -1318,12 +1322,12 @@
     }
     ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(ang); ctx.imageSmoothingEnabled = false;
     ctx.drawImage(art(w.spr.c), -w.spr.gx, -w.spr.gy);
-    if (w.id === "fangs" && C.move) { ctx.rotate(0.5); ctx.drawImage(art(w.spr.c), -w.spr.gx, -w.spr.gy + 3); }
+    if (w.id === "fangs" && swing) { ctx.rotate(0.5); ctx.drawImage(art(w.spr.c), -w.spr.gx, -w.spr.gy + 3); }
     ctx.restore();
     fist(ctx, hx, hy, sil);
   };
   // facing away, the weapon is held in front of the body: draw it behind the hero
-  C.behindHero = (p) => !C.move && p.dir === "up";
+  C.behindHero = (p) => !(p === C.local ? C.move : p.busy) && p.dir === "up";
   // how much the sky darkens for storm / celestial finishers (0..1) and its tint
   C.darkness = function () {
     let d = 0, tint = "8,10,30";

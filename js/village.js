@@ -155,7 +155,7 @@
     { id: "dojo4", name: "Hale Koa: the boss hall", who: null, need: "flag:dojo3", desc: "The right wing's great hall: call up any great beast you have beaten.", mats: { stone: 12, koa: 4, obsidian: 4 }, shells: { helmet: 1, trumpet: 1 } },
     { id: "portal", name: "Mend the Sun Gate", who: null, need: "flag:portalBroken", desc: "The Sun Gate lies shattered. Pono can set it again, but the disc needs one shard of every land to wake: tribal, fire, life, water, storm, glowing water, blood and stone.", mats: { stone: 6, obsidian: 3, rope: 2 }, shards: ["tribal", "fire", "life", "water", "storm", "glow", "blood", "earth"] },
   ];
-  V.built = (id) => Gear.ext().built.includes(id) || (id === "forge" || id === "stall" ? Gear.built(id) : false);
+  V.built = (id) => Gear.ext().built.includes(id) || !!(Gear.coopWorld && window.Net && Net.isGuest() && Gear.coopWorld.built.includes(id)) || (id === "forge" || id === "stall" ? Gear.built(id) : false);
   V.projectOpen = (p) => {
     if (V.built(p.id)) return false;
     if (p.need) { const [k, v] = p.need.split(":"); if (k === "rescue" && !Gear.rescued(v)) return false; if (k === "flag" && !Gear.flag(v)) return false; }

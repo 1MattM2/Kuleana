@@ -39,7 +39,7 @@
       spawn: { x: 2.2, y: 16.9 }, exits: [{ x0: 0, x1: 0.7, y0: 14, to: "dojo", side: "east" }], gates: [], enemies: [], arenas: [], props,
       halls: { beasts: { rect: [4 * T, 3 * T, 22 * T, 13 * T], at: { x: 13 * T, y: 8.5 * T }, phase: 3 }, bosses: { rect: [27 * T, 4 * T, 45 * T, 28 * T], at: { x: 36 * T, y: 17 * T }, phase: 4 } } };
   }
-  DW.phase = () => (window.Gear && Gear.state().dojo) || 1;
+  DW.phase = () => Math.max((window.Gear && Gear.state().dojo) || 1, (window.Gear && Gear.coopWorld && window.Net && Net.isGuest() && Gear.coopWorld.dojo) || 1);
 
   // ---------------------------------------------------------------- props
   const H = Level.PROPS;

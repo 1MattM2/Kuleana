@@ -289,13 +289,15 @@
         break;
       // joining a host's test world: you get everything too (your own save is kept first, and nothing after is saved)
       case "sync": if (m.test && !testWorld && Net.isGuest()) { Game.save(); beginTestWorld(); banner = { title: "THE TEST WORLD", sub: "Your host's sandbox: everything is yours too. Nothing here is kept.", t0: time + 0.6 }; }
+        if (m.world && Net.isGuest()) Gear.coopWorld = m.world;   // the host's village and Hale Koa: open to you while you play together
         if (m.un) for (const n of m.un) Level.unlock(n); if (m.portal) { Level.portalUnlocked = true; if (m.dest) { Level.dest = m.dest; Level.portalStyle = window.Portal ? Portal.styleFor(m.dest) : "sun"; } if (Level.cur && Level.cur.name === "sanctum" && m.dest) Level.cur.portalOpen = true; } if (m.gift) grant(m.gift); if (m.heel) { Level.heelTaken = true; Combat.gain(Level.DEFS.highlands.shrine.unlock); if (Level.cur) Level.cur.shrineTaken = true; } break;
       case "pvp": if (scene === "level" && Level.cur && Level.cur.duelPvp) hurtPlayer(m.n, m.x, m.y, "duel"); break;
       case "duel": if (scene === "level" && Level.cur && Level.cur.def.dojo === "duel") { Level.cur.duelPvp = true; player.hp = player.maxHp; banner = { title: "DUEL!", sub: "First to fall yields", t0: time }; Ambience.sfx && Ambience.sfx("warcry"); } break;
       case "duelEnd": if (scene === "level" && Level.cur) { Level.cur.duelPvp = false; player.hp = player.maxHp; banner = { title: m.loser === mySlot() ? "YOU YIELD" : "YOUR PARTNER YIELDS", sub: m.loser === mySlot() ? "Well fought" : "The duel is yours", t0: time }; } break;
       case "act":     // a guest asks the host to do something that changes the shared world
         if (!Net.isHost()) break;
-        if (m.k === "go" && (!Level.DEFS[m.to] || m.to === "sanctum" || Level.unlocked.has(m.to) || scene === "level")) goTo(m.to);
+        // (anywhere the host could go: their lands, and Hale Koa's rooms as far as the hut has grown)
+        if (m.k === "go" && (!Level.DEFS[m.to] || m.to === "sanctum" || Level.unlocked.has(m.to) || scene === "level" || testWorld || (Level.DEFS[m.to].dojo && dojoPhase() >= (m.to === "dojo_duel" ? 2 : 3)))) goTo(m.to);
         else if (m.k === "talk") { Level.portalUnlocked = true; }
         else if (m.k === "shrine") takeShrine(false);
         else if (m.k === "dojo") dojoCall(m.hall, m.key);
@@ -336,14 +338,14 @@
       if (window.Title && Title.open) Title.quickStart();
       if (Net.isHost()) {
         banner = { title: "CO-OP", sub: `A partner has joined (${Net.count()} heroes)`, t0: time };
-        Net.sendTo(slot, { t: "scene", to: sceneName(), n: Net.count() }); Net.sendTo(slot, { t: "sync", test: testWorld ? 1 : 0, portal: Level.portalUnlocked ? 1 : 0, heel: Level.heelTaken ? 1 : 0, un: [...Level.unlocked] });
+        Net.sendTo(slot, { t: "scene", to: sceneName(), n: Net.count() }); Net.sendTo(slot, { t: "sync", world: worldSync(), test: testWorld ? 1 : 0, portal: Level.portalUnlocked ? 1 : 0, heel: Level.heelTaken ? 1 : 0, un: [...Level.unlocked] });
       } else banner = { title: "CO-OP", sub: "You joined the party", t0: time };
     };
     Net.onRoster = (slots) => { for (const s of [...mates.keys()]) if (!slots.includes(s)) mates.delete(s); };
     Net.onDisconnect = (was, slot) => {
       banner = { title: "CO-OP", sub: was === "host" && slot >= 0 ? "A partner has left" : "Co-op has ended", t0: time };
       if (was === "host" && slot >= 0) { mates.delete(slot); return; }
-      mates.clear();
+      mates.clear(); Gear.coopWorld = null;
       if (player.dead && player.downed) { player.dead = false; player.downed = false; player.hp = Math.ceil(player.maxHp / 2); }
       if (was === "guest" && scene === "level") { fade.dir = 0; goTo(Level.cur.name); }   // the creatures here were the host's: bring the area back to life solo
     };
@@ -1116,7 +1118,7 @@
   let banner = { title: "KULEANA", sub: "The Sunward Shore", t0: 0 };
   function goTo(to) {
     if (window.Net && Net.isGuest() && !netGo) { if (time - guestAsked > 1) { guestAsked = time; Net.send({ t: "act", k: "go", to }); } return; }
-    if (fade.dir === 0) { fade.dir = 1; fade.to = to; fade.from = scene; if (window.Net && Net.isHost()) Net.send({ t: "scene", to, n: Net.count() }); }
+    if (fade.dir === 0) { fade.dir = 1; fade.to = to; fade.from = scene; if (window.Net && Net.isHost()) { Net.send({ t: "sync", world: worldSync() }); Net.send({ t: "scene", to, n: Net.count() }); } }
   }
   let compEnter = null;
   function compLeave() { if (!compEnter || !window.Companions) return; const n = compEnter.name, cleared = (Gear.state().clears[n] || 0) > compEnter.clears; const r = Companions.leave(cleared); if (!r && cleared) Companions.tickRest(); compEnter = null; applyGear(); if (r && r.up) setTimeout(() => { banner = { title: Companions.ROSTER[r.who].name.toUpperCase() + " GROWS STRONGER", sub: "Skill " + r.up + ": train with them in Hale Koa's yard", t0: time }; }, 1800); }
@@ -1351,13 +1353,16 @@
   // ------------------------------------------------------------------ Hale Koa: the hall and its wings
   // the rack holds the weapons you've earned (everything in the test world); the stands every suit,
   // dressed if it's yours; the side doorways open as the hut grows (Gear dojo phase, 4 in the test world)
+  // how far Hale Koa has grown: yours, or in co-op the host's if theirs is further along
+  function dojoPhase() { const W = window.Net && Net.isGuest() && Gear.coopWorld; return Math.max(Gear.state().dojo || 1, (W && W.dojo) || 1); }
+  function worldSync() { return { dojo: Gear.state().dojo || 1, built: Gear.ext().built.slice() }; }
   function refreshDojo() {
     const list = Combat.weapons.map((w, i) => i).filter((i) => testWorld || Combat.unlocked.has(Combat.weapons[i].id));
-    Dojo.refresh(list, Gear.state().dojo || 1, Gear.state().armors);
+    Dojo.refresh(list, dojoPhase(), Gear.state().armors);
   }
   function openLectern(hall) {
     const L = Level.cur, test = testWorld, mates = matesHere().length > 0;
-    if (hall !== "duel" && (Gear.state().dojo || 1) < L.def.halls[hall].phase) { banner = { title: "NOT YET", sub: "This hall of Hale Koa isn't finished", t0: time }; return; }
+    if (hall !== "duel" && dojoPhase() < L.def.halls[hall].phase) { banner = { title: "NOT YET", sub: "This hall of Hale Koa isn't finished", t0: time }; return; }
     const title = hall === "duel" ? "THE DUEL HALL" : hall === "bosses" ? "THE BOSS HALL" : "THE CREATURE HALL";
     const sub = hall === "duel" ? "Who will you face?" : hall === "bosses" ? "Call a great beast" : "Call a creature you have met";
     openPicker(title, sub, DojoWing.list(hall, test, mates), (it) => dojoCall(hall, it.key));
@@ -1831,9 +1836,12 @@
     const sh = Props.shadow(7, 2); ctx.globalAlpha = 0.32; ctx.drawImage(sh, x - 7, y - 2); ctx.globalAlpha = 1;
     q.tailT += (1 / 60) * (2 + 7 * K.windStrength(t) + (q.moving ? 4 : 0));
     const fr = F[q.dir] || F.down, img = fr[(q.frame || 0) % 4][Math.floor(q.tailT) % 2];
+    const armed = !q.dead && !q.rolling && q.w !== undefined, sil = scene === "cave";   // the weapon they carry, in hand
+    if (armed && Combat.behindHero(q)) Combat.drawWeapon(ctx, ox, oy, q, sil);
     if (q.dead) { ctx.save(); ctx.globalAlpha = 0.75; ctx.translate(x, y - 4); ctx.rotate(Math.PI / 2); ctx.drawImage(img, -16, -12); ctx.restore(); ctx.globalAlpha = 1; }
     else if (q.rolling) { const spin = ((q.rollT || 0) / 0.34) * Math.PI * 2 * (Math.cos(q.rollA || 0) >= 0 ? 1 : -1); ctx.save(); ctx.translate(x, y - 12); ctx.rotate(spin); ctx.scale(1, 0.8); ctx.drawImage(img, -12, -18); ctx.restore(); }
     else { if (q.inv && Math.floor(t * 14) % 2) ctx.globalAlpha = 0.45; const cut = wadeCut(q); ctx.drawImage(img, 0, 0, 24, 32 - cut, x - 12, y - 30, 24, 32 - cut); ctx.globalAlpha = 1; if (cut) ripples(ctx, x, y - (cut > 4 ? 6 : 1), 1, t, cut); }
+    if (armed && !Combat.behindHero(q)) Combat.drawWeapon(ctx, ox, oy, q, sil);
     // a small pip in their colour over their head, so you can always pick them out
     ctx.fillStyle = "#140c16"; ctx.fillRect(x - 3, y - 38, 7, 4); ctx.fillStyle = SLOT_COL[q.slot] || "#f2c040"; ctx.fillRect(x - 2, y - 37, 5, 1); ctx.fillRect(x - 1, y - 36, 3, 1); ctx.fillRect(x, y - 35, 1, 1);
     if (q.dead) drawReviveRing(ctx, x, y, q.slot === rev.target ? rev.t / REVIVE_T : Math.max(0, ...matesHere().filter((o) => o.rv === q.slot).map((o) => o.rp)), t, true);
