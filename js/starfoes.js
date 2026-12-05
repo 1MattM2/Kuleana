@@ -609,15 +609,27 @@
     const st = e.state, u = e.st; e.cd -= dt; e.spin += dt * (e.phase >= 2 ? 1.7 : 1); e.moving = false;
     if (e.phase === 1 && e.hp < e.max * 0.5) { e.phase = 2; e.state = "collapse"; e.st = 0; L.banner = { title: "THE CORE COLLAPSES", sub: "Its heart has gone dark", t0: t }; Combat.shake = 1; sfx(api, "broodRoar"); sfx(api, "thunder"); for (let k = 0; k < 24; k++) Combat.addPart({ x: e.x + rnd(-50, 50), y: e.y - OZ + rnd(-30, 30), vx: rnd(-80, 80), vy: rnd(-60, 40), g: 260, life: 1.2, col: k % 2 ? "#c8a050" : "#6a4a20", size: 2, kind: "debris" }); }
     for (let i = 0; i < e.wph.length; i++) e.wph[i] += dt * (e.phase >= 2 ? -1.6 - i * 0.2 : 0.5 + i * 0.12);
-    // it drifts slowly over its crater
-    const ga = t * 0.15; e.x += ((e.cx + Math.cos(ga) * 40) - e.x) * Math.min(1, dt * 0.6); e.y += ((e.cy + Math.sin(ga * 1.3) * 20) - e.y) * Math.min(1, dt * 0.6);
+    // (remade) it walks: a stalking stride toward you, keeping a claw's reach; the claw combo, the overhead slam,
+    // the leap, as well as its work with the heavens
+    const toP = Math.atan2(P.y - e.y, P.x - e.x), fast2 = e.phase >= 2 ? 1.3 : 1;
+    e.face = Math.cos(toP) >= 0 ? 1 : -1;
+    if ((st === "turn" || st === "dark" || st === "idle") && d > 60) { const nx = e.x + Math.cos(toP) * 42 * fast2 * dt, ny = e.y + Math.sin(toP) * 42 * fast2 * dt; if (!Level.solidAt(nx, ny) && !Level.solidAt(nx + Math.cos(toP) * 20, ny)) { e.x = nx; e.y = ny; e.moving = true; e.gp = (e.gp || 0) + dt * 0.9 * fast2; } }
+    if (st === "clawW") { e.arm = -sm(u / 0.42); if (u > 0.45 / fast2) { e.state = "claw"; e.st = 0; e.hitSet = {}; e.cl = (e.cl || 0) + 1; e.aim = toP; sfx(api, "slash"); } return; }
+    if (st === "claw") { e.arm = sm(Math.min(1, u / 0.12)); const hx = e.x + Math.cos(e.aim) * 34, hy = e.y + Math.sin(e.aim) * 22; for (const q of E.alive || []) { const k = keyOf(q); if (e.hitSet[k]) continue; if (Math.hypot(q.x - hx, q.y - hy) < 32 && q._api.hurt(2, hx, hy, "claw")) e.hitSet[k] = 1; } if (u > 0.3) { if (e.cl < 2) { e.state = "clawW"; e.st = 0.15; } else { e.cl = 0; e.state = "slamW"; e.st = 0; sfx(api, "warcry"); } } return; }
+    if (st === "slamW") { e.arm = 0; e.up = sm(u / 0.5); if (u > 0.55 / fast2) { e.state = "slam"; e.st = 0; e.hitSet = {}; e.up = 0; const sx = e.x + e.face * 30, sy = e.y + 6; L.fx.push({ kind: "titanslam", x: sx, y: sy, t: 0, dur: 1.2 }); Combat.shake = Math.min(1, Combat.shake + 0.7); sfx(api, "stone"); for (const q of E.alive || []) if (Math.hypot(q.x - sx, (q.y - sy) / 0.7) < 46) q._api.hurt(2, sx, sy, "claw"); } return; }
+    if (st === "slam") { if (u > 0.2) { e.state = "recover"; e.st = 0; e.open = 1; } return; }
+    if (st === "recover") { e.open = 1; if (u > 1.2) { e.state = e.phase >= 2 ? "dark" : "turn"; e.st = 0; e.cd = rnd(1, 1.6); } return; }
+    if (st === "leapW") { e.crouch = sm(u / 0.55); if (u < 0.5) { e.tx += (P.x - e.tx) * Math.min(1, dt * 4); e.ty += (P.y - e.ty) * Math.min(1, dt * 4); } if (u > 0.6 / fast2) { e.state = "leap"; e.st = 0; e.x0 = e.x; e.y0 = e.y; e.crouch = 0; sfx(api, "whoosh"); } return; }
+    if (st === "leap") { const k = Math.min(1, u / 0.55); e.x = e.x0 + (e.tx - e.x0) * sm(k); e.y = e.y0 + (e.ty - e.y0) * sm(k); e.z = Math.sin(k * Math.PI) * 60; if (k >= 1) { e.z = 0; e.state = "slam"; e.st = 0.1; L.fx.push({ kind: "titanslam", x: e.x, y: e.y, t: 0, dur: 1.2 }); Combat.shake = 1; sfx(api, "stone"); for (const q of E.alive || []) if (Math.hypot(q.x - e.x, (q.y - e.y) / 0.7) < 44) q._api.hurt(2, e.x, e.y, "stone"); } return; }
     e.armor = e.phase === 1 ? (e.open > 0.5 ? 0.6 : 2.4) : 1;
     e.open = Math.max(0, e.open - dt * (st === "opened" ? 0 : 0.8));
     if (!e.alerted) return;
     if (e.phase === 1) {
       if (st === "idle" || st === "turn") {
         e.state = "turn";
-        if (e.cd <= 0) { const r = Math.random(); if (r < 0.45) { e.state = "align"; e.st = 0; e.al = Math.atan2(P.y - e.y, P.x - e.x) + rnd(-0.3, 0.3); sfx(api, "chime"); } else if (r < 0.75) { e.state = "fling"; e.st = 0; e.fw = (Math.random() * 5) | 0; e.fa = Math.atan2(P.y - e.y, P.x - e.x) + Math.PI; e.hitSet = {}; sfx(api, "whoosh"); } else { e.state = "starfall"; e.st = 0; sfx(api, "stormCast"); } }
+        if (e.cd <= 0 && d < 74 && Math.random() < 0.55) { e.state = "clawW"; e.st = 0; e.cl = 0; sfx(api, "growl"); }
+        else if (e.cd <= 0 && d > 120 && Math.random() < 0.3) { e.state = "leapW"; e.st = 0; e.tx = P.x; e.ty = P.y; L.fx.push({ kind: "titanmark", src: e, t: 0, dur: 1.2 }); sfx(api, "growl"); }
+        else if (e.cd <= 0) { const r = Math.random(); if (r < 0.45) { e.state = "align"; e.st = 0; e.al = Math.atan2(P.y - e.y, P.x - e.x) + rnd(-0.3, 0.3); sfx(api, "chime"); } else if (r < 0.75) { e.state = "fling"; e.st = 0; e.fw = (Math.random() * 5) | 0; e.fa = Math.atan2(P.y - e.y, P.x - e.x) + Math.PI; e.hitSet = {}; sfx(api, "whoosh"); } else { e.state = "starfall"; e.st = 0; sfx(api, "stormCast"); } }
       } else if (st === "align") {
         if (!(e.al === e.al) || e.al === undefined) e.al = Math.atan2(P.y - e.y, P.x - e.x);
         // the worlds slide into a line; the line burns into the ground; then the beam
@@ -643,7 +655,9 @@
       if (st === "collapse") { if (u > 1.6) { e.state = "dark"; e.st = 0; e.cd = 1; } }
       else if (st === "dark" || st === "idle" || st === "turn") {
         e.state = "dark";
-        if (e.cd <= 0) { if (Math.random() < 0.55) { e.state = "nova"; e.st = 0; sfx(api, "inhale"); } else { e.state = "starfall"; e.st = 0; sfx(api, "stormCast"); } }
+        if (e.cd <= 0 && d < 74 && Math.random() < 0.5) { e.state = "clawW"; e.st = 0; e.cl = 0; sfx(api, "growl"); }
+        else if (e.cd <= 0 && d > 120 && Math.random() < 0.3) { e.state = "leapW"; e.st = 0; e.tx = P.x; e.ty = P.y; L.fx.push({ kind: "titanmark", src: e, t: 0, dur: 1.2 }); sfx(api, "growl"); }
+        else if (e.cd <= 0) { if (Math.random() < 0.55) { e.state = "nova"; e.st = 0; sfx(api, "inhale"); } else { e.state = "starfall"; e.st = 0; sfx(api, "stormCast"); } }
       } else if (st === "nova") { if (u > 0.8 && !e.novaD) { e.novaD = 1; const g0 = rnd(0, TAU); L.fx.push({ kind: "nova", x: e.x, y: e.y, t: 0, dur: 1.8, R: 300, gaps: [g0, g0 + Math.PI * (0.7 + Math.random() * 0.6)], dmg: 2 }); Combat.shake = Math.min(1, Combat.shake + 0.4); sfx(api, "plasmaNova"); } if (u > 1.6) { e.novaD = 0; e.state = "dark"; e.st = 0; e.cd = rnd(1.4, 2.2); } }
       else if (st === "starfall") { if (!e.fell && u > 0.4) { e.fell = 1; for (const q of E.alive || []) for (let k = 0; k < 12; k++) { const a = rnd(0, TAU), r = k < 2 ? rnd(0, 8) : rnd(16, 100); L.fx.push({ kind: "starfall", x: q.x + (q.vx || 0) * 0.3 + Math.cos(a) * r, y: q.y + (q.vy || 0) * 0.3 + Math.sin(a) * r * 0.7, t: -k * 0.08, dur: 1.1, R: 13, dmg: 2 }); } } if (u > 1.8) { e.fell = 0; e.state = "dark"; e.st = 0; e.cd = rnd(1.2, 1.8); } }
       // the broken worlds circling it backward, low; and the dark star burns whoever touches it
@@ -687,8 +701,6 @@
   };
   // ---- drawn: a buffer round the star; rings drawn as bands of engraved brass, back halves first, then the
   // star, then their front halves and the worlds, each world a shaded sphere of its own
-  const OW = 180, OH = 170, OCX = 90, OCY = 80;
-  const BRASS = [[40, 26, 10], [92, 64, 26], [150, 110, 50], [206, 166, 84], [246, 216, 140]];
   function sphere(put, cx, cy, R, C, t, o) {
     for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
       const q = (x * x + y * y) / (R * R); if (q > 1) continue;
@@ -700,91 +712,105 @@
     }
     if (o.ringed) for (let a = 0; a < TAU; a += 0.08) { const x = Math.cos(a) * R * 1.8, y = Math.sin(a) * R * 0.5; if (y < 0 && x * x / (R * R) + (y * y) / (R * R) < 1) continue; put(cx + x, cy + y, C[3], 0); }
   }
-  const TI = [[18, 18, 30], [34, 36, 56], [52, 56, 84], [76, 82, 112], [104, 110, 140]], RUST = [[110, 70, 44], [150, 100, 62], [186, 132, 84]];
-  function titan(put, e, t, p2) {
-    const cx = OCX, cy = OCY + 8, br = Math.sin(t * 2) * 0.8, st = e.state || "", reach = st === "beam" || st === "align" ? 1 : st === "starfall" || st === "nova" ? -1 : 0;
-    const poly = (pts, z, vein) => {
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [px, py] of pts) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
-      for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) {
-        let ins = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y + 0.5) !== (yj > y + 0.5) && x + 0.5 < ((xj - xi) * (y + 0.5 - yi)) / (yj - yi || 1e-6) + xi) ins = !ins; }
-        if (!ins) continue;
-        const lx = (x - x0) / Math.max(1, x1 - x0), ly = (y - y0) / Math.max(1, y1 - y0), n = K.noise(x / 4, y / 4), l = (1 - lx) * 0.5 + (1 - ly) * 0.3 + PAL.bayer(x, y) * 0.15 + (n - 0.5) * 0.3;
-        let c = TI[Math.max(0, Math.min(4, Math.floor(l * 5)))];
-        if (K.noise(x / 7 + 3, y / 7) > 0.76) c = RUST[Math.max(0, Math.min(2, Math.floor(l * 3)))];
-        if (vein && Math.abs(K.noise(x / 6 + 9, y / 6) - 0.5) < 0.035) c = (x + y) % 3 ? [80, 230, 255] : [220, 80, 220];
-        put(x, y, c, 0, z);
-      }
+  // ---- THE TITAN (remade after the user's concept, on a rig): a tall insectoid alien standing on the crater floor.
+  // A carapace of blue-grey plates, mottled with rust, scored with seams in which veins of cyan and magenta glow and
+  // pulse; a narrow ribbed waist; a broad chest with the star burning magenta in it (in the collapse, dark with a
+  // burning rim); great spined shoulder plates; long arms with spiked forearms and three hooked claws at each hand,
+  // hanging low as it stalks, raised when it works the heavens; digitigrade legs (the knee forward, the ankle high)
+  // on clawed feet; a crested helm with a diamond of cyan light for a face, two pairs of curved mandibles that work,
+  // and antennae that sway.
+  const TI = [[12, 14, 24], [26, 30, 48], [44, 50, 74], [66, 74, 102], [94, 102, 134], [130, 138, 166]];
+  const RUST2 = [[86, 50, 30], [130, 84, 50], [170, 120, 74], [206, 160, 104]];
+  function drawTitan(B, e, t, p2) {
+    const f = e.face || 1, C = B.C, base = B.H - 14, st = e.state || "", gp = e.gp || 0, mv = e.moving ? 1 : 0, br = Math.sin(t * 1.6) * 1;
+    const up = /align|beam|starfall|nova/.test(st) ? 1 : (e.up || 0), arm = e.arm || 0, crouch = e.crouch || 0;
+    const Pt = (lx, ly) => [C + lx * f, base - ly];
+    const pulse = (k) => 0.5 + 0.5 * Math.sin(t * 3 - k * 0.15);
+    // a plate: shaded chitin with rust patches and a glowing vein down its seam
+    const plate = (a, b, w0, w1, lit, vein) => {
+      RS.seg(B, a, b, w0, w1, TI, lit);
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (let i = 0; i <= L; i += 1) { const fr = i / L, w = w0 + (w1 - w0) * fr; for (let q = -w * 0.7; q <= w * 0.7; q += 1) { const px = a[0] + dx * fr + nx * q, py = a[1] + dy * fr + ny * q; if (K.noise(px * 0.22 + 7, py * 0.22) > 0.68) B.put(px, py, RS.shade(RUST2, 0.4 + lit * 0.5 + (q < 0 ? 0.15 : 0), px, py)); } if (vein && (i % 1 === 0)) { const v = pulse(i), c = vein > 0 ? [Math.round(60 + 40 * v), Math.round(200 + 50 * v), 255] : [Math.round(200 + 50 * v), 60, Math.round(200 + 40 * v)]; B.put(a[0] + dx * fr + nx * w * 0.15 * Math.sin(i * 0.4), a[1] + dy * fr + ny * w * 0.15 * Math.sin(i * 0.4), c); } }
     };
-    // legs (digitigrade, clawed), the hips
-    poly([[cx - 10, cy + 6], [cx - 3, cy + 6], [cx - 5, cy + 20], [cx - 2, cy + 32], [cx - 9, cy + 32], [cx - 13, cy + 20]], -0.5, 1);
-    poly([[cx + 3, cy + 6], [cx + 10, cy + 6], [cx + 13, cy + 20], [cx + 9, cy + 32], [cx + 2, cy + 32], [cx + 5, cy + 20]], -0.5, 1);
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) put(cx + s * (6 + k * 2) - (s > 0 ? 0 : 0) + j * s * 0.5, cy + 32 + j, [190, 190, 220], 0, -0.4);
-    // the torso: a V of plates, ribbed, the star in its chest
-    poly([[cx - 16, cy - 30 + br], [cx + 16, cy - 30 + br], [cx + 11, cy - 6], [cx + 6, cy + 8], [cx - 6, cy + 8], [cx - 11, cy - 6]], 0, 1);
-    for (let k = 0; k < 4; k++) for (let x = -8 + k; x <= 8 - k; x++) put(cx + x, cy - 4 + k * 3, [26, 28, 44], 0, 0.1);
-    const SR = 6 + Math.sin(t * 4) * 0.6;
-    for (let py = -SR; py <= SR; py++) for (let px = -SR; px <= SR; px++) { const q = Math.hypot(px, py) / SR; if (q > 1) continue; const c = !p2 ? (q < 0.4 ? [255, 240, 255] : q < 0.75 ? [240, 110, 230] : [170, 50, 180]) : q > 0.8 ? (Math.sin(Math.atan2(py, px) * 6 + t * 8) > 0 ? [255, 240, 255] : [180, 150, 255]) : [2, 1, 6]; put(cx + px, cy - 18 + py + br, c, 0, 0.3); }
-    // the shoulders: great plates with spines; the arms long, the hands hooked claws (raised as it works the heavens)
-    for (const s of [-1, 1]) {
-      poly([[cx + s * 12, cy - 34 + br], [cx + s * 24, cy - 30 + br], [cx + s * 22, cy - 22], [cx + s * 12, cy - 24]], 0.2, 0);
-      for (let k = 0; k < 3; k++) for (let j = 0; j < 6; j++) put(cx + s * (14 + k * 4) + s * j * 0.3, cy - 34 + br - j, [130, 136, 170], 0, 0.2);
-      const ea = reach > 0 ? -0.4 : reach < 0 ? -1.9 : 0.25, ex = cx + s * 22 + s * Math.cos(Math.PI / 2 - ea) * 14, ey = cy - 24 + Math.sin(Math.PI / 2 - ea) * 14;
-      poly([[cx + s * 19, cy - 26], [cx + s * 25, cy - 26], [ex + s * 3, ey], [ex - s * 3, ey]], 0.15, 1);
-      const hx = ex + s * Math.cos(Math.PI / 2 - ea * 1.3) * 14, hy = ey + Math.sin(Math.PI / 2 - ea * 1.3) * 14;
-      poly([[ex - s * 3, ey], [ex + s * 3, ey], [hx + s * 2, hy], [hx - s * 2, hy]], 0.15, 1);
-      for (let c2 = 0; c2 < 2; c2++) for (let j = 0; j < 9; j++) { const a = Math.PI / 2 + s * (0.2 + c2 * 0.5) - j * 0.12 * s; put(hx + Math.cos(a) * j * s * 0.6 + s * c2 * 2, hy + Math.sin(a) * j, j > 6 ? [230, 220, 255] : [150, 140, 190], 0, 0.25); }
-    }
-    // the helm: a crest swept back, spines like antennae, the glowing face, mandibles
-    poly([[cx - 8, cy - 46 + br], [cx + 8, cy - 46 + br], [cx + 7, cy - 34 + br], [cx + 3, cy - 30 + br], [cx - 3, cy - 30 + br], [cx - 7, cy - 34 + br]], 0.35, 0);
-    for (const s of [-1, 1]) for (let j = 0; j < 12; j++) put(cx + s * (4 + j * 0.9), cy - 46 + br - j * 1.1 + (j > 8 ? (j - 8) * 0.8 : 0), [110, 116, 150], 0, 0.35);
-    for (let py = -4; py <= 2; py++) for (let px = -3; px <= 3; px++) if (px * px / 9 + py * py / 16 <= 1) put(cx + px, cy - 40 + py + br, p2 ? [200, 160, 255] : (Math.abs(px) < 2 && py < 0 ? [220, 255, 255] : [80, 230, 255]), 0, 0.4);
-    for (const s of [-1, 1]) for (let j = 0; j < 5; j++) put(cx + s * (2 + j * 0.4), cy - 33 + br + j, [190, 180, 210], 0, 0.4);
+    const hipH = 44 - crouch * 14 + Math.abs(Math.sin(gp * Math.PI * 2)) * 2 * mv, shH = 92 - crouch * 16 + br, sh = Pt(2, shH);
+    // ---- legs: hip -> knee (forward) -> ankle (high, back) -> clawed foot
+    const leg = (near, ph) => {
+      const [sx, lift] = RS.stepFoot(ph, 9, 6); const foot = Pt((near ? 6 : -8) + sx * mv, lift * mv), ankle = [foot[0] - f * 5, foot[1] - 14], hip = Pt(near ? 5 : -6, hipH);
+      const knee = RS.ik2(hip, ankle, 22, 20, -f), lit = near ? 0.1 : -0.25;
+      plate(hip, knee, 7, 5.5, lit, near ? 1 : -1); plate(knee, ankle, 5, 3.4, lit, near ? -1 : 1); RS.seg(B, ankle, foot, 3.4, 2.6, TI, lit);
+      for (let k = -1; k <= 1; k++) { const a = (f > 0 ? 0 : Math.PI) + k * 0.5; RS.seg(B, foot, [foot[0] + Math.cos(a) * 7, foot[1] + Math.sin(a) * 2 + 1], 1.4, 0.4, [[150, 150, 190], [190, 190, 220], [230, 230, 250]], 0.2, { rim: false }); }
+    };
+    // ---- an arm: shoulder -> elbow -> wrist, the forearm spiked, three hooked claws
+    const armDraw = (near) => {
+      const s2 = near ? 1 : -1, root = Pt(near ? 16 : -14, shH - 4);
+      let hand;
+      if (st === "claw" || st === "clawW") hand = near ? Pt(30 + arm * 18, shH - 26 + arm * 6) : Pt(-10, shH - 44);
+      else if (st === "slamW" || st === "slam" || st === "leap") hand = Pt((near ? 14 : 4) + (st === "slam" ? 22 : 0), st === "slam" ? 10 : shH + 34 * (e.up || 1));
+      else if (up > 0.5) hand = Pt(near ? 30 : -24, shH + 26 + Math.sin(t * 2 + s2) * 4);
+      else hand = Pt((near ? 18 : -12) + Math.sin(gp * Math.PI * 2 + (near ? 0 : Math.PI)) * 6 * mv, shH - 56);
+      const el = RS.ik2(root, hand, 28, 28, near ? f : -f), lit = near ? 0.15 : -0.25;
+      plate(root, el, 6, 5, lit, near ? 1 : -1); plate(el, hand, 5, 4, lit, near ? -1 : 1);
+      for (let k = 0; k < 3; k++) { const fr = 0.25 + k * 0.25, px = el[0] + (hand[0] - el[0]) * fr, py = el[1] + (hand[1] - el[1]) * fr; RS.seg(B, [px, py], [px - f * 5, py - 4], 1.4, 0.3, TI, lit + 0.2, { rim: false }); }
+      // the claws: three long hooks curling forward
+      const da = Math.atan2(hand[1] - el[1], hand[0] - el[0]);
+      for (let c = -1; c <= 1; c++) { let px = hand[0], py = hand[1], a = da + c * 0.4; const pts = [[px, py]]; for (let k = 0; k < 7; k++) { a += 0.16 * f * (c === 0 ? 1 : 0.8); px += Math.cos(a) * 2.6; py += Math.sin(a) * 2.6; pts.push([px, py]); } for (let k = 0; k + 1 < pts.length; k++) RS.seg(B, pts[k], pts[k + 1], 1.8 - k * 0.22, 1.6 - k * 0.22, [[90, 70, 130], [150, 120, 190], [200, 180, 240], [240, 230, 255]], lit + 0.2, { rim: false }); }
+    };
+    leg(false, gp + 0.5); armDraw(false);
+    // ---- the body: pelvis plate, the ribbed waist, the broad chest
+    RS.poly(B, [Pt(-10, hipH + 6), Pt(12, hipH + 6), Pt(9, hipH - 6), Pt(-8, hipH - 6)], (x, y) => RS.shade(TI, 0.45 - (x - C) * f * 0.01, x, y));
+    for (let k = 0; k < 6; k++) { const ly = hipH + 8 + k * 5.5, w = 6 + k * 0.4; RS.seg(B, Pt(-w, ly), Pt(w, ly + 1), 2.6, 2.6, TI, 0.1 - k * 0.02); B.put(...Pt(0, ly), [200 + 40 * pulse(k * 6), 60, 220]); }
+    RS.poly(B, [Pt(-17, shH + 4), Pt(19, shH + 6), Pt(15, shH - 14), Pt(7, shH - 28), Pt(-6, shH - 28), Pt(-14, shH - 14)], (x, y) => { const lx = (x - C) * f, ly = base - y; let c = RS.shade(TI, 0.5 - lx * 0.012 + (ly - shH) * 0.012 + (Math.abs(lx - 1) < 1 ? -0.2 : 0), x, y); if (K.noise(x * 0.2 + 3, y * 0.2) > 0.7) c = RS.shade(RUST2, 0.5, x, y); if (Math.abs(K.noise(x * 0.17 + 9, y * 0.17) - 0.5) < 0.03) c = (x + y) % 2 ? [90, 230, 255] : [230, 80, 230]; return c; });
+    // the star in its chest (the chest plates parting when it's open)
+    const core = Pt(1, shH - 10), open = e.open || 0, SR = 5 + Math.sin(t * 4) * 0.6 + open * 3;
+    if (open > 0.1) for (const s3 of [-1, 1]) RS.seg(B, [core[0] + s3 * (4 + open * 6), core[1] - 9], [core[0] + s3 * (4 + open * 8), core[1] + 9], 2, 2, TI, 0.3);
+    for (let py = -SR; py <= SR; py += 0.5) for (let px = -SR; px <= SR; px += 0.5) { const q = Math.hypot(px, py) / SR; if (q > 1) continue; const c = !p2 ? (q < 0.35 ? [255, 240, 255] : q < 0.7 ? [240, 110, 230] : [160, 40, 170]) : q > 0.78 ? (Math.sin(t * 9 + px) > 0 ? [255, 170, 255] : [200, 90, 220]) : [4, 2, 10]; B.put(core[0] + px, core[1] + py, c); }
+    // the shoulders: great plates with spines
+    for (const near of [false, true]) { const s2 = near ? 1 : -1, sp = Pt(near ? 18 : -15, shH + 2); RS.poly(B, [[sp[0] - 9, sp[1] + 4], [sp[0] + 9 * f * s2 * 0 + 9, sp[1] + 2], [sp[0] + 7, sp[1] - 8], [sp[0] - 7, sp[1] - 8]], (x, y) => { let c = RS.shade(TI, 0.62 + (near ? 0.08 : -0.18) - (y - sp[1]) * 0.02, x, y); if (K.noise(x * 0.25, y * 0.25 + 5) > 0.66) c = RS.shade(RUST2, 0.6, x, y); return c; }); for (let k = 0; k < 3; k++) RS.seg(B, [sp[0] - 6 + k * 5, sp[1] - 7], [sp[0] - 8 + k * 5 - f * 2, sp[1] - 16 - (k % 2) * 4], 1.6, 0.3, TI, 0.3, { rim: false }); }
+    leg(true, gp); armDraw(true);
+    // ---- the head: the crested helm, the diamond of light for a face, the mandibles working, antennae
+    const hd = Pt(4, shH + 16 + br * 0.5), mw = Math.sin(t * 5) * 1.2 + (st === "clawW" || st === "slamW" ? 2 : 0);
+    RS.poly(B, [[hd[0] - 8, hd[1] + 3], [hd[0] + 8, hd[1] + 3], [hd[0] + 9, hd[1] - 6], [hd[0] + 3, hd[1] - 16], [hd[0] - 3, hd[1] - 16], [hd[0] - 9, hd[1] - 6]], (x, y) => RS.shade(TI, 0.55 - (x - hd[0]) * f * 0.02 + (hd[1] - y) * 0.012, x, y));
+    RS.poly(B, [[hd[0] - 4, hd[1] - 16], [hd[0] + 4, hd[1] - 16], [hd[0] + f * 10, hd[1] - 26], [hd[0] + f * 6, hd[1] - 14]], (x, y) => RS.shade(TI, 0.5, x, y));
+    for (let py = -6; py <= 6; py++) for (let px = -4; px <= 4; px++) if (Math.abs(px) / 4 + Math.abs(py) / 6 <= 1) B.put(hd[0] + px + f, hd[1] - 6 + py, p2 ? [200, 160, 255] : (Math.abs(px) < 2 && Math.abs(py) < 3 ? [230, 255, 255] : [80, 220, 255]));
+    for (const s3 of [-1, 1]) for (const pair of [0, 1]) { let px = hd[0] + s3 * (2 + pair * 2), py = hd[1] + 2, a = Math.PI / 2 + s3 * (0.3 + mw * 0.12 + pair * 0.3); for (let k = 0; k < 6; k++) { a -= s3 * 0.2; px += Math.cos(a) * 1.4; py += Math.sin(a) * 1.4; B.put(px, py, k > 4 ? [230, 220, 250] : [150, 140, 180]); } }
+    // the antennae: long, curved back, swaying (simulated)
+    const holder = e; const roots = [[hd[0] - 3, hd[1] - 14], [hd[0] + 3, hd[1] - 14]];
+    holder._ant = RS.strands(holder._ant || [], roots, 8, 4, 1 / 60, { g: -40, drag: 3, wind: -f * 160 + Math.sin(t * 1.3) * 60 });
+    for (const S2 of holder._ant) for (let i = 0; i + 1 < S2.length; i++) RS.seg(B, [S2[i].x, S2[i].y], [S2[i + 1].x, S2[i + 1].y], 0.9 - i * 0.08, 0.8 - i * 0.08, TI, 0.3, { rim: false });
   }
   E.DRAW.orrery = (e, ctx, ox, oy, t, g, introY, fl) => {
-    const x = e.x - ox, y = e.y - oy + introY, open = e.open || 0, p2 = e.phase >= 2, spin = e.spin;
-    let B = e._ob; if (!B) { const [cv, cx] = K.canvas(OW, OH), img = cx.createImageData(OW, OH); B = e._ob = { cv, cx, img, d: new Uint32Array(img.data.buffer), z: new Float32Array(OW * OH) }; }
-    B.d.fill(0); B.z.fill(-1e9);
-    const put = (px, py, c, edge, z) => { px = Math.round(px); py = Math.round(py); if (px < 0 || py < 0 || px >= OW || py >= OH) return; const i = py * OW + px; if (z !== undefined && z < B.z[i]) return; if (z !== undefined) B.z[i] = z; B.d[i] = fl ? 0xffffffff : typeof c === "number" ? c : pk(c[0] * (edge ? 0.7 : 1), c[1] * (edge ? 0.7 : 1), c[2] * (edge ? 0.7 : 1)); };
-    // the shadow on the crater floor
-    F.shadow(ctx, x, y, 34, 9, 0.35);
-    // the rings (whole, or in phase II broken arcs tumbling)
-    for (let k = 0; k < 3; k++) {
-      const n = Math.round(RINGS[k].R * 7);
-      for (let j = 0; j < n; j++) {
-        const th = (j / n) * TAU; if (p2 && ((j / n * 6 + k) % 1.6) > 0.9) continue;
-        const [px, py, pz] = ringPt(k, th, spin + (p2 ? Math.sin(t * 2 + k) * 0.6 : 0), open);
-        const sx = OCX + px, sy = OCY + py * 0.62 - pz, lit = -py / RINGS[k].R * 0.4 + pz / RINGS[k].R * 0.5, tick = j % 9 === 0;
-        const c = tick ? BRASS[4] : BRASS[lit > 0.35 ? 3 : lit > -0.2 ? 2 : 1];
-        put(sx, sy, c, 0, py + (p2 ? 0 : 0)); put(sx, sy + 1, BRASS[0], 0, py - 0.5); if (k === 2) put(sx, sy - 1, BRASS[lit > 0 ? 3 : 2], 0, py + 0.1);
-      }
-    }
-    // the Titan itself, after the concept: an alien in a carapace of blue-grey plates mottled with rust, veins of
-    // cyan and magenta glowing in the seams, long arms ending in hooked claws, a crested helm with a glowing
-    // face and mandibles; in its chest the star burns as its heart (phase II: gone dark, a burning rim)
-    titan(put, e, t, p2);
-    // the worlds on their rings (phase I), or (phase II) circling low on the ground (drawn on the ground below)
+    const x = e.x - ox, y = e.y - oy + introY, p2 = e.phase >= 2, z = e.z || 0;
+    F.shadow(ctx, x, y, 34, 9, 0.4);
+    const B = RS.buf(e, "_ot", 240, 230); B.clear(); B.fl = fl;
+    drawTitan(B, e, t, p2);
+    // the worlds it works (phase I): five small spheres circling its chest on a tilted orbit, behind it or before it
+    const worlds = [];
     if (!p2) for (let i = 0; i < WORLDS.length; i++) {
-      const W2 = WORLDS[i]; if (e.state === "fling" && e.fw === i) continue;
-      let th = e.wph[i];
-      if (e.state === "align" || e.state === "beam") { const k = sm(Math.min(1, (e.st || 0) / 1)), sd = i % 2 ? 1 : -1, tgt = e.al + (sd > 0 ? 0 : Math.PI); const along = (RINGS[W2.ring].R + 4) * sd; const lx = Math.cos(e.al) * along, ly = Math.sin(e.al) * along; const [px, py, pz] = ringPt(W2.ring, th, spin, open); void tgt; const fx = px + (lx - px) * k, fy = py + (ly - py) * k, fz = pz * (1 - k); sphere((a, b, c, ed) => put(a, b, c, ed, fy + 60), OCX + fx, OCY + fy * 0.62 - fz, W2.r, W2.c, t, { bands: W2.bands, ringed: W2.ringed, land: i === 1, seed: i * 9 }); continue; }
-      const [px, py, pz] = ringPt(W2.ring, th, spin, open);
-      sphere((a, b, c, ed) => put(a, b, c, ed, py + 1), OCX + px, OCY + py * 0.62 - pz, W2.r, W2.c, t, { bands: W2.bands, ringed: W2.ringed, land: i === 1, seed: i * 9 });
+      if (e.state === "fling" && e.fw === i) continue;
+      let a = e.wph[i] * 0.8 + i * 1.25, R = 46 + i * 6;
+      if (e.state === "align" || e.state === "beam") { const k = sm(Math.min(1, (e.st || 0) / 1)), sd = i % 2 ? 1 : -1; a = a + (e.al + (sd > 0 ? 0 : Math.PI) - a) * k; R = R * (1 - k) + (30 + i * 12) * k; }
+      worlds.push({ i, x: x + Math.cos(a) * R, y: y - 70 - z + Math.sin(a) * R * 0.35, back: Math.sin(a) < 0 });
     }
-    B.cx.putImageData(B.img, 0, 0);
-    ctx.drawImage(B.cv, Math.round(x - OCX), Math.round(y - OZ - OCY));
-    // corona tongues off the star (phase I), the dark star's rim burning (phase II)
-    if (!p2) { for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU + t * 0.5; const fx = x + Math.cos(a) * 17, fy = y - OZ + Math.sin(a) * 17; ctx.fillStyle = k % 2 ? "#ffd870" : "#fff2c0"; const L2 = 3 + Math.abs(Math.sin(t * 6 + k)) * 5; for (let j = 0; j < L2; j++) ctx.fillRect(Math.round(fx + Math.cos(a) * j), Math.round(fy + Math.sin(a) * j), 1, 1); } }
-    if (g) { L0.glow(g, x, y - OZ, p2 ? 50 : 80, p2 ? "170,140,255" : "255,220,140", p2 ? 0.4 : 0.6); L0.glow(g, x, y, 90, p2 ? "120,90,255" : "255,190,100", 0.2); }
+    const drawWorld = (w) => { const W2 = WORLDS[w.i]; sphere((a, b, c) => { ctx.fillStyle = fl ? "#fff" : `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(Math.round(a), Math.round(b), 1, 1); }, w.x, w.y, Math.max(3, W2.r - 1), W2.c, t, { bands: W2.bands, ringed: W2.ringed, land: w.i === 1, seed: w.i * 9 }); };
+    for (const w of worlds) if (w.back) drawWorld(w);
+    B.draw(ctx, x, y - z - B.H / 2 + 14);
+    for (const w of worlds) if (!w.back) drawWorld(w);
+    if (g) { L0.glow(g, x, y - z - 78, p2 ? 40 : 60, p2 ? "190,120,255" : "240,120,230", p2 ? 0.4 : 0.5); L0.glow(g, x, y, 80, p2 ? "120,90,255" : "200,140,255", 0.14); }
     // the worlds of the collapse, low and circling backward
-    if (p2) for (let i = 0; i < 3; i++) { const [wx, wy] = lowWorld(e, i), W2 = WORLDS[i * 2 % 5]; F.shadow(ctx, wx - ox, wy - oy + 4, W2.r, 2, 0.4); const R2 = W2.r; for (let py = -R2; py <= R2; py++) for (let px = -R2; px <= R2; px++) { const q = (px * px + py * py) / (R2 * R2); if (q > 1) continue; const l = (-px * 0.6 - py * 0.7) / R2 + Math.sqrt(1 - q) * 0.6, c = W2.c[l > 0.85 ? 3 : l > 0.35 ? 2 : l > -0.15 ? 1 : 0]; ctx.fillStyle = fl ? "#fff" : `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(Math.round(wx - ox + px), Math.round(wy - oy - 6 + py), 1, 1); } for (let k = 1; k < 6; k++) { const a = e.wph[i] * 1.3 + k * 0.08; ctx.fillStyle = `rgba(180,160,255,${0.5 - k * 0.08})`; ctx.fillRect(Math.round(e.x + Math.cos(a) * (70 + i * 36) - ox), Math.round(e.y + Math.sin(a) * (70 + i * 36) * 0.72 - oy - 6), 2, 1); } }
-    // a flung world (phase I), sweeping low with a trail
-    if (e.state === "fling" && e.fx !== undefined && e.fx !== null) { const W2 = WORLDS[e.fw]; F.shadow(ctx, e.fx - ox, e.fy - oy + 4, W2.r + 1, 2, 0.4); sphere((a, b, c) => { ctx.fillStyle = fl ? "#fff" : `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(Math.round(a), Math.round(b), 1, 1); }, e.fx - ox, e.fy - oy - 8, W2.r, W2.c, t, { bands: W2.bands, ringed: W2.ringed }); }
-    // the alignment's line burning into the ground, then the beam both ways
-    if (e.state === "align") { const k = Math.min(1, e.st / 1.3), ca = Math.cos(e.al), sa = Math.sin(e.al); for (let s = -320; s < 320; s += 3) { if ((Math.abs(s) / 3 + ((t * 20) | 0)) % 4 === 0) continue; if (Math.abs(s) > 320 * k) continue; ctx.fillStyle = `rgba(255,230,160,${0.4 + k * 0.4})`; ctx.fillRect(Math.round(x + ca * s), Math.round(y + sa * s), 2, 1); } telegraph(ctx, x, y - OZ - 40, t); }
-    if (e.state === "beam" && e.st < 0.6) { const BM = ["#3a1a04", "#a85010", "#f0a030", "#ffd870", "#fff2c0", "#ffffff"]; VX.beam(ctx, x, y - 4, e.al, 340, 6 * (1 - e.st / 0.6) + 2, BM, t, 1, 1); VX.beam(ctx, x, y - 4, e.al + Math.PI, 340, 6 * (1 - e.st / 0.6) + 2, BM, t, 2, 1); if (g) for (let s = -300; s <= 300; s += 60) L0.glow(g, x + Math.cos(e.al) * s, y + Math.sin(e.al) * s, 40, "255,220,140", 0.5); }
-    if (e.state === "opened" && Math.sin(t * 10) > 0) { ctx.fillStyle = "#fff2c0"; ctx.fillRect(Math.round(x) - 1, Math.round(y - OZ - 24), 3, 3); }
-    if (e.state === "nova" && e.st < 0.8) VX.shock(ctx, x, y - OZ, 28, 1 - e.st / 0.8, [STAR[1], STAR[3], STAR[4], STAR[5]], 2, 1);
+    if (p2) for (let i = 0; i < 3; i++) { const [wx, wy] = lowWorld(e, i), W2 = WORLDS[i * 2 % 5]; F.shadow(ctx, wx - ox, wy - oy + 4, W2.r, 2, 0.4); sphere((a, b, c) => { ctx.fillStyle = fl ? "#fff" : `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(Math.round(a), Math.round(b), 1, 1); }, wx - ox, wy - oy - 6, W2.r, W2.c, t, { bands: W2.bands, ringed: W2.ringed, seed: i }); }
+    // a flung world, sweeping low with a trail
+    if (e.state === "fling" && e.fx !== undefined && e.fx !== null) { const W2 = WORLDS[e.fw]; F.shadow(ctx, e.fx - ox, e.fy - oy + 4, W2.r + 1, 2, 0.4); sphere((a, b, c) => { ctx.fillStyle = fl ? "#fff" : `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(Math.round(a), Math.round(b), 1, 1); }, e.fx - ox, e.fy - oy - 8, W2.r + 2, W2.c, t, { bands: W2.bands, ringed: W2.ringed, seed: 3 }); }
+    // the alignment's line burning into the ground, then the beam both ways (from the star in its chest down)
+    if (e.state === "align") { const k = Math.min(1, e.st / 1.3), ca = Math.cos(e.al), sa = Math.sin(e.al); for (let s2 = -320; s2 < 320; s2 += 3) { if ((Math.abs(s2) / 3 + ((t * 20) | 0)) % 4 === 0 || Math.abs(s2) > 320 * k) continue; ctx.fillStyle = `rgba(255,200,120,${0.25 + k * 0.45})`; ctx.fillRect(Math.round(x + ca * s2), Math.round(y + sa * s2 * 0.75), 2, 1); } }
+    if (e.state === "beam" && e.st < 0.6) { const BM = ["#3a1a04", "#a85010", "#f0a030", "#ffd870", "#fff2c0", "#ffffff"]; VX.beam(ctx, x, y - 4, e.al, 340, 6 * (1 - e.st / 0.6) + 2, BM, t, 1, 1); VX.beam(ctx, x, y - 4, e.al + Math.PI, 340, 6 * (1 - e.st / 0.6) + 2, BM, t, 2, 1); for (let s2 = 0; s2 < 70; s2 += 2) { ctx.fillStyle = s2 % 4 ? "#ffd870" : "#ffffff"; ctx.fillRect(Math.round(x) - 1, Math.round(y - 78 + s2), 3, 2); } }
+    if (e.state === "nova" && e.st < 0.8) VX.shock(ctx, x, y - 78, 28, 1 - e.st / 0.8, [STAR[1], STAR[3], STAR[4], STAR[5]], 2, 1);
+    if (e.state === "clawW" && e.cl === 0 || e.state === "slamW" || e.state === "leapW" || e.state === "align" && e.st < 0.4) L0.telegraph(ctx, x, y - z - 150, t);
+    if (e.state === "claw" && e.st < 0.2) VX.smear(ctx, x + e.face * 10, y - 40, 18, 44, e.aim - e.face * 1.4, e.aim + e.face * 0.4, ["#1a1030", "#4a2a70", "#9a6ad8", "#e0c0ff", "#ffffff", "#ffffff"], 0.7);
   };
-  E.NET.orrery = { ser: (q, o) => { o.sp = r2(q.spin); o.op = r2(q.open); o.ph = q.phase; o.al = r2(q.al); o.w = q.wph.map(r2); o.fx = q.fx ? [r1(q.fx), r1(q.fy), q.fw] : 0; }, app: (e, o) => { e.spin = o.sp; e.open = o.op; e.phase = o.ph; e.al = o.al; e.wph = o.w; if (o.fx) { e.fx = o.fx[0]; e.fy = o.fx[1]; e.fw = o.fx[2]; } else e.fx = null; } };
+  // the slam: the ground breaking under the claws, a ring of star-dust rolling out
+  E.FX.titanslam = { draw(ctx, r, ox, oy) { const u = r.t / r.dur, X = r.x - ox, Y = r.y - oy; if (!r.b) { r.b = 1; VX.billow(r.x, r.y, 10, "hex", { r: 8, sp: 50, rise: 10, size: 3, grow: 5, life: 0.8, a: 0.6 }); for (let k = 0; k < 16; k++) Combat.addPart({ x: r.x, y: r.y - 2, vx: rnd(-120, 120), vy: rnd(-150, -30), g: 300, life: 0.7, col: k % 2 ? "#4a4060" : "#c8a8ff", size: 1 + (k % 2), kind: "debris" }); } VX.cracks(ctx, X, Y, 34, u, ["#0a0818", "#1e1838", "#2e2850", "#6a5aa8"], 7, 8, [200, 140, 255]); if (u < 0.5) VX.shock(ctx, X, Y, 52, u * 2, [STAR[1], STAR[2], STAR[4], STAR[5]], 4, 0.62); }, glow(g, r, ox, oy) { L0.glow(g, r.x - ox, r.y - oy, 50, "190,140,255", 0.5 * (1 - r.t / r.dur)); } };
+  // where it will land: a ring that follows you, then sets
+  E.FX.titanmark = { draw(ctx, r, ox, oy, t) { const e = r.src; if (!e || (e.state !== "leapW" && e.state !== "leap")) { r.t = r.dur; return; } const X = e.tx - ox, Y = e.ty - oy, set = e.state === "leap" || e.st > 0.5; for (let k = 0; k < 40; k++) { if (k % 3 === 2) continue; const a = k / 40 * TAU; ctx.fillStyle = set ? "#e8c8ff" : "#7a5ab8"; ctx.fillRect(Math.round(X + Math.cos(a) * 40), Math.round(Y + Math.sin(a) * 28), 2, 1); } ctx.globalAlpha = 0.25; ctx.fillStyle = "#0a0614"; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), 30, 12, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } };
+  E.NET.orrery = { ser: (q, o) => { o.gp = r2(q.gp); o.ar = r2(q.arm); o.up = r2(q.up); o.cr = r2(q.crouch); o.z = r2(q.z); o.fc = q.face; o.cl = q.cl; if (q.tx !== undefined) { o.tx = Math.round(q.tx); o.ty = Math.round(q.ty); } o.sp = r2(q.spin); o.op = r2(q.open); o.ph = q.phase; o.al = r2(q.al); o.w = q.wph.map(r2); o.fx = q.fx ? [r1(q.fx), r1(q.fy), q.fw] : 0; }, app: (e, o) => { e.gp = o.gp; e.arm = o.ar; e.up = o.up; e.crouch = o.cr; e.z = o.z; e.face = o.fc; e.cl = o.cl; if (o.tx !== undefined) { e.tx = o.tx; e.ty = o.ty; } e.spin = o.sp; e.open = o.op; e.phase = o.ph; e.al = o.al; e.wph = o.w; if (o.fx) { e.fx = o.fx[0]; e.fy = o.fx[1]; e.fw = o.fx[2]; } else e.fx = null; } };
 
 })();
