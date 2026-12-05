@@ -287,7 +287,9 @@
       case "revive":   // a partner held you up for long enough: back on your feet with half your hearts
         if (player.dead && player.downed) { player.dead = false; player.downed = false; player.hp = Math.ceil(player.maxHp / 2); player.inv = 2; banner = { title: "REVIVED", sub: (m.by || "A partner") + " got you back up", t0: time }; Ambience.sfx && Ambience.sfx("berry"); }
         break;
-      case "sync": if (m.un) for (const n of m.un) Level.unlock(n); if (m.portal) { Level.portalUnlocked = true; if (m.dest) { Level.dest = m.dest; Level.portalStyle = window.Portal ? Portal.styleFor(m.dest) : "sun"; } if (Level.cur && Level.cur.name === "sanctum" && m.dest) Level.cur.portalOpen = true; } if (m.gift) grant(m.gift); if (m.heel) { Level.heelTaken = true; Combat.gain(Level.DEFS.highlands.shrine.unlock); if (Level.cur) Level.cur.shrineTaken = true; } break;
+      // joining a host's test world: you get everything too (your own save is kept first, and nothing after is saved)
+      case "sync": if (m.test && !testWorld && Net.isGuest()) { Game.save(); beginTestWorld(); banner = { title: "THE TEST WORLD", sub: "Your host's sandbox: everything is yours too. Nothing here is kept.", t0: time + 0.6 }; }
+        if (m.un) for (const n of m.un) Level.unlock(n); if (m.portal) { Level.portalUnlocked = true; if (m.dest) { Level.dest = m.dest; Level.portalStyle = window.Portal ? Portal.styleFor(m.dest) : "sun"; } if (Level.cur && Level.cur.name === "sanctum" && m.dest) Level.cur.portalOpen = true; } if (m.gift) grant(m.gift); if (m.heel) { Level.heelTaken = true; Combat.gain(Level.DEFS.highlands.shrine.unlock); if (Level.cur) Level.cur.shrineTaken = true; } break;
       case "pvp": if (scene === "level" && Level.cur && Level.cur.duelPvp) hurtPlayer(m.n, m.x, m.y, "duel"); break;
       case "duel": if (scene === "level" && Level.cur && Level.cur.def.dojo === "duel") { Level.cur.duelPvp = true; player.hp = player.maxHp; banner = { title: "DUEL!", sub: "First to fall yields", t0: time }; Ambience.sfx && Ambience.sfx("warcry"); } break;
       case "duelEnd": if (scene === "level" && Level.cur) { Level.cur.duelPvp = false; player.hp = player.maxHp; banner = { title: m.loser === mySlot() ? "YOU YIELD" : "YOUR PARTNER YIELDS", sub: m.loser === mySlot() ? "Well fought" : "The duel is yours", t0: time }; } break;
@@ -334,7 +336,7 @@
       if (window.Title && Title.open) Title.quickStart();
       if (Net.isHost()) {
         banner = { title: "CO-OP", sub: `A partner has joined (${Net.count()} heroes)`, t0: time };
-        Net.sendTo(slot, { t: "scene", to: sceneName(), n: Net.count() }); Net.sendTo(slot, { t: "sync", portal: Level.portalUnlocked ? 1 : 0, heel: Level.heelTaken ? 1 : 0, un: [...Level.unlocked] });
+        Net.sendTo(slot, { t: "scene", to: sceneName(), n: Net.count() }); Net.sendTo(slot, { t: "sync", test: testWorld ? 1 : 0, portal: Level.portalUnlocked ? 1 : 0, heel: Level.heelTaken ? 1 : 0, un: [...Level.unlocked] });
       } else banner = { title: "CO-OP", sub: "You joined the party", t0: time };
     };
     Net.onRoster = (slots) => { for (const s of [...mates.keys()]) if (!slots.includes(s)) mates.delete(s); };
