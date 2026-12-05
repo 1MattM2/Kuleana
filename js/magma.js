@@ -57,22 +57,34 @@
   const RUSTB = [[34, 22, 18], [52, 34, 26], [70, 48, 36], [90, 64, 46]];
   const ASHB = [[44, 42, 46], [62, 60, 64], [82, 80, 82], [104, 100, 100]];
   const ramp = (R, l, x, y) => { const k = Math.max(0, Math.min(R.length - 1, Math.round(l * (R.length - 1) + B(x, y) * 0.7))); const c = R[k]; return pk(c[0], c[1], c[2]); };
-  // basalt cobbles: domed slabs lit from the top-left, dark crevices, each its own tone; gravel and pebbles between
+  // (remade again) the big ground: smooth sheet basalt, a flow that set where it lay. Its surface rolls in long low
+  // waves (the folds it pushed up as it crept), the waves wandering in direction and spacing; their crests catch the
+  // light from the top-left with a dull sheen, their troughs fold into a thin dark crease. A crack across it now and
+  // then, a loose stone or two, a broad swell under it all. Nothing cobbled
   function basaltAt(x, y, darker) {
-    const sc = 16, wx = x + (K.noise(x / 31, y / 31) - 0.5) * 5, wy = y + (K.noise(x / 31 + 7, y / 31) - 0.5) * 5;
-    const c = cell(wx, wy, sc, 61), seam = c.f2 - c.f1, gravel = K.noise(x / 45 + 3, y / 45) > 0.66;
-    if (gravel || seam < 1.6) {
-      // the gravel and grit in the crevices: small stones, crisp
-      const p = cell(x, y, 4, 77); if (p.f1 < 1.4 + H2(p.id, 1, 3) * 0.8) return ramp(BAS, 0.42 - (p.dx + p.dy) * 0.08 - darker, x, y);
-      return ramp(BAS, (seam < 0.8 && !gravel ? 0.02 : 0.18) - darker * 0.5, x, y);
-    }
-    const R = c.f1 / (sc * 0.55), dome = -(c.dx + c.dy * 1.2) / (sc * 0.7), tone = (H2(c.id, 3, 5) - 0.5) * 0.2;
-    let l = 0.5 + dome * 0.24 - R * 0.14 + tone - Math.max(0, 2.6 - seam) * 0.07 - darker;
-    const kind = H2(c.id, 9, 9);
-    if (kind > 0.9) return ramp(RUSTB, l + 0.1, x, y);                     // iron-stained
-    if (kind < 0.06) return ramp(ASHB, l, x, y);                           // a stone dusted with ash
-    if (seam < 2.6 && (c.dx + c.dy) < 0) l += 0.12;                        // its lit lip
-    return ramp(BAS, l, x, y);
+    // each lobe of the flow (a big cell) crept its own way; where two lobes met, a seam
+    const lb = cell(x + (K.noise(x / 40, y / 40) - 0.5) * 30, y + (K.noise(x / 40 + 8, y / 40) - 0.5) * 30, 170, 301), fa = H2(lb.id, 1, 7) * Math.PI, ca = Math.cos(fa), sa = Math.sin(fa);
+    const lx = lb.dx, ly = lb.dy, u = lx * ca + ly * sa + K.noise(x / 70 + 2, y / 70) * 46 + K.noise(x / 23, y / 23 + 5) * 7, v = -lx * sa + ly * ca;
+    const ph = (u / (22 + H2(lb.id, 2, 7) * 10)) * TAU + Math.sin(v / 70) * 1.2;
+    const sn = Math.sin(ph), cs = Math.cos(ph), face = cs * (0.55 * ca + 0.75 * sa);
+    // a lit slope where the wave faces the light (rounded, so the crest is broad and the trough narrow); the swell
+    // under it all lit the same way
+    let l = 0.36 + Math.sign(face) * Math.pow(Math.abs(face), 0.7) * 0.2 + sn * 0.06 + (K.noise(x / 56, y / 56) - K.noise((x + 5) / 56, (y + 6) / 56)) * 2.2 + (K.noise(x / 75 + 20, y / 75) - 0.5) * 0.12 - darker;
+    if (sn < -0.975) l -= 0.1;                                             // the crease in the trough
+    const lseam = lb.f2 - lb.f1; if (lseam < 2.2) return ramp(BAS, lseam < 1 ? 0.03 : 0.5, x, y);   // where two lobes met: a crack, its lit lip
+    if (lseam < 6) l -= (6 - lseam) * 0.025;
+    // a crack, wandering across a few waves
+    const ck = cell(x + (K.noise(x / 8, y / 8) - 0.5) * 5, y + (K.noise(x / 8 + 3, y / 8) - 0.5) * 5, 52, 63);
+    if (ck.f2 - ck.f1 < 0.9 && K.noise(x / 26 + 7, y / 26) > 0.5) return ramp(BAS, 0.04, x, y);
+    // a loose stone
+    const p = cell(x, y, 11, 77);
+    if (p.f1 < 2.2 && H2(p.id, 1, 3) > 0.94) return ramp(BAS, 0.45 - (p.dx + p.dy) * 0.12, x, y);
+    if (p.f1 < 3 && H2(p.id, 1, 3) > 0.94 && p.dx + p.dy > 0) l -= 0.12;   // its shadow
+    let c = ramp(BAS, l, x, y);
+    if (face > 0.12 && sn > -0.2) c = mixc(c, 128, 132, 150, 0.1 + (sn - 0.6) * 0.3);   // the sheen on a crest
+    const rust = K.noise(x / 48 + 60, y / 48);
+    if (rust > 0.74) c = mixc(c, 96, 58, 38, Math.min(0.25, (rust - 0.74) * 2));
+    return c;
   }
   // hexagonal column tops (flat-topped hexes), each its own height: the higher ones show a sliver of their side
   function hexAt(x, y) {
@@ -139,29 +151,56 @@
     if (at(x, y - 1) === 1 || at(x, y - 3) === 1) c = shade(c, 0.55);
     return c;
   }
-  // the cliff walls: columnar basalt, fractured into vertical plates (each plate's face lit on its left, shadowed
-  // on its right), with a horizontal joint now and then; computed in world space, so faces line up across tiles
+  // the cliff walls (remade again, after the old sheet's): rock fractured into long angular shards leaning this way and
+  // that, each a flat facet catching the light by its own angle, black cracks between, a lit edge where a shard
+  // stands proud; darker toward the foot. Computed in world space, so faces line up across tiles
   function wallAt(R, x, y, d, F, at) {
     if (d <= F && at(x, y + d) !== 0) {
       if (d <= 1) return pk(8, 7, 10);
       const top = F - d, fy = top / F;
-      const wv = x + (K.noise(x / 40, (y + d) / 60) - 0.5) * 6, colW = 9 + H2(Math.floor(wv / 9), 3, 71) * 5, col = Math.floor(wv / colW), fx = (wv - col * colW) / colW;
-      let l = 0.36 + (0.5 - fx) * 0.32 - fy * 0.25 + (H2(col, 5, 72) - 0.5) * 0.12;
-      if (fx < 0.08) l += 0.18; else if (fx > 0.9) l = 0.04;
-      const joint = Math.abs((((y + d) * 0.06 + H2(col, 7, 73) * 3) % 1) - 0.5) < 0.03; if (joint) l = 0.06;
+      const rx = x + (K.noise(x / 3, y / 3) - 0.5) * 1.6 + (K.noise(x / 50, y / 50) - 0.5) * 22;
+      const c = cell(rx + y * 0.3, y * 0.5, 13, 171), seam = c.f2 - c.f1;
+      const gx = H2(c.id, 1, 5) - 0.5, gy = H2(c.id, 2, 5) - 0.5;
+      let l = 0.34 + (H2(c.id, 3, 5) - 0.5) * 0.26 + (gx * c.dx + gy * c.dy) / 13 * 0.7 - fy * 0.24;
+      if (seam < 0.75) l = 0.02;                                           // a crack between shards
+      else if (seam < 1.7 && c.dx < 0) l += 0.16;                          // a shard's edge standing proud
+      else if (seam < 1.5) l -= 0.1;
       if (top < 3) l += 0.2;                                               // the lit rim at the top of the face
-      let c = ramp(BAS, l, x, y); if (d < 8) c = shade(c, 0.6 + d * 0.05);
-      const [L1, T1] = R.lightAt ? R.lightAt(x, y + d) : [1, 0]; return light(c, L1, T1, x, y, R);
+      let k = ramp(BAS, l, x, y); if (d < 8) k = shade(k, 0.6 + d * 0.05);
+      const [L1, T1] = R.lightAt ? R.lightAt(x, y + d) : [1, 0]; return light(k, L1, T1, x, y, R);
     }
     if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return pk(58, 50, 52);
-    // the top of the rock (higher ground than any path): rough a'a clinker, small sharp blocks with hard
-    // shadows, ash drifted pale in its hollows, a cinder still red here and there
-    if (H2(x >> 2, y >> 2, 3) > 0.9985) return pk(120, 44, 20);
-    const ash = K.fbm(x / 34 + 3, y / 34, 2) - 0.04, c2 = cell(x + (K.noise(x / 11, y / 11) - 0.5) * 4, y, 7, 133), sm = c2.f2 - c2.f1;
-    if (sm < 1) return ash > 0.6 ? ramp(ASHB, 0.12, x, y) : ramp(BAS, 0.0, x, y);
-    const l = 0.24 - (c2.dx + c2.dy) / 7 * 0.2 + (H2(c2.id, 4, 4) - 0.5) * 0.16;
-    if (ash > 0.6 && (c2.dx + c2.dy) > -1) return ramp(ASHB, 0.05 + l * 0.8, x, y);
-    return ramp(H2(c2.id, 9, 9) > 0.85 ? RUSTB : BAS, l, x, y);
+    return topAt(x, y);
+  }
+  // the tops of the rock (higher than any path): the ends of basalt columns, seen from above. A hex lattice with its
+  // centres jittered, so the joints make the irregular, mostly six-sided paving real columns break into; the
+  // coordinates roughened at a fine scale so every joint zig-zags and every edge is chipped. Each column its own
+  // height (the taller show their shadowed side to the south), cracked across, ash settled on the lowest
+  const hxC = { gx: 1e9, r: 1e9, sx: new Float32Array(36), sy: new Float32Array(36), id: new Float64Array(36) };
+  function hexCell(x, y, s, seed) {
+    const h = s * 0.866, r0 = Math.floor(y / h), gx = Math.floor(x / s);
+    if (hxC.gx !== gx || hxC.r !== r0) {
+      hxC.gx = gx; hxC.r = r0; let n = 0;
+      for (let r = r0 - 1; r <= r0 + 1; r++) { const off = (r & 1) ? s / 2 : 0; for (let c = gx - 2; c <= gx + 1; c++, n++) { hxC.sx[n] = (c + 0.5) * s + off + (H2(c, r, seed) - 0.5) * s * 0.26; hxC.sy[n] = (r + 0.5) * h + (H2(c, r, seed + 1) - 0.5) * h * 0.26; hxC.id[n] = c * 7919 + r * 104729; } }
+    }
+    let f1 = 1e9, f2 = 1e9, id = 0, dx = 0, dy = 0;
+    for (let n = 0; n < 12; n++) { const ex = x - hxC.sx[n], ey = y - hxC.sy[n], d = Math.sqrt(ex * ex + ey * ey); if (d < f1) { f2 = f1; f1 = d; id = hxC.id[n]; dx = ex; dy = ey; } else if (d < f2) f2 = d; }
+    return { f1, f2, id, dx, dy };
+  }
+  function topAt(x, y) {
+    const jx = x + (K.noise(x / 3.5, y / 3.5) - 0.5) * 2, jy = y + (K.noise(x / 3.5 + 9, y / 3.5) - 0.5) * 2;
+    const c = hexCell(jx, jy, 17, 151), seam = c.f2 - c.f1, ht = H2(c.id, 5, 7), lift = ht > 0.72 ? 3 : ht > 0.38 ? 1.6 : 0.4;
+    if (seam < 1.05) return ramp(BAS, 0.0, x, y);                          // the joint, black
+    if (c.dy > 0 && c.dy > Math.abs(c.dx) * 0.35 && seam < 1.05 + lift * 1.3) return ramp(BAS, ((x + (c.id & 3)) % 3 === 0 ? 0.04 : 0.11) + lift * 0.01, x, y);   // its side, in shadow
+    const lit = c.dx * 0.6 + c.dy;
+    let l = 0.3 + (ht - 0.5) * 0.26 + (H2(c.id, 8, 1) - 0.5) * 0.1 + (K.noise(x / 5, y / 5) - 0.5) * 0.08;   // flat: one tone, a little grain
+    if (seam < 2.6 && lit < 0) l += 0.22; else if (seam < 2 && lit > 0) l -= 0.08;                                    // its lit rim
+    if (seam < 2.8 && H2(jx >> 1, jy >> 1, 11) > 0.86) l -= 0.15;          // chips broken from the edge
+    if (H2(c.id, 2, 2) > 0.6) { const an = H2(c.id, 3, 3) * Math.PI; if (Math.abs(c.dx * Math.sin(an) - c.dy * Math.cos(an)) < 0.55 + K.noise(x / 2, y / 2) * 0.4) l -= 0.2; }   // a crack across it
+    if (H2(x >> 2, y >> 2, 3) > 0.9988) return pk(120, 44, 20);           // a cinder still red
+    const ash = K.fbm(x / 34 + 3, y / 34, 2);
+    if (ht < 0.38 && ash > 0.52) return ramp(ASHB, 0.12 + l * 0.7, x, y);  // ash settled on the lowest
+    return ramp(H2(c.id, 9, 9) > 0.95 ? RUSTB : BAS, l, x, y);
   }
   // ================================================================== the ascent's views
   // Below the trail the mountain's own cliff drops away (columnar basalt, hazing as it falls); beyond it, far below,

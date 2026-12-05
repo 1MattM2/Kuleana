@@ -245,6 +245,18 @@
     for (let k = 0; k < 60; k++) { const a = k / 60 * TAU * 3, r = 20 + k * 6, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r; const v = Level.waterAt(x, y); if (v >= 12 && r < bd) { bd = r; best = { x, y }; } }
     return best;
   }
+  // a glob of lava flung from the pouch: it arcs to where you'll be (ahead of you, spread by k) and lands as a pool
+  function lob(e, P, L, api, lead, k) {
+    const tx = P.x + (P.vx || 0) * lead + (k ? Math.cos(Math.atan2(P.y - e.y, P.x - e.x) + Math.PI / 2) * k * 40 : rnd(-10, 10)), ty = P.y + (P.vy || 0) * lead + (k ? Math.sin(Math.atan2(P.y - e.y, P.x - e.x) + Math.PI / 2) * k * 40 : rnd(-8, 8));
+    const T2 = 0.55, x0 = e.x + Math.cos(e.va) * 14, y0 = e.y + 2;
+    L.shots.push({ kind: "lavaglob", x: x0, y: y0, vx: (tx - x0) / T2, vy: (ty - y0) / T2, t: 0, life: T2 + 0.2, h: e.z, vh: (0.5 * 600 * T2 * T2 - e.z) / T2, r: 0.01, dmg: 0 });
+  }
+  E.SHOT_TICK.lavaglob = (s, L, dt) => { s.h += s.vh * dt; s.vh -= 600 * dt; if (s.h <= 0 && s.t > 0.1) { s.dead = true; L.fx.push({ kind: "lavapour", x: s.x, y: s.y, t: 0.3, dur: 2.4, R: 12, z: 0.01, dmg: 1 }); return true; } if (Math.random() < 0.5) Combat.addPart({ x: s.x, y: s.y - s.h, vx: rnd(-10, 10), vy: rnd(-10, 10), g: 120, life: 0.3, col: Math.random() < 0.5 ? "#ffc04a" : "#f07a1e", size: 1, kind: "spark", glow: true }); return false; };
+  E.SHOT_END.lavaglob = (s, L) => { L.fx.push({ kind: "lavapour", x: s.x, y: s.y, t: 0.3, dur: 2.4, R: 12, z: 0.01, dmg: 1 }); };
+  E.SHOT_DRAW.lavaglob = (ctx, s, x, y) => {
+    const X = Math.round(x), Y = Math.round(y - (s.h || 0)); ctx.globalAlpha = 0.35; ctx.fillStyle = "#1a0806"; ctx.fillRect(Math.round(x) - 2, Math.round(y), 5, 2); ctx.globalAlpha = 1;
+    ctx.fillStyle = "#7a1a0a"; ctx.fillRect(X - 2, Y - 2, 5, 5); ctx.fillStyle = "#f07a1e"; ctx.fillRect(X - 2, Y - 1, 4, 3); ctx.fillStyle = "#ffc04a"; ctx.fillRect(X - 1, Y - 2, 2, 2); ctx.fillStyle = "#fff2b0"; ctx.fillRect(X - 1, Y - 2, 1, 1);
+  };
   AI.pelican = function (e, dt, t, P, L, api, d) {
     const hurt = e.hp < e.max * 0.5, st = e.state, u = e.st; e.cd -= dt * (hurt ? 1.35 : 1); e.moving = true; e.untouchable = false;
     const goZ = (z, k) => { e.z += (z - e.z) * Math.min(1, dt * k); };
@@ -262,7 +274,7 @@
         const r = Math.random();
         if (e.load > 0.5) { e.state = "carry"; e.st = 0; }
         else if (r < 0.42) { e.state = "bank"; e.st = 0; e.chain = hurt; }
-        else if (r < 0.72) { e.state = "climb"; e.st = 0; e.tx = P.x; e.ty = P.y; sfx(api, "wingBeat"); }
+        else if (r < 0.62) { e.state = "climb"; e.st = 0; e.tx = P.x; e.ty = P.y; sfx(api, "wingBeat"); }
         else { const lv = nearestLava(e, L); if (lv) { e.state = "scoop"; e.st = 0; e.lv = lv; sfx(api, "wingBeat"); } else { e.state = "bank"; e.st = 0; } }
       }
     } else if (st === "bank") {
@@ -309,17 +321,25 @@
       }
     } else if (st === "dazed") { e.moving = false; e.head = Math.sin(u * 18) * (1 - u / 1.5); if (u > 1.5) { e.state = "takeoff"; e.st = 0; e.head = 0; } }
     else if (st === "scoop") {
-      const dl = Math.hypot(e.lv.x - e.x, e.lv.y - e.y); fly(e.lv.x, e.lv.y, 110, 2.4); goZ(dl < 60 ? 4 : 30, 2.5); wingWork(false);
-      if (dl < 14 || u > 4) { e.load = 1; e.state = "rise"; e.st = 0; VX.spray(e.x, e.y, 12, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 80, g: 260, life: 0.6 }); sfx(api, "splash"); }
-    } else if (st === "rise") { goZ(40, 2); wingWork(true); fly(P.x, P.y, 60, 1.5); if (u > 1.2) { e.state = "carry"; e.st = 0; } }
+      const dl = Math.hypot(e.lv.x - e.x, e.lv.y - e.y); fly(e.lv.x, e.lv.y, 175, 3.4); goZ(dl < 70 ? 4 : 30, 4); wingWork(false);
+      if (dl < 16 || u > 3) { e.load = 1; e.state = "rise"; e.st = 0; VX.spray(e.x, e.y, 12, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 80, g: 260, life: 0.6 }); sfx(api, "splash"); }
+    } else if (st === "rise") { goZ(40, 3); wingWork(true); fly(P.x, P.y, 120, 2.6); if (u > 0.5) { e.state = "carry"; e.st = 0; } }
     else if (st === "carry") {
-      goZ(40, 2); wingWork(false); fly(P.x + (P.vx || 0) * 0.4, P.y + (P.vy || 0) * 0.4, 90, 2.2);
+      goZ(40, 2); wingWork(false); fly(P.x + (P.vx || 0) * 0.6, P.y + (P.vy || 0) * 0.6, 165, 3.4);
       if (Math.random() < 0.3) L.fx.push({ kind: "drip", x: e.x + Math.cos(e.va) * 14, y: e.y + Math.sin(e.va) * 10, t: 0, dur: 0.6, z: e.z });
-      if ((d < 30 && u > 0.8) || u > 3.5) { e.state = "hover"; e.st = 0; e.px = P.x; e.py = P.y; sfx(api, "wingBeat"); }
+      if (u > 0.5 && Math.random() < dt * 2.2) lob(e, P, L, api, 0.3);   // a glob flicked from the pouch as it comes
+      if ((d < 40 && u > 0.35) || u > 2.4) { e.state = "hover"; e.st = 0; e.px = P.x; e.py = P.y; sfx(api, "wingBeat"); }
     } else if (st === "hover") {
       e.flap += dt * 2.8; e.glideT = 0; e.spd *= Math.exp(-dt * 5); e.x += Math.cos(e.va) * e.spd * dt; e.y += Math.sin(e.va) * e.spd * dt; goZ(40, 2);
-      if (u > 0.85) { e.state = "pour"; e.st = 0; L.fx.push({ kind: "lavapour", x: e.x + Math.cos(e.va) * 14, y: e.y + 2, t: 0, dur: 3, R: 18, z: e.z, dmg: 1 }); sfx(api, "fire"); }
-    } else if (st === "pour") { e.flap += dt * 2.8; e.load = Math.max(0, 1 - u / 0.7); if (u > 0.9) { e.load = 0; e.state = "soar"; e.st = 0; e.cd = rnd(2, 3.2); e.orb = -e.orb; } }
+      if (u > 0.3) { e.state = "pour"; e.st = 0; e.pourT = 0; sfx(api, "fire"); }
+    } else if (st === "pour") {
+      // (harder) it pours on the move: chasing you, the stream laying a trail of burning pools behind it; when the
+      // pouch is empty it flings what's left in a fan of globs at where you're running to
+      e.flap += dt * 2.8; e.glideT = 0; const pd = hurt ? 1.5 : 1.15; e.load = Math.max(0, 1 - u / pd);
+      fly(P.x + (P.vx || 0) * 0.35, P.y + (P.vy || 0) * 0.35, hurt ? 120 : 95, 3); goZ(40, 2);
+      e.pourT -= dt; if (e.pourT <= 0 && u < pd) { e.pourT = 0.2; L.fx.push({ kind: "lavapour", x: e.x + Math.cos(e.va) * 14, y: e.y + 2, t: 0, dur: 3, R: 17, z: e.z, dmg: 1 }); }
+      if (u >= pd) { e.load = 0; const n = hurt ? 5 : 3; for (let k = 0; k < n; k++) lob(e, P, L, api, 0.55, (k - (n - 1) / 2) * 0.45); sfx(api, "fire"); e.state = "soar"; e.st = 0; e.cd = rnd(1.4, 2.4); e.orb = -e.orb; }
+    }
     e.face = Math.cos(e.va) >= 0 ? 1 : -1;
   };
   // ---- the swoop's line on the ground: chevrons of ember light running along the path it will take
@@ -428,13 +448,13 @@
   E.FX.drip = { draw(ctx, r, ox, oy) { const u = r.t / r.dur, h = (r.z || 40) * (1 - u * u); ctx.fillStyle = "#ffc04a"; ctx.fillRect(Math.round(r.x - ox), Math.round(r.y - oy - h), 1, 2); if (u > 0.95) { ctx.fillStyle = "#c8400e"; ctx.fillRect(Math.round(r.x - ox) - 1, Math.round(r.y - oy), 3, 1); } } };
   // the pour: a stream falling from the pouch, splashing, a pool of fire spreading where it lands, cooling
   E.FX.lavapour = {
-    hit(r, q, t, key) { r.hitT = r.hitT || {}; if (r.t < 0.35 || t - (r.hitT[key] ?? -9) < 0.7) return; const R2 = r.R * Math.min(1, (r.t - 0.3) / 0.4) * (r.t > r.dur - 0.8 ? (r.dur - r.t) / 0.8 : 1); if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < R2 && q._api.hurt(r.dmg || 1, r.x, r.y, "flames")) { r.hitT[key] = t; E.burn(q, 2); } },
+    hit(r, q, t, key) { r.hitT = r.hitT || {}; if (r.t < 0.25 || t - (r.hitT[key] ?? -9) < 0.7) return; const R2 = r.R * Math.min(1, (r.t - 0.2) / 0.25) * (r.t > r.dur - 0.8 ? (r.dur - r.t) / 0.8 : 1); if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < R2 && q._api.hurt(r.dmg || 1, r.x, r.y, "flames")) { r.hitT[key] = t; E.burn(q, 2); } },
     draw(ctx, r, ox, oy, t) {
       const X = r.x - ox, Y = r.y - oy, z = r.z || 40;
-      if (r.t < 0.7) { const u = Math.min(1, r.t / 0.35); for (let s = 0; s < z * u; s++) { const w = 2 + Math.sin(s * 0.7 + t * 30) * 0.8; ctx.fillStyle = s % 4 === 0 ? "#fff2b0" : s % 2 ? "#ffc04a" : "#f07a1e"; ctx.fillRect(Math.round(X - w / 2 + Math.sin(s * 0.3) * 1.5), Math.round(Y - z + s), Math.ceil(w), 1); } }
-      if (r.t > 0.3) {
+      if (r.t < 0.7 && r.z > 1) { const u = Math.min(1, r.t / 0.22); for (let s = 0; s < z * u; s++) { const w = 2 + Math.sin(s * 0.7 + t * 30) * 0.8; ctx.fillStyle = s % 4 === 0 ? "#fff2b0" : s % 2 ? "#ffc04a" : "#f07a1e"; ctx.fillRect(Math.round(X - w / 2 + Math.sin(s * 0.3) * 1.5), Math.round(Y - z + s), Math.ceil(w), 1); } }
+      if (r.t > 0.2) {
         if (!r.splash) { r.splash = 1; VX.spray(r.x, r.y - 2, 16, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 90, g: 300, life: 0.6 }); Combat.shake = Math.min(1, Combat.shake + 0.2); }
-        const grow = Math.min(1, (r.t - 0.3) / 0.4), cool = r.t > r.dur - 1.2 ? (r.t - (r.dur - 1.2)) / 1.2 : 0, R2 = r.R * grow;
+        const grow = Math.min(1, (r.t - 0.2) / 0.25), cool = r.t > r.dur - 1.2 ? (r.t - (r.dur - 1.2)) / 1.2 : 0, R2 = r.R * grow;
         for (let yy = -R2 * 0.7; yy <= R2 * 0.7; yy += 1) for (let xx = -R2; xx <= R2; xx += 1) { const d2 = Math.hypot(xx / R2, yy / (R2 * 0.7)) + (K.noise((xx + r.x) / 5, (yy + r.y) / 5) - 0.5) * 0.4; if (d2 > 1) continue; const v = K.noise((xx + r.x) / 6 + t * 0.4, (yy + r.y) / 6); ctx.fillStyle = cool > 0.6 ? "#2a1210" : cool > 0.2 ? (v > 0.6 ? "#8a2a10" : "#4a1a10") : d2 > 0.85 ? "#7a1a0a" : v > 0.7 ? "#fff2b0" : v > 0.5 ? "#ffc04a" : "#f07a1e"; ctx.fillRect(Math.round(X + xx), Math.round(Y + yy), 1, 1); }
       }
     },
@@ -635,7 +655,7 @@
     gila: ["The Gila monster", "fire", "Beaded black and salmon, slow until it isn't. Its venom burns. It climbs the rock and spits from above."],
     gilanui: ["Moʻo-Ahi, the giant Gila monster", "fire", "The Gila grown to the size of a canoe. A tongue like a spear, venom in volleys, a sweeping tail it sheds to fight on by itself while it climbs the walls. Boss of the lava tubes."],
     flametiki: ["The flame-breathing tiki", "fire", "Charred koa with a kukui torch. It draws breath (the cone shows on the ground) and breathes across the torch, sweeping the fire after you. Then it coughs smoke: strike it then."],
-    pelican: ["The magma pelican", "fire", "It scoops lava in its pouch from the fire, hovers over you dripping, and pours. Low and empty, it stabs with its bill."],
+    pelican: ["The magma pelican", "fire", "It scoops lava in its pouch from the fire, flings globs ahead of you as it comes, then pours on the move, chasing you with a trail of burning pools, and flings the last of it in a fan. Low and empty, it stabs with its bill."],
     gargoyle: ["The gargoyle", "earth", "Asleep as stone on the arches of the tubes. Awake: a lunging bite, wings of stone that scythe round it. Strike it too often and it hunkers into stone and shrugs a ring of rock."],
     moai: ["The moai of the summit", "earth", "A head of tuff with a red topknot, its body buried. It travels under the ash and rises beneath you, sweeps a gaze that turns flesh slow as stone, launches its topknot rolling, and heaves itself up to slam."],
     aqrab: ["The aqrabuamelu", "earth", "A scorpion-man of the mountain's gate: a man's upper body rising from a scorpion's. It scuttles in bursts and freezes. The man cuts three times with a bronze khopesh; the claws gape and seize whoever stands in front, and the tail stings what they hold; the sting drives down where its ring locks; it flicks venom in a fan. Go to its side, and keep moving."],

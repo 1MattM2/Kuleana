@@ -199,7 +199,11 @@
   Story.islandTick = function (P) {
     migrate();
     if (!window.Cine || Cine.active || (G() && G().fadeBusy())) return false;
-    if (G().test()) return false;
+    if (G().test()) {
+      // the test world plays no story, but for the fall of Kuleana asked of the keeper: its homecoming
+      if (Story._tf === 3) { Story._tf = 0; const q = queue(), i = q.indexOf("homeFallen"); if (i >= 0) q.splice(i, 1); Story.play("homeFallen"); return true; }
+      return false;
+    }
     const now = G().time(); if (now - lastTry < 0.5) return false; lastTry = now;
     if (!F("introDone")) { Story.play("intro"); return true; }
     const q = queue(); if (q.length) { const id = q.shift(); Gear.changed(); if (Story.SCENES[id]) { Story.play(id); return true; } }
@@ -475,6 +479,13 @@
   // arriving at the sanctum after the catacombs: the gate shatters behind you; Kahu Lā is gone
   Story.levelTick = function (L, P) {
     if (!window.Cine || Cine.active || G().fadeBusy()) return false;
+    // the test world's "fall of Kuleana": arrived at the mountain, play the summit and what follows, then home
+    if (Story._tf === 1 && L.name === "ascent") {
+      Story._tf = 2; const sh = L.def.shift || 0; P.x = (22 + sh) * T; P.y = 33 * T; P.dir = "up";
+      for (const e of L.enemies) if (e.y < 40 * T) { e.dead = true; e.gone = true; }
+      Story.play("summit").then(() => Story.play("phoenixFall")).then(() => { Story._tf = 3; G().goTo("island"); });
+      return true;
+    }
     if (L.name === "sanctum" && F("keeperDue") && !F("keeperTaken")) { Story.play("keeperGone"); return true; }
     return false;
   };
@@ -680,6 +691,21 @@
     await c.say("narrator", "Behind the cooling lava fall, in a hollow of the rock, someone is moving.");
     c.do(() => { set("summitDone"); set("fallen"); Story.queue("homeFallen"); });
     await c.release(0.8); await c.bars(false);
+  };
+  // ---- the test world (only): the keeper can turn the story to the fall of Kuleana (Section 6 opens: the village
+  // burnt, the gorge and its steps down) and back again; with its scenes (the summit, the keeper taken and the ward
+  // broken, the homecoming), or at once
+  const FALL = ["fallen", "summitDone", "seen_summit", "seen_phoenixFall", "seen_homeFallen"];
+  Story.testFall = function (instant) {
+    if (!G().test()) return;
+    for (const k of FALL.slice(2)) set(k, 0);
+    if (instant) { set("summitDone"); set("fallen"); if (window.Village) Village.reset(); G().banner("THE GORGE", "Kuleana has fallen: the steps go down"); return; }
+    Story._tf = 1; G().goTo("ascent");
+  };
+  Story.testUnfall = function () {
+    if (!G().test()) return;
+    for (const k of FALL) set(k, 0); const q = queue(), i = q.indexOf("homeFallen"); if (i >= 0) q.splice(i, 1);
+    Story._tf = 0; if (window.Village) Village.reset(); G().banner("KULEANA STANDS", "The fall is undone");
   };
   Story.SCENES.freeWarrior = async (c) => {
     const p = Story.pos; c.hero(p.x - 30, p.y + 8, "side"); await c.bars(true); await c.pan(p.x, p.y - 12, 0.8);

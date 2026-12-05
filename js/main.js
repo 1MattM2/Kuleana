@@ -1258,6 +1258,17 @@
     let near = null, bd = 42;
     for (const n of L.npcs) { if (n.who === "keeper" && window.Story && Story.away("keeper")) continue; const d = Math.hypot(n.x - player.x, n.y - player.y); if (d < bd) { bd = d; near = n; } }
     if (near) { prompt = { x: near.x, y: near.y - 36 }; if (pressedE) {
+      // the test world: the keeper turns the story (the fall of Kuleana, Section 6) on and off
+      if (testWorld && near.who === "keeper" && window.Story && Story.testFall) {
+        const fl = Gear.flag("fallen");
+        openPicker("KAHU LĀ", "The test world: turn the story", [
+          { name: "Where should the sun take you?", sub: "The sun gate's map of the lands", k: "globe" },
+          fl ? { name: "Undo the fall of Kuleana", sub: "The village stands again and the gorge closes; the scenes can play again", k: "unfall" }
+             : { name: "The fall of Kuleana (Section 6)", sub: "With its scenes: the summit, the keeper taken, the ward broken, home to the gorge", k: "fall" },
+        ].concat(fl ? [] : [{ name: "The fall of Kuleana, at once", sub: "No scenes: the village falls and the gorge opens now", k: "fallNow" }]),
+        (it) => { if (it.k === "globe") { Level.portalUnlocked = true; openGlobe(); } else if (it.k === "unfall") Story.testUnfall(); else Story.testFall(it.k === "fallNow"); });
+        return;
+      }
       if (window.Story && Story.keeperTalk && Story.keeperTalk()) return;
       if (Level.portalUnlocked) { dialog = { name: near.name, lines: [L.portalOpen ? "The gate burns for you. Walk into it, or tell me another land." : "Where should the sun take you?"], i: 0, start: performance.now(), onEnd: openGlobe }; }
       else dialog = { name: near.name, lines: near.lines, i: 0, start: performance.now(), onEnd: () => { Level.portalUnlocked = true; if (window.Net && Net.isGuest()) Net.send({ t: "act", k: "talk" }); openGlobe(); } };
