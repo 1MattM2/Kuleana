@@ -75,13 +75,12 @@
         { k: "palm", x: 5.6, y: 29.4 }, { k: "palm", x: 23, y: 28.6 }, { k: "fern", x: 6.4, y: 25.2 }, { k: "fern", x: 22.4, y: 25.6 }, { k: "monstera", x: 24.2, y: 12.4 },
         { k: "fern", x: 20.5, y: 11.6 }, { k: "hibiscus", x: 23.8, y: 30.8 }, { k: "taro", x: 4.4, y: 28.4 }, { k: "boulder", x: 18.2, y: 15.3, s: 1 },
       ],
-      npcs: [{ name: "Kahu Lā", x: 17.4, y: 8.6, lines: [
-        "Aloha, young one. I am Kahu Lā, keeper of the Sun Gate.",
-        "This old volcano sleeps now. When it slept, the sun came to rest in that gate.",
-        "Through it lie every land the sun once touched. The first is the Volcanic Highlands.",
-        "Geckos, vine-lashers, sun-wisps, and the Tiki tribe guard the old ruins there.",
+      npcs: [{ name: "Kahu Lā", who: "keeper", x: 17.4, y: 8.6, lines: [
+        "The Sun Gate. My family has kept it since the ward was woven.",
+        "It sleeps until I wake it, and it wakes in the colours of the land it opens on. The highlands' gold, first.",
+        "ʻAnāʻanā's tiki went through to the highlands: geckos, vine-lashers, sun-wisps, and the tiki tribe guard the old ruins there.",
         "Roll with Space to slip their blows. Strike without being struck and your momentum will build.",
-        "Go. And whenever you see a sun gate, it will bring you home."] }],
+        "Tell me where the sun should take you. When the gate burns, walk into it. Any sun gate there will bring you home."] }],
       shafts: [{ x: 4, y: -1, ang: 0.38, w: 3.2, len: 26 }, { x: 23.5, y: -1, ang: -0.34, w: 2.6, len: 24 }, { x: 14, y: -1.6, ang: 0.02, w: 2, len: 13 }],
       portal: { x: 14, y: 7.6, to: "highlands", needsTalk: true },
     },
@@ -908,11 +907,15 @@
         o.draw = (ctx, ox, oy, t, g) => {
           const X = Math.round(x - G.W / 2 - ox), Y = Math.round(y - G.H - oy + 8), open = big ? L.portalOpen : !Level.gateShut(L, x, y);
           ctx.drawImage(G.art, X, Y);
-          ctx.drawImage(G.disc.draw(t, open), X + Math.round(G.cx - G.Rr), Y + Math.round(G.cy - G.Rr));
+          // the sanctum's gate opens in the colours and kapa of the land it opens on (js/portal.js); shattered,
+          // it is cold cracked stone until Pono mends it
+          const broken = big && window.Gear && Gear.flag("portalBroken") && !Gear.flag("portalFixed"), style = broken ? "broken" : big && open && window.Portal ? Level.portalStyle || "sun" : null;
+          if (style && window.Portal) ctx.drawImage(Portal.disc(style, G.Rr, t), X + Math.round(G.cx - G.Rr) - 1, Y + Math.round(G.cy - G.Rr) - 1);
+          else ctx.drawImage(G.disc.draw(t, open), X + Math.round(G.cx - G.Rr), Y + Math.round(G.cy - G.Rr));
           if (g) {
-            const cx = X + G.cx, cy = Y + G.cy;
-            glowAt(g, cx, cy, G.Rr * 3, "255,210,120", open ? 0.55 + 0.12 * Math.sin(t * 1.7) : 0.12);
-            if (open) { const bg = g.createLinearGradient(cx, cy, cx, cy + G.H * 0.9); bg.addColorStop(0, `rgba(255,220,140,${0.28 + 0.06 * Math.sin(t * 2)})`); bg.addColorStop(1, "rgba(255,220,140,0)"); g.fillStyle = bg; g.beginPath(); g.moveTo(cx - G.Rr * 0.8, cy); g.lineTo(cx + G.Rr * 0.8, cy); g.lineTo(cx + G.Rr * 1.6, cy + G.H); g.lineTo(cx - G.Rr * 1.6, cy + G.H); g.fill(); }
+            const cx = X + G.cx, cy = Y + G.cy, grgb = style && window.Portal ? Portal.GLOW[style] : "255,210,120";
+            glowAt(g, cx, cy, G.Rr * 3, grgb, broken ? 0 : open ? 0.55 + 0.12 * Math.sin(t * 1.7) : 0.12);
+            if (open) { const bg = g.createLinearGradient(cx, cy, cx, cy + G.H * 0.9); bg.addColorStop(0, `rgba(${grgb},${0.28 + 0.06 * Math.sin(t * 2)})`); bg.addColorStop(1, `rgba(${grgb},0)`); g.fillStyle = bg; g.beginPath(); g.moveTo(cx - G.Rr * 0.8, cy); g.lineTo(cx + G.Rr * 0.8, cy); g.lineTo(cx + G.Rr * 1.6, cy + G.H); g.lineTo(cx - G.Rr * 1.6, cy + G.H); g.fill(); }
           }
         };
         const pw = big ? 22 : 16;
@@ -1013,7 +1016,7 @@
     const b = Level.baked[name] || (Level.baked[name] = bake(def));
     if (!keeperArt) keeperArt = Ruins.keeper();
     const L = { name, def, ...b, props: [], npcs: [], enemies: [], shots: [], fx: [], pickups: [], seals: [],
-      portalOpen: !(def.portal && def.portal.needsTalk) || !!Level.portalUnlocked, shrineTaken: !!Level.heelTaken,
+      portalOpen: !(def.portal && def.portal.needsTalk), shrineTaken: !!Level.heelTaken,
       arenas: (def.arenas || []).map((a) => ({ ...a, waves: arenaWaves(a.waves), state: "idle", wave: -1, live: [], sealT: 0 })), banner: null };
     for (const p of def.props) L.props.push(makeProp(p, L));
     for (const n of def.npcs || []) {

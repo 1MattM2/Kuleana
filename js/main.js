@@ -252,14 +252,14 @@
       case "revive":   // a partner held you up for long enough: back on your feet with half your hearts
         if (player.dead && player.downed) { player.dead = false; player.downed = false; player.hp = Math.ceil(player.maxHp / 2); player.inv = 2; banner = { title: "REVIVED", sub: (m.by || "A partner") + " got you back up", t0: time }; Ambience.sfx && Ambience.sfx("berry"); }
         break;
-      case "sync": if (m.un) for (const n of m.un) Level.unlock(n); if (m.portal) { Level.portalUnlocked = true; if (Level.cur) Level.cur.portalOpen = true; } if (m.gift) grant(m.gift); if (m.heel) { Level.heelTaken = true; Combat.gain(Level.DEFS.highlands.shrine.unlock); if (Level.cur) Level.cur.shrineTaken = true; } break;
+      case "sync": if (m.un) for (const n of m.un) Level.unlock(n); if (m.portal) { Level.portalUnlocked = true; if (m.dest) { Level.dest = m.dest; Level.portalStyle = window.Portal ? Portal.styleFor(m.dest) : "sun"; } if (Level.cur && Level.cur.name === "sanctum" && m.dest) Level.cur.portalOpen = true; } if (m.gift) grant(m.gift); if (m.heel) { Level.heelTaken = true; Combat.gain(Level.DEFS.highlands.shrine.unlock); if (Level.cur) Level.cur.shrineTaken = true; } break;
       case "pvp": if (scene === "level" && Level.cur && Level.cur.duelPvp) hurtPlayer(m.n, m.x, m.y, "duel"); break;
       case "duel": if (scene === "level" && Level.cur && Level.cur.def.dojo === "duel") { Level.cur.duelPvp = true; player.hp = player.maxHp; banner = { title: "DUEL!", sub: "First to fall yields", t0: time }; Ambience.sfx && Ambience.sfx("warcry"); } break;
       case "duelEnd": if (scene === "level" && Level.cur) { Level.cur.duelPvp = false; player.hp = player.maxHp; banner = { title: m.loser === mySlot() ? "YOU YIELD" : "YOUR PARTNER YIELDS", sub: m.loser === mySlot() ? "Well fought" : "The duel is yours", t0: time }; } break;
       case "act":     // a guest asks the host to do something that changes the shared world
         if (!Net.isHost()) break;
         if (m.k === "go" && (!Level.DEFS[m.to] || m.to === "sanctum" || Level.unlocked.has(m.to) || scene === "level")) goTo(m.to);
-        else if (m.k === "talk") { Level.portalUnlocked = true; if (Level.cur) Level.cur.portalOpen = true; Net.send({ t: "sync", portal: 1 }); Ambience.sfx && Ambience.sfx("portal"); }
+        else if (m.k === "talk") { Level.portalUnlocked = true; }
         else if (m.k === "shrine") takeShrine(false);
         else if (m.k === "dojo") dojoCall(m.hall, m.key);
         break;
@@ -428,7 +428,7 @@
     // a real choice to make (more than five weapons, more than one suit, or items to pack)? prepare first
     if (Combat.unlocked.size > Combat.LOADOUT_MAX || Gear.state().armors.length >= 2 || Gear.units() >= 2) { openLoadout(name); return; }
     Gear.packTidy(true);
-    Ambience.sfx && Ambience.sfx("portal"); goTo(name);
+    Ambience.sfx && Ambience.sfx("portal"); openGate(name);
   }
   // ------------------------------------------------------------------ the test world
   // A sandbox from the main menu: every weapon, suit, cloth and creature, unending heals and talismans,
@@ -719,7 +719,13 @@
     else { if (L.length >= Combat.LOADOUT_MAX) { loadoutUI.msg = "Five at most: put one down first"; loadoutUI.msgT = time; return; } L.push(id); }
     Combat.ensureOpen(); Ambience.sfx && Ambience.sfx("equip");
   }
-  function setOut() { loadoutUI.open = false; Combat.ensureOpen(); Gear.packTidy(false); Ambience.sfx && Ambience.sfx("portal"); if (loadoutUI.dest) goTo(loadoutUI.dest); }
+  function setOut() { loadoutUI.open = false; Combat.ensureOpen(); Gear.packTidy(false); Ambience.sfx && Ambience.sfx("portal"); if (loadoutUI.dest) openGate(loadoutUI.dest); }
+  // the Sun Gate wakes for a land: it burns in that land's kapa; walking into it takes everyone there
+  function openGate(name) {
+    Level.dest = name; Level.portalStyle = window.Portal ? Portal.styleFor(name) : "sun";
+    if (scene === "level" && Level.cur && Level.cur.name === "sanctum") { Level.cur.portalOpen = true; Combat.shake = Math.min(1, Combat.shake + 0.3); const D = Level.DEFS[name]; banner = { title: "THE SUN GATE BURNS", sub: "Walk into it: " + (D ? D.title.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase()) : name), t0: time }; if (window.Net && Net.isHost()) Net.send({ t: "sync", portal: 1, dest: name }); }
+    else goTo(name);
+  }
   function loadoutKey(code) {
     const L = prepLists(), sec = loadoutUI.sec, n = Math.max(1, sec === 3 ? Gear.PACK : L[sec].length);
     if (code === "Escape" || code === "KeyQ") { loadoutUI.open = false; openGlobe(); }
@@ -1199,13 +1205,24 @@
     // Hale Koa's lecterns: call a creature, a boss, or a challenger
     for (const lc of L.lecterns || []) if (Math.hypot(player.x - lc.x, player.y - lc.y - 10) < 30) { prompt = { x: lc.x, y: lc.y - 44 }; if (pressedE) openLectern(lc.hall); return; }
     let near = null, bd = 42;
-    for (const n of L.npcs) { const d = Math.hypot(n.x - player.x, n.y - player.y); if (d < bd) { bd = d; near = n; } }
+    for (const n of L.npcs) { if (n.who === "keeper" && window.Story && Story.away("keeper")) continue; const d = Math.hypot(n.x - player.x, n.y - player.y); if (d < bd) { bd = d; near = n; } }
     if (near) { prompt = { x: near.x, y: near.y - 36 }; if (pressedE) {
-      if (Level.portalUnlocked) { dialog = { name: near.name, lines: ["Look into the globe, and tell me where the sun should take you."], i: 0, start: performance.now(), onEnd: openGlobe }; }
-      else dialog = { name: near.name, lines: near.lines, i: 0, start: performance.now(), onEnd: () => { Level.portalUnlocked = true; L.portalOpen = true; Ambience.sfx && Ambience.sfx("portal"); if (window.Net && Net.isGuest()) Net.send({ t: "act", k: "talk" }); else if (window.Net && Net.isHost()) Net.send({ t: "sync", portal: 1 }); openGlobe(); } };
+      if (window.Story && Story.keeperTalk && Story.keeperTalk()) return;
+      if (Level.portalUnlocked) { dialog = { name: near.name, lines: [L.portalOpen ? "The gate burns for you. Walk into it, or tell me another land." : "Where should the sun take you?"], i: 0, start: performance.now(), onEnd: openGlobe }; }
+      else dialog = { name: near.name, lines: near.lines, i: 0, start: performance.now(), onEnd: () => { Level.portalUnlocked = true; if (window.Net && Net.isGuest()) Net.send({ t: "act", k: "talk" }); openGlobe(); } };
     } return; }
     const pt = L.def.portal;
-    if (pt) { const px = pt.x * T, py = pt.y * T; if (Math.abs(player.x - px) < 18 && player.y < py + 12 && player.y > py - 30) { if (L.portalOpen) { Ambience.sfx && Ambience.sfx("portal"); goTo(Level.dest || pt.to); return; } else { prompt = { x: px, y: py - 70 }; if (pressedE) dialog = { name: "Sun Gate", lines: ["The great sun disc is cold and still.", "Perhaps its keeper can wake it."], i: 0, start: performance.now() }; } } }
+    if (pt) { const px = pt.x * T, py = pt.y * T; if (Math.abs(player.x - px) < 18 && player.y < py + 12 && player.y > py - 30) {
+      const broken = Gear.flag("portalBroken") && !Gear.flag("portalFixed");
+      if (L.portalOpen && !broken) { Ambience.sfx && Ambience.sfx("portal"); goTo(Level.dest || pt.to); return; }
+      prompt = { x: px, y: py - 70 };
+      if (pressedE) {
+        if (broken) dialog = { name: "The Sun Gate", lines: ["The great disc lies split across its face, cold and grey.", "Pono might set it again. It would need a shard of every land to wake."], i: 0, start: performance.now() };
+        else if (window.Story && Story.away("keeper") && Gear.flag("gateEnchanted")) { Ambience.sfx && Ambience.sfx("portal"); openGlobe(); }
+        else dialog = { name: "The Sun Gate", lines: ["The great sun disc is cold and still.", "Its keeper must wake it."], i: 0, start: performance.now() };
+      }
+      return;
+    } }
     for (const gte of L.def.gates || []) {
       const gx = gte.x * T, gy = gte.y * T; if (Math.hypot(player.x - gx, player.y - gy) >= 26) continue;
       // a gate that only opens once the land's guardian has fallen
@@ -2213,7 +2230,7 @@
     openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
     grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
-    fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; },
+    fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n),
   };
   let DEFAULT_WEAPONS = [], playT = 0, saveT = 0, slot = 0;
   const placeName = () => scene === "level" ? (Level.cur.name === "sanctum" ? "Sun Gate Sanctum" : Level.cur.def.title.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())) : scene === "cave" ? "Ana ʻŌlino, the Sea Cave" : scene === "dojo" ? "Hale Koa" : "The Sunward Shore";
