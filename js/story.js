@@ -23,7 +23,7 @@
   const F = (k) => Gear.flag(k), set = (k, v) => Gear.setFlag(k, v);
   const queue = () => (Gear.ext().flags.queue || (Gear.ext().flags.queue = []));
   Story.queue = (id) => { const q = queue(); if (!q.includes(id) && !F("seen_" + id)) q.push(id); Gear.changed(); };
-  Story.away = (who) => (who === "keeper" && F("keeperTaken") && !F("ending"));
+  Story.away = (who) => (who === "keeper" && F("keeperTaken") && !F("ending")) || (F("fallen") && !F("ending") && who !== "keeper");
 
   // ---------------------------------------------------------------- the storybook (painted panels)
   const PB = window.PAL ? PAL.bayer : (x, y) => ((x * 7 + y * 13) % 16) / 16 - 0.5;
@@ -207,7 +207,7 @@
   };
   Story.play = function (id, opts) { set("seen_" + id); return Cine.play(Story.SCENES[id], Object.assign({ id }, opts || {})); };
   // places on the island you can use (a statue, a carving): { x, y, use() }
-  Story.spots = [];
+  Story.spots = [{ get x() { return Village.GORGE.steps.x; }, get y() { return Village.GORGE.steps.y; }, r: 34, when: () => window.Village && Village.fallen(), use: () => { if (Level.DEFS.labyrinth) { Level.unlock("labyrinth"); G().goTo("labyrinth"); } else G().say("The gorge", ["The steps go down into a dark with no bottom. Something below is breathing."]); } }];
   Story.spotAt = function (x, y) { for (const s of Story.spots) if ((!s.when || s.when()) && Math.hypot(s.x - x, s.y - y) < (s.r || 26)) return s; return null; };
 
   // ---------------------------------------------------------------- talking to the villagers
@@ -578,6 +578,121 @@
   Story.drawStranger = drawStranger;
   Story.ON_CLEAR.crust = "builderPact";
 
+  // ================================================================== Section 5: the summit
+  // the fight at the crater waits for this: Kū at the fire with his shards, Māui, Kahu Lā bound
+  Story.arenaCine = function (a, L) {
+    if (F("seen_" + a.cine) || G().test()) return false;
+    if (!window.Cine || Cine.active) return true;
+    Story.arena = a; Story.play(a.cine); return true;
+  };
+  const godActor = (id, x, y, draw, o) => Object.assign({ id, x, y, draw, h: 90 }, o || {});
+  Story.SCENES.summit = async (c) => {
+    const cx = 40 * T, cy = 14 * T, P0 = G().player; await c.bars(true);
+    const ku = c.actor("ku", godActor("ku", cx, cy + 10, (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha, spearA: -1.3 }), { form: 0.25, alpha: 1, h: 150 }));
+    const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 1, h: 64 }));
+    c.actor("keeper", { who: "keeper", x: cx + 92, y: cy + 76, dir: "left" });
+    const binds = c.fx((ctx, ox, oy, t) => { const k = Cine.actors.get("keeper"); if (!k) return; ctx.strokeStyle = "#5ae8ff"; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(Math.round(k.x - ox), Math.round(k.y - oy - 14 + i * 5), 8, 2, 0, 0, TAU); ctx.stroke(); } });
+    await c.pan(cx, cy - 20, 1.6);
+    await c.say("narrator", "At the crater's lip, over the lake of fire, a shape made of smoke and seams of burning stone, three times a man's height. Kū.");
+    // the shards into the fire, one by one: each a flare of its colour out of the lava, and he grows
+    const cols = ["242,180,94", "255,138,58", "122,216,96", "90,184,255", "168,196,255", "90,242,232", "255,90,106", "216,196,154"];
+    for (let k = 0; k < 8; k++) {
+      const col = cols[k], t0 = c.time();
+      const stop = c.fx((ctx, ox, oy, t, gl, age) => { if (age > 1.2) return; const u = Math.min(1, age / 0.5), x = cx + 30 - u * 20 - ox, y = cy - 40 + Math.sin(u * Math.PI) * -40 + u * 40 - oy; ctx.fillStyle = `rgb(${col})`; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); if (age > 0.5) { const v = (age - 0.5) / 0.7; for (let yy = 0; yy < 60 * (1 - v); yy++) { ctx.fillStyle = `rgba(${col},${0.8 * (1 - v)})`; ctx.fillRect(Math.round(cx - ox - 6 + Math.sin(yy * 0.4 + t * 12) * 2), Math.round(cy - oy + 10 - yy), 12, 1); } } });
+      c.sfx("fire"); await c.wait(0.75); ku.form += 0.025; if (k === 3) await c.say("ku", "Fire. Stone. Water. Life. Every piece of it they broke from me.", { auto: 2.6 }); stop();
+    }
+    c.shake(0.6); c.flash("255,200,120", 0.5);
+    await c.say("ku", "Eight. The fire remembers itself.");
+    c.shake(0.3);
+    await c.say("ku", "...Eight. Only eight. The fire is not whole.", { shout: true });
+    await c.say("ku", "Where is the ninth?!", { shout: true });
+    await c.say("maui", "Perhaps the old ones lied to you, great one. Perhaps there were only ever eight.");
+    await c.say("ku", "There were nine. I remember the shape of the hole it left in me.");
+    c.do(() => { ku.spear = 1; });
+    await c.pan(P0.x, P0.y - 30, 1.2);
+    c.emote("hero", "!", 1.4);
+    await c.say("ku", "The one who carries. You climbed my mountain. Brave. Or fated.");
+    await c.pan(cx + 30, cy + 30, 1);
+    await c.say("ku", "Hold them, trickster. The fire needs feeding, and I need time.");
+    await c.say("maui", "As you say.");
+    c.do(() => { maui.glow = 1; }); c.sfx("chant");
+    await c.wait(0.6);
+    await c.say("maui", "ʻAlae. Old mudhen. Remember me? I'm the one who wrung the fire's secret out of you.", { whisper: true });
+    await c.say("maui", "Come up. Take it out on them.");
+    c.shake(1); c.flash("255,180,80", 0.9); c.sfx("plasmaNova");
+    const rise = c.fx((ctx, ox, oy, t, gl, age) => { for (let yy = 0; yy < 140 * Math.min(1, age); yy++) { const w = 20 * (1 - yy / 160); ctx.fillStyle = yy % 3 ? "#ffc84a" : "#fff4c8"; ctx.fillRect(Math.round(cx - ox - w / 2 + Math.sin(yy * 0.2 + t * 12) * 3), Math.round(cy - oy + 8 - yy), Math.ceil(w), 1); } });
+    await c.wait(1.2);
+    for (let k = 0; k < 20; k++) { ku.alpha = Math.max(0, 1 - k / 20); maui.alpha = ku.alpha; const kp = Cine.actors.get("keeper"); if (kp) kp.alpha = ku.alpha; await c.wait(0.05); }
+    rise(); binds(); c.remove("ku"); c.remove("maui"); c.remove("keeper");
+    await c.release(0.6); await c.bars(false);
+  };
+  // she falls; Kū returns for what the fire still lacks
+  Story.ON_CLEAR.ascent = "phoenixFall";
+  const cleared0 = Story.cleared;
+  Story.cleared = function (name) { if (name === "ascent" && !G().test() && G().scene() === "level") { setTimeout(() => Story.play("phoenixFall"), 2600); return; } cleared0(name); };
+  Story.SCENES.phoenixFall = async (c) => {
+    const cx = 40 * T, cy = 14 * T, P0 = G().player; await c.bars(true);
+    const ku = c.actor("ku", godActor("ku", cx, cy + 10, (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha, scale: a.sc }), { form: 0.45, alpha: 0, sc: 1, h: 150 }));
+    const maui = c.actor("maui", godActor("maui", cx + 60, cy + 70, (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), { glow: 0, alpha: 0, h: 64 }));
+    const kp = c.actor("keeper", { who: "keeper", x: cx + 80, y: cy + 74, dir: "left", alpha: 0 });
+    await c.pan(cx, cy, 1.4);
+    for (let k = 0; k <= 20; k++) { ku.alpha = maui.alpha = kp.alpha = k / 20; await c.wait(0.04); }
+    await c.say("ku", "She bought me the time I needed. The fire is lit. But it is not whole.");
+    await c.say("ku", "So it will take something else instead. Something with the old ward in its blood.");
+    c.emote("keeper", "...", 2);
+    await c.pan(cx + 50, cy + 60, 1);
+    await c.say("keeper", "Kuleana. Look at me, not at him.");
+    await c.say("keeper", "I told you something would come for the keeper of the gate. I didn't tell you I'd made my peace with it.");
+    await c.say("keeper", "The ward was mine to hold. It ends with me. But the people... they're yours to carry now. Not because you're strong. Because you came back.");
+    await c.say("keeper", "Don't let them teach you to hate. That's how he wins, every time.");
+    await c.say("maui", "Touching. Come on, old man. The fire's waiting.");
+    c.do(() => { maui.glow = 1; });
+    await c.walk("keeper", cx + 10, cy + 20, 40);
+    c.sfx("fire"); c.flash("255,236,180", 1); c.shake(1); kp.alpha = 0;
+    await c.wait(0.8);
+    // the ward breaks: far off over Kuleana, a dome of gold cracks and falls away
+    const ward = c.fx((ctx, ox, oy, t, gl, age) => { const R = age * 400; ctx.strokeStyle = `rgba(255,220,120,${Math.max(0, 0.8 - age * 0.3)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(Math.round(cx - ox), Math.round(cy - oy), R, R * 0.55, 0, 0, TAU); ctx.stroke(); });
+    c.sfx("thunder"); c.shake(0.8);
+    await c.say("narrator", "Far to the south-west, over Kuleana, something like a dome of gold cracks across the sky and falls away in pieces.");
+    ward();
+    for (let k = 0; k < 12; k++) { ku.form = Math.min(0.75, ku.form + 0.025); ku.sc = 1 + k * 0.02; c.shake(0.1); await c.wait(0.08); }
+    await c.say("ku", "Ahh. There. The ward is gone. Every island is open to me now.");
+    await c.pan(P0.x, P0.y - 40, 1.2);
+    await c.say("ku", "And you. The one who carries.");
+    c.emote("hero", "!", 1.4); await c.wait(1);
+    await c.say("ku", "Not yet.");
+    await c.say("maui", "Run home, little one. See what's left of it.");
+    for (let k = 0; k <= 20; k++) { ku.alpha = maui.alpha = 1 - k / 20; await c.wait(0.04); }
+    c.remove("ku"); c.remove("maui"); c.remove("keeper");
+    await c.say("narrator", "He could have ended you with a breath. Why didn't he?");
+    await c.pan(70 * T, 31 * T, 1.4);
+    await c.say("narrator", "Behind the cooling lava fall, in a hollow of the rock, someone is moving.");
+    c.do(() => { set("summitDone"); set("fallen"); Story.queue("homeFallen"); });
+    await c.release(0.8); await c.bars(false);
+  };
+  Story.SCENES.freeWarrior = async (c) => {
+    const p = Story.pos; c.hero(p.x - 30, p.y + 8, "side"); await c.bars(true); await c.pan(p.x, p.y - 12, 0.8);
+    c.actor("warrior", { who: "warrior", x: p.x, y: p.y, dir: "left" });
+    await c.say("warrior", "...you. From Kuleana. I know the tattoo.");
+    await c.say("warrior", "Kekoa. I went after the raiders the night they burned the hall. Followed them up the mountain alone, like a fool.");
+    await c.say("warrior", "They hung me in here behind the fire to watch. The trickster said I'd make a fine meal for the god, once the god was strong enough to want one.");
+    await c.say("warrior", "I watched them throw the keeper in. I couldn't move. I'll remember that for the rest of my life.");
+    await c.say("warrior", "I'm done hiding. Take me home. Then take me with you, wherever this goes.");
+    await c.release(0.6); await c.bars(false);
+  };
+  // home, after the summit: the village burned, a gorge where it stood
+  Story.SCENES.homeFallen = async (c) => {
+    const gx = Village.GORGE.x, gy = Village.GORGE.y; await c.bars(true);
+    await c.pan(gx, gy - 140, 0); await c.fade(0, 1.6);
+    await c.say("narrator", "You come home through the smoke.");
+    await c.pan(gx, gy, 3);
+    await c.say("narrator", "There is no village. The houses Pono raised are ash. Where the fire burned, where the hall stood, where everyone gathered, the ground has opened into a gorge with no bottom.");
+    await c.say("narrator", "No voices. No one by the fire. Only, from far down in the dark, a sound like a great breath being drawn.");
+    c.emote("hero", "tear", 2); await c.wait(1.6);
+    await c.say("narrator", "Whatever is down there, they are down there too. Steps have been cut into the gorge's lip, going down.");
+    await c.release(1); await c.bars(false);
+    c.do(() => G().banner("THE GORGE", "Go down, when you are ready"));
+  };
   // ---- the carving in the sea cave: the chiefess tells it all, and sings the star-calling chant
   Story.caveTick = function (P) {
     if (!window.Cine || Cine.active || G().fadeBusy() || G().test()) return false;

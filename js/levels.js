@@ -1232,6 +1232,8 @@
       // the trap springs only once a hero is well inside: clear of every doorway it will seal
       const isIn = (q) => q.x > x0 * T && q.x < (x1 + 1) * T && q.y > y0 * T && q.y < (y1 + 1) * T;
       const P = heroes.find((q) => !q.dead && isIn(q) && a.seals.every((s) => { const cx = K.clamp(q.x, s[0] * T, s[2] * T), cy = K.clamp(q.y, s[1] * T, s[3] * T); return Math.hypot(q.x - cx, q.y - cy) > 2.2 * T; }));
+      // (a fight with a scene before it waits for the scene: js/story.js plays it, then the fight begins)
+      if (a.state === "idle" && P && a.cine && window.Story && Story.arenaCine && Story.arenaCine(a, L)) continue;
       if (a.state === "idle" && P && !(L.calm > 0)) {
         a.state = "active"; a.wave = -1; a.next = t + 0.5; a.sealT = t;
         L.seals = a.seals.map((s) => [s[0] * T, s[1] * T, s[2] * T, s[3] * T]);
@@ -1283,7 +1285,7 @@
     if (a.unlocks && !Level.unlocked.has(a.unlocks)) { Level.unlock(a.unlocks); L.banner = { title: "THE WAY IS OPEN", sub: "A new land glows on Kahu Lā's globe", t0: t }; }
     if (a.final) L.banner = { title: a.zoneDone || "ZONE 1 CLEARED", sub: a.zoneSub || "The Volcanic Highlands are at peace", t0: t };
     // the land's reward (a weapon, armour, or a captive to free) appears where the fight ended, to be taken
-    if (a.reward && !Level.rewardOwned(a.reward)) { const q = (Level.heroes && Level.heroes.find((h) => !h.dead)) || { x: (a.rect[0] + a.rect[2]) / 2 * T, y: (a.rect[1] + a.rect[3]) / 2 * T }, cx = (a.rect[0] + a.rect[2] + 1) / 2 * T, cy = (a.rect[1] + a.rect[3] + 1) / 2 * T, ang = Math.atan2(cy - q.y, cx - q.x) || -Math.PI / 2; L.pickups.push({ reward: a.reward, x: q.x + Math.cos(ang) * 56, y: q.y + Math.sin(ang) * 40, t0: t, vy: -70 }); L.banner = { title: a.final ? L.banner.title : "THE FIGHT IS WON", sub: "Take your reward, and the way opens", t0: t }; }
+    if (a.reward && !Level.rewardOwned(a.reward)) { const q = (Level.heroes && Level.heroes.find((h) => !h.dead)) || { x: (a.rect[0] + a.rect[2]) / 2 * T, y: (a.rect[1] + a.rect[3]) / 2 * T }, cx = (a.rect[0] + a.rect[2] + 1) / 2 * T, cy = (a.rect[1] + a.rect[3] + 1) / 2 * T, ang = Math.atan2(cy - q.y, cx - q.x) || -Math.PI / 2; if (a.rescueAt) L.pickups.push({ reward: a.reward, x: a.rescueAt[0] * T, y: a.rescueAt[1] * T, t0: t }); else L.pickups.push({ reward: a.reward, x: q.x + Math.cos(ang) * 56, y: q.y + Math.sin(ang) * 40, t0: t, vy: -70 }); L.banner = { title: a.final ? L.banner.title : "THE FIGHT IS WON", sub: "Take your reward, and the way opens", t0: t }; }
   }
   Level.rewardOwned = (r) => r.startsWith("armor:") ? Gear.hasArmor(r.slice(6)) : r.startsWith("rescue:") ? Gear.rescued(r.slice(7)) : Combat.unlocked.has(r);
   // A land is finished when its key fights are won (the boss, the one that opens the next land, any with a

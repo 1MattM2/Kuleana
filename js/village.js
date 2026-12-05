@@ -25,6 +25,36 @@
     { id: "camp", name: "The fire", x: 17.4 * T, y: 24.6 * T, who: null, w: 70, h: 60, hidden: true },
   ];
   V.CAMP = { x: 17.4 * T, y: 24.6 * T };
+  // after the summit: the gorge where the village stood (js/story.js "fallen")
+  V.GORGE = { x: 18 * T, y: 21 * T, rx: 6.2 * T, ry: 4 * T, steps: { x: 23.6 * T, y: 23.6 * T } };
+  const fallen = () => Gear.flag("fallen") && !Gear.flag("ending");
+  V.fallen = fallen;
+  V.burnt = (x, y) => fallen() && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) < 2.1;
+  V.inGorge = (x, y) => fallen() && Math.hypot((x - V.GORGE.x) / V.GORGE.rx, (y - V.GORGE.y) / V.GORGE.ry) + (K.noise(x / 40, y / 40) - 0.5) * 0.18 < 1;
+  // the gorge, and the scorched ground round it: drawn over the island's ground before anything stands on it
+  V.drawGround = function (ctx, ox, oy, LW, LH, t) {
+    if (!fallen()) return;
+    const G2 = V.GORGE, x0 = Math.max(0, Math.floor(ox)), y0 = Math.max(0, Math.floor(oy));
+    if (G2.x + G2.rx * 1.8 < ox || G2.x - G2.rx * 1.8 > ox + LW || G2.y + G2.ry * 2.2 < oy || G2.y - G2.ry * 2.2 > oy + LH) return;
+    for (let y = Math.max(y0, G2.y - G2.ry * 2.2); y < Math.min(oy + LH, G2.y + G2.ry * 2.2); y += 2) for (let x = Math.max(x0, G2.x - G2.rx * 1.9); x < Math.min(ox + LW, G2.x + G2.rx * 1.9); x += 2) {
+      const d = Math.hypot((x - G2.x) / G2.rx, (y - G2.y) / G2.ry) + (K.noise(x / 40, y / 40) - 0.5) * 0.18;
+      if (d < 1) {
+        // the gorge: the lip lit, the walls falling away into dark, far down a breathing violet glow and motes
+        const depth = 1 - d, n = K.noise(x / 9, y / 9 + t * 0.05);
+        let c = depth < 0.06 ? "#5a4a40" : depth < 0.14 ? "#2a2028" : depth < 0.3 ? "#120c16" : "#06040a";
+        if (depth > 0.45 && n > 0.62 + 0.08 * Math.sin(t * 0.8)) c = "#2a1a44";
+        if (depth > 0.6 && n > 0.74) c = "#4a2a70";
+        ctx.fillStyle = c; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 2, 2);
+      } else if (d < 2.2) {
+        // scorched earth: ash and charcoal fading out from the lip, embers still in it
+        const k = (d - 1) / 1.2, n = K.noise(x / 16 + 3, y / 16); if (n * 0.5 + (1 - k) * 0.9 > 0.45) { ctx.fillStyle = k < 0.4 ? (K.noise(x / 5, y / 5) > 0.7 ? "#3a3030" : "#1e1818") : `rgba(34,28,26,${0.75 * (1 - k)})`; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 2, 2); if (k < 0.5 && H2(x >> 1, y >> 1, 9) > 0.995 && Math.sin(t * 3 + x) > 0) { ctx.fillStyle = "#ff7a3a"; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 1, 1); } }
+      }
+    }
+    // the steps cut down into it
+    const sx = G2.steps.x - ox, sy = G2.steps.y - oy; for (let k = 0; k < 6; k++) { ctx.fillStyle = k % 2 ? "#4a3a34" : "#6a564c"; ctx.fillRect(Math.round(sx - 10 - k * 3), Math.round(sy - 4 - k * 4), 14, 3); }
+    // motes rising out of the dark
+    for (let k = 0; k < 14; k++) { const u = (t * 0.07 + k / 14) % 1, x = G2.x + (H2(k, 1, 3) - 0.5) * G2.rx * 1.4, y = G2.y + (H2(k, 2, 3) - 0.5) * G2.ry - u * 50; ctx.fillStyle = `rgba(170,130,255,${0.7 * (1 - u)})`; ctx.fillRect(Math.round(x - ox), Math.round(y - oy), 1, 1); }
+  };
   // what Pono can build: the materials (and shells) each takes; `need` = a flag or rescue that must come first
   V.MATS = {
     wood: { name: "Wood", desc: "Driftwood and fallen ʻōhiʻa, cut and dried." },
@@ -178,7 +208,7 @@
     const out = [];
     const hq = Gear.PLOTS.find((p) => p.id === "hq");
     if (hq) {
-      const built = V.built("hq"), up = V.raising.hq !== undefined ? V.raising.hq : 1, img = hallArt(built && up >= 1 ? 0 : 1), x = hq.x, y = hq.y;
+      const built = V.built("hq") && !fallen(), up = V.raising.hq !== undefined ? V.raising.hq : 1, img = hallArt(built && up >= 1 ? 0 : 1), x = hq.x, y = hq.y;
       out.push({ x, y, kind: "hq", draw(ctx, ox, oy, t) {
         ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
         if (built && up >= 1) {
@@ -199,7 +229,7 @@
     }
     const yard = Gear.PLOTS.find((p) => p.id === "yard");
     if (yard) {
-      const built = V.built("yard") && (V.raising.yard === undefined || V.raising.yard >= 1), x = yard.x, y = yard.y;
+      const built = V.built("yard") && (V.raising.yard === undefined || V.raising.yard >= 1) && !fallen(), x = yard.x, y = yard.y;
       const img = built ? smallHale("yard", { wall: "plank", seed: 19, curtain: [170, 120, 60] }) : art("scaffold", () => bakeScaffold(110, 70, 3));
       out.push({ x, y, kind: "yard", draw(ctx, ox, oy, t) { ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1)); if (!built) { /* a saw-horse and a half-dressed log */ ctx.fillStyle = "#6a4426"; ctx.fillRect(Math.round(x + 30 - ox), Math.round(y + 2 - oy), 22, 3); ctx.fillStyle = "#3a2214"; ctx.fillRect(Math.round(x + 32 - ox), Math.round(y + 5 - oy), 2, 4); ctx.fillRect(Math.round(x + 48 - ox), Math.round(y + 5 - oy), 2, 4); } } });
       out.push({ x, y: y - 2, box: built ? [x - 50, y - 42, x - 10, y] : [x - 52, y - 20, x - 8, y], draw() {} });
@@ -207,6 +237,7 @@
     }
     for (const id of ["clinic", "warrior"]) {
       const p = Gear.PLOTS.find((q) => q.id === id); if (!p || !V.built(id)) continue;
+      if (fallen()) { const x = p.x, y = p.y, img = smallHale(id + "r", { wall: "plank", seed: id.length * 7, ruin: 1 }); out.push({ x, y, kind: id, draw(ctx, ox, oy) { ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1)); } }); continue; }
       const up = V.raising[id] !== undefined ? V.raising[id] : 1, x = p.x, y = p.y;
       const img = id === "clinic" ? smallHale("clinic", { wall: "lauhala", seed: 23, curtain: [230, 230, 220], roofTint: [0.95, 1, 0.9] }) : smallHale("warrior", { wall: "plank", seed: 29, curtain: [180, 30, 30] });
       out.push({ x, y, kind: id, draw(ctx, ox, oy, t) {
@@ -224,6 +255,11 @@
     }
     // the fire everyone gathers at: a ring of stones, logs, flames, sparks rising, a glow on the ground
     const C = V.CAMP;
+    if (fallen()) { // the gorge's lip can't be walked into (a ring of boxes round it, open at the steps)
+      const G2 = V.GORGE; for (let k = 0; k < 28; k++) { const a = k / 28 * TAU, x = G2.x + Math.cos(a) * G2.rx * 0.82, y = G2.y + Math.sin(a) * G2.ry * 0.82; if (Math.hypot(x - G2.steps.x, y - G2.steps.y) < 40) continue; out.push({ x, y, box: [x - G2.rx * 0.22, y - G2.ry * 0.22, x + G2.rx * 0.22, y + G2.ry * 0.22], draw() {} }); }
+      out.push({ x: G2.x, y: G2.y, box: [G2.x - G2.rx * 0.7, G2.y - G2.ry * 0.7, G2.x + G2.rx * 0.7, G2.y + G2.ry * 0.7], draw() {} });
+      return out;
+    }
     out.push({ x: C.x, y: C.y, kind: "camp", draw(ctx, ox, oy, t) {
       const X = Math.round(C.x - ox), Y = Math.round(C.y - oy);
       ctx.fillStyle = "rgba(255,170,80,0.10)"; ctx.beginPath(); ctx.ellipse(X, Y, 34, 14, 0, 0, TAU); ctx.fill();

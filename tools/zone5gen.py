@@ -118,7 +118,7 @@ arenas = [
          seals=[[49.4, 35, 50.4, 39], [71.6, 35, 72.4, 39]],
          waves=[[E('flametiki', 56, 33, tribe=54), E('flametiki', 66, 41, tribe=54), E('firedancer', 61, 37, tribe=54), E('spear', 56, 41, tribe=54), E('spear', 66, 33, tribe=54)],
                 [E('pelican', 61, 33), E('pelican', 61, 41), E('gila', 54, 37), E('magmagecko', 68, 37)]]),
-    dict(title='THE CINDER GATE', sub='The crust will not hold you long', rect=[67, 55, 89, 69], final=1, unlocks='tubes', reward='pololu', fissures=[3],
+    dict(title='THE CINDER GATE', sub='The crust will not hold you long', rect=[67, 55, 89, 69], final=1, unlocks='tubes', reward='pololu', fissures=[3], zoneDone='THE CRUST IS CROSSED', zoneSub='The way up the mountain opens',
          seals=[[66.4, 59, 67.4, 64]],
          waves=[[E('gila', 74, 60), E('gila', 82, 64), E('magmagecko', 78, 58), E('magmagecko', 78, 66)],
                 [E('flametiki', 72, 60, tribe=55), E('flametiki', 84, 60, tribe=55), E('firedancer', 78, 64, tribe=55), E('pelican', 78, 60)],
@@ -168,7 +168,7 @@ arenas = [
          waves=[[E('pelican', 48, 16), E('pelican', 56, 22), E('gargoyle', 52, 19, enter='descend'), E('magmagecko', 46, 22)],
                 [E('gila', 52, 16), E('gila', 52, 22), E('flametiki', 47, 19, tribe=64), E('flametiki', 57, 19, tribe=64)],
                 [E('gargoyle', 48, 22, enter='descend'), E('gargoyle', 56, 16, enter='descend'), E('pelican', 52, 19)]]),
-    dict(title='THE GREAT VENT', sub='The giant Gila monster', rect=[83, 45, 109, 63], final=1, unlocks='ascent', reward='koi', glass=1,
+    dict(title='THE GREAT VENT', sub='The giant Gila monster', rect=[83, 45, 109, 63], final=1, unlocks='ascent', reward='koi', glass=1, zoneDone='THE TUBES ARE CLEAR', zoneSub='The summit waits',
          seals=[[87, 44.4, 93, 45.4]], waves=[[E('gilanui', 96, 54, enter='burst')]]),
 ]
 OUT['tubes'] = dict(title='THE ASH-CHOKED LAVA TUBES', sub='Where the fire drained away', zone=5, level=2, hpMul=2.3, ruins='magma', bg='abyss', cliff=60, wallFace=64, ivy=0, amb='ruins_halls', indoor=1, lava=1, magma='tubes', ash=1,
@@ -218,7 +218,7 @@ arenas = [
          seals=[[27.4, 74, 28.4, 79], [53.6, 74, 54.4, 79]],
          waves=[[E('aqrab', 34, 74), E('aqrab', 48, 78), E('moai', 41, 79), E('pelican', 41, 73)],
                 [E('moai', 33, 79), E('moai', 49, 73), E('aqrab', 41, 76), E('gila', 36, 76), E('gila', 46, 76)]]),
-    dict(title="THE CRATER'S EDGE", sub='Something burns in the fire', rect=[16, 4, 64, 30], final=1, unlocks='labyrinth', reward='rescue:warrior', rescueAt=[70, 30],
+    dict(title="THE CRATER'S EDGE", sub='Something burns in the fire', rect=[16, 4, 64, 30], final=1, unlocks='labyrinth', reward='rescue:warrior', rescueAt=[70, 29.4], cine='summit', zoneDone='THE MOUNTAIN IS CLIMBED', zoneSub='But the fire is lit',
          seals=[[19, 30.4, 25, 31.4]], waves=[[E('phoenix', 40, 12, enter='descend')]]),
 ]
 OUT['ascent'] = dict(title='THE VOLCANIC ASCENT', sub='Up to the crater', zone=5, level=3, hpMul=2.4, ruins='magma', bg='valley', cliff=120, wallFace=48, ivy=0, amb='highlands', indoor=0, lava=1, magma='ascent', wind=1,

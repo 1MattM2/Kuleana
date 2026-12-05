@@ -830,7 +830,7 @@
       return false;
     }
     for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (World.solidAt(px, py)) return true;
-    for (const b of Props.colliders) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
+    for (const b of Props.colliders) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3] && !(window.Village && Village.burnt((b[0] + b[2]) / 2, b[3]))) return true;
     for (const b of Forge.islandColliders()) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
     if (window.Village) for (const b of Village.colliders()) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
     return false;
@@ -988,6 +988,7 @@
         Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
         Level.prev = fade.to;
         banner = { title: L.def.title, sub: L.def.sub, t0: time + 0.3 };
+        if (window.Caches) Caches.place(L);
         if (window.Companions && !L.def.dojo && fade.to !== "sanctum") { Companions.enter(L); compEnter = { name: fade.to, clears: (Gear.state().clears[fade.to] || 0) }; applyGear(); }
       } else if (fade.to === "forge") {
         scene = "forge"; player.x = Forge.ENTRY.x; player.y = Forge.ENTRY.y; player.dir = "up";
@@ -1870,12 +1871,15 @@
     let ctx = actx;
     ctx.drawImage(World.ground, ox, oy, LW, LH, 0, 0, LW, LH);
     Water.render(ctx, ox, oy, LW, LH, t);
+    if (window.Village && Village.drawGround) Village.drawGround(ctx, ox, oy, LW, LH, t);
     drawBridges(ctx, ox, oy);
     Combat.drawGround(ctx, ox, oy);
 
     const vis = [];
     const pad = 140;
+    const burnt = window.Village && Village.burnt;
     for (const o of Props.objects.concat(Forge.islandObjects(), beach.filter((b) => !b.got).map((b) => ({ x: b.x, y: b.y, shell: b })))) {
+      if (burnt && o.kind !== "temple" && Village.burnt(o.x, o.y)) continue;
       if (o.x < ox - pad || o.x > ox + LW + pad || o.y < oy - 20 || o.y > oy + LH + 160) continue;
       vis.push(o);
     }
@@ -2031,7 +2035,7 @@
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
-        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); }
+        else { const others = matesHere(), cp = window.Companions && Companions.proxy(); Enemies.update(gdt, time, player, Level.cur, levelApi, cp ? others.concat([cp]) : others); Level.update(gdt, time, player, levelApi, others); if (window.Companions) Companions.tick(gdt, time, Level.cur); if (window.Caches) Caches.update(gdt, time, player); }
         if (Level.cur.banner) { banner = { title: Level.cur.banner.title, sub: Level.cur.banner.sub || "", t0: time }; if (window.Net && Net.isHost()) Net.send({ t: "banner", title: banner.title, sub: banner.sub }); Level.cur.banner = null; }
       }
     }
@@ -2141,6 +2145,7 @@
     if (window.Cine) for (const o of Cine.drawables(sc)) out.push(o);
     if (window.Village) for (const o of Village.drawables(sc)) out.push(o);
     if (window.Companions) for (const o of Companions.drawables(sc)) out.push(o);
+    if (window.Caches) for (const o of Caches.drawables(sc)) out.push(o);
     return out;
   }
   const hudHidden = () => !!(window.Cine && Cine.active && Cine.hideHud);
