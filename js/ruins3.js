@@ -908,8 +908,9 @@
   };
 
   // ================================================================== the life of the level
-  R3.update = function (L, dt, t) {
+  R3.update = function (L, dt, t, heroes, api) {
     const R = L.r3; if (!R) return;
+    const KU = R3.KIND && R3.KIND[L.def.ruins]; if (KU && KU.update) KU.update(L, dt, t, heroes || [], api || {});
     if (!L.r3life) initLife(L);
     const Lf = L.r3life;
     for (const d of Lf.devils) {

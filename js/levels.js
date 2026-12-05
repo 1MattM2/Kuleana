@@ -710,7 +710,8 @@
           out[li] = c; continue;
         }
         // ---- walkable ground
-        if (t === WOOD) {
+        if (R3 && def.ruins === "magma" && t !== STAIR) c = R3.floorAt(t, x, y, i);   // the volcano paints all its own ground (js/magma.js)
+        else if (t === WOOD) {
           // koa planks, as in Hale Koa: staggered joints, grain, a lit edge, a knot here and there
           const row = y >> 3, ly = y & 7, off = (row * 37) % 60, px2 = x + off, seg = Math.floor(px2 / 52), lx = px2 - seg * 52;
           const PLK = [pk(90, 50, 32), pk(108, 60, 36), pk(122, 70, 40), pk(134, 80, 46)];
@@ -1171,7 +1172,7 @@
   // wading: medium water slows anyone on foot
   // a hall of Hale Koa that the fountains have flooded counts as water (js/dojowing.js runs the flood)
   const floodAt = (x, y) => { const Fs = Level.cur && Level.cur.floods; if (!Fs) return 0; for (const F of Fs) { if (F.level < 0.55) continue; const [x0, y0, x1, y1] = F.rect; if (x < x0 || y < y0 || x > x1 || y > y1 || !walk(tAt(x, y))) continue; return Math.min(x - x0, x1 - x, y - y0, y1 - y) > 70 ? MED : SHAL; } return 0; };
-  Level.slowAt = (x, y) => { const f = floodAt(x, y); if (f) return f === MED ? 0.8 : 0.93; const v = tAt(x, y); return v === MED ? 0.62 : v === SHAL ? 0.93 : 1; };
+  Level.slowAt = (x, y) => { if (Level.cur && Level.cur.def.lava) return 1; const f = floodAt(x, y); if (f) return f === MED ? 0.8 : 0.93; const v = tAt(x, y); return v === MED ? 0.62 : v === SHAL ? 0.93 : 1; };
   Level.waterAt = (x, y) => floodAt(x, y) || (isWet(tAt(x, y)) ? tAt(x, y) : 0);
 
   // ------------------------------------------------------------------ co-op scaling

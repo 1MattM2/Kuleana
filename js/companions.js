@@ -116,7 +116,7 @@
     return true;
   };
   function startRoll(f, a) { f.rolling = true; f.rollT = 0; f.rollA = a; }
-  function blockedAt(x, y) { return Level.solidAt(x - 5, y - 4) || Level.solidAt(x + 5, y - 4) || Level.solidAt(x - 5, y + 1) || Level.solidAt(x + 5, y + 1); }
+  function blockedAt(x, y) { return Level.solidAt(x - 5, y - 4) || Level.solidAt(x + 5, y - 4) || Level.solidAt(x - 5, y + 1) || Level.solidAt(x + 5, y + 1) || (Level.cur && Level.cur.def.lava && Level.waterAt(x, y) >= 12); }
   function step(f, dx, dy) { let m = false; if (!blockedAt(f.x + dx, f.y)) { f.x += dx; m = true; } if (!blockedAt(f.x, f.y + dy)) { f.y += dy; m = true; } return m; }
   function moveToward(f, x, y, sp, dt) { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy); if (d < 2) { f.moving = false; return d; } const s = Math.min(d, sp * dt); f.moving = step(f, dx / d * s, dy / d * s); if (f.moving) { f.walkPh += dt * sp * 0.09; f.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; } return d; }
   // ---- choosing a creature to fight, by their way

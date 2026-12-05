@@ -1595,7 +1595,7 @@
     if (Combat.momTier() >= 2 && Math.random() < 0.35) Combat.addPart({ x: player.x + (Math.random() - 0.5) * 12, y: player.y - Math.random() * 24, vx: 0, vy: -30, g: -10, life: 0.6, col: Combat.weapons[Combat.cur].col, size: 1, kind: "ember", glow: true });
   }
   // how much of a hero is under water (pixels cut from the bottom of the sprite)
-  const wadeCut = (q) => { if (scene !== "level" || !Level.waterAt || Level.cur.def.underwater) return 0; const w = Level.waterAt(q.x, q.y); return w === 12 ? 8 : w === 11 ? 3 : 0; };
+  const wadeCut = (q) => { if (scene !== "level" || !Level.waterAt || Level.cur.def.underwater || Level.cur.def.lava) return 0; const w = Level.waterAt(q.x, q.y); return w === 12 ? 8 : w === 11 ? 3 : 0; };
   function ripples(c, x, y, u, t, cut) {
     const rr = 9 + (cut > 4 ? 2 : 0);
     for (let k = 0; k < 2; k++) {

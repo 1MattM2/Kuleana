@@ -1,0 +1,326 @@
+// Section 5, the volcano (R3.KIND.magma), painted from the user's own sheets (js/magmaart.js, cut by
+// tools/magmagen.py): basalt ground strewn with stones, the hexagonal tops of basalt columns, cooled crust,
+// crust with lava at its edge, a lava field with crust plates floating on it, cave walls of fractured rock;
+// columns, clusters, spires, boulders and scree for props.
+// The fire lives: lava breathes and bubbles and its crust plates drift; it lights everything near it red.
+// The hazards, each shown before it hurts:
+//   lava       standing in it burns (a roll carries you over a channel unharmed); slag burns slowly
+//   fissures   veins in the rock flare white-orange, then split open into a lane of fire for a few breaths
+//   crust      the dark crust cracks under your weight (its cracks glow), sinks into the fire, cools again
+//   ash        drafts sweep banks of ash through the tubes: the dark closes in except near the glow
+//   glass      a roar shakes the ceiling: dust falls on the marked spots, then stalactites of black glass,
+//              which stand where they fell for a while (cover, and in the way)
+//   rockfall   boulders tumble down the slope from above (their dust and their shadow come first)
+//   the summit near the crater: lava bombs, the wind pushing you off your line
+(function () {
+  const R3 = window.Ruins3, T = 32, H2 = K.hash2, B = (x, y) => PAL.bayer(x, y), TAU = Math.PI * 2;
+  const pk = (r, g, b) => (255 << 24) | ((Math.max(0, Math.min(255, b)) | 0) << 16) | ((Math.max(0, Math.min(255, g)) | 0) << 8) | (Math.max(0, Math.min(255, r)) | 0);
+  const shade = (v, f) => pk((v & 255) * f, ((v >>> 8) & 255) * f, ((v >>> 16) & 255) * f);
+  const mixc = (c, r2, g2, b2, a) => { const r = c & 255, g = (c >>> 8) & 255, b = (c >>> 16) & 255; return pk(r + (r2 - r) * a, g + (g2 - g) * a, b + (b2 - b) * a); };
+  const LAVA = ["#3a0806", "#7a1a0a", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0"];
+  let TX = null;
+  function art() {
+    if (TX) return TX;
+    const A = window.MAGMA_ART, AL = A.ALPHA; TX = {};
+    for (const n in A) { if (n === "ALPHA") continue; const d = A[n], o = new Uint32Array(d.w * d.h); for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { const ch = d.rows[y][x]; if (ch === ".") continue; const q = d.pal[AL.indexOf(ch)]; o[y * d.w + x] = pk(q[0], q[1], q[2]); } TX[n] = { w: d.w, h: d.h, d: o }; }
+    return TX;
+  }
+  const tex = (t, x, y, fx, fy) => { const xx = ((x % t.w) + t.w) % t.w, yy = ((y % t.h) + t.h) % t.h; return t.d[(fy ? t.h - 1 - yy : yy) * t.w + (fx ? t.w - 1 - xx : xx)]; };
+  const W_ = (at, x, y) => Level.T_.isWet(at(x, y));
+  // how far into the fire a point is (negative: how far from it), ragged along its shore
+  function fireField(x, y, at) {
+    const wet = W_(at, x, y); let d = 12;
+    for (let r = 2; r <= 12; r += 2) if (W_(at, x + r, y) !== wet || W_(at, x - r, y) !== wet || W_(at, x, y + r) !== wet || W_(at, x, y - r) !== wet || W_(at, x + r * 0.7, y + r * 0.7) !== wet || W_(at, x - r * 0.7, y - r * 0.7) !== wet) { d = r; break; }
+    return (wet ? d : -d) + (K.noise(x / 9 + 7, y / 9) - 0.5) * 8;
+  }
+  // the fire itself, painted as the sheet's lava tile is: plates of dark crust drifting on it, glowing seams
+  // between them that widen into open fire; slag (the shallows) mostly crusted, dull
+  const LV = [[34, 10, 8], [62, 20, 12], [92, 34, 18], [150, 46, 14], [214, 86, 22], [244, 146, 44], [255, 206, 96], [255, 240, 180]];
+  function worley(x, y, s) {
+    const gx = Math.floor(x / s), gy = Math.floor(y / s); let f1 = 1e9, f2 = 1e9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + H2(gx + i, gy + j, 41)) * s, cy = (gy + j + H2(gx + i, gy + j, 42)) * s, d = Math.hypot(x - cx, y - cy); if (d < f1) { f2 = f1; f1 = d; id = (gx + i) * 7919 + (gy + j); } else if (d < f2) f2 = d; }
+    return [f1, f2, id];
+  }
+  function lavaAt(t, f, x, y) {
+    const wx = x + (K.noise(x / 23, y / 23) - 0.5) * 10, wy = y + (K.noise(x / 23 + 5, y / 23) - 0.5) * 10;
+    const [f1, f2, id] = worley(wx, wy, 13), seam = f2 - f1, open = K.fbm(x / 70 + 3, y / 70, 3) + (f > 6 ? 0.08 : 0) - (t === 11 ? 0.3 : 0);
+    let k;
+    if (open > 0.54) { const m = K.noise(x / 6, y / 6) + B(x, y) * 0.15; k = m > 0.62 ? 7 : m > 0.42 ? 6 : 5; }        // open fire
+    else if (seam < 2) k = 6;                                                                                         // a seam, white-hot
+    else if (seam < 4.2) k = seam < 3 ? 5 : 4;                                                                      // its glowing edge
+    else { const lit = (f1 < 4 ? 0 : 1) + (H2(id, 3, 9) > 0.5 ? 1 : 0) + B(x, y) * 0.6; k = lit > 1.7 ? 2 : lit > 0.9 ? 1 : 0; if (open > 0.52 && seam < 5) k = 3; }   // a plate of crust
+    if (f < 4) k = Math.min(k, f < 2 ? 1 : 3);                                                                     // crusted at the shore (slag)                                                                                   // crusted at the rim
+    const c = LV[k]; return pk(c[0], c[1], c[2]);
+  }
+  function floorAt(R, t, x, y, at) {
+    const X = art(), cx = Math.floor(x / T), cy = Math.floor(y / T), fx = H2(cx, cy, 51) > 0.5, fy = H2(cx, cy, 52) > 0.5;
+    const ff = fireField(x, y, at);
+    if (ff > 0) return lavaAt(t, ff, x, y);
+    let c;
+    if (t === 15) {                                                                          // cooling crust: plates, their seams still warm
+      const wx = x + (K.noise(x / 17, y / 17) - 0.5) * 8, wy = y + (K.noise(x / 17 + 9, y / 17) - 0.5) * 8, [f1, f2, id] = worley(wx, wy, 10), seam = f2 - f1, lit = (f1 < 3 ? 0 : 1) + (H2(id, 5, 9) > 0.5 ? 1 : 0) + B(x, y) * 0.6;
+      const CR = [[30, 20, 18], [48, 32, 28], [66, 46, 40], [88, 62, 50]];
+      const q = seam < 1.4 ? null : CR[lit > 1.7 ? 3 : lit > 0.9 ? 2 : 1]; c = q ? pk(q[0], q[1], q[2]) : (K.noise(x / 9, y / 9) > 0.55 ? pk(170, 60, 22) : pk(90, 30, 16));
+    }
+    else if (t === 14) c = shade(tex(X.hex, x, y, fx, false) || pk(40, 40, 46), 1.3);       // column tops
+    else { c = tex(X.basalt, x + (H2(cx, cy, 53) * 30 | 0), y, fx, fy) || pk(34, 34, 40); c = shade(c, 1.35); if (t === 18) { const a = K.fbm(x / 22, y / 22, 3) + B(x, y) * 0.1; c = mixc(c, 120, 112, 108, a > 0.55 ? 0.55 : a > 0.45 ? 0.32 : 0.15); } }
+    // the shore: crust with lava at its edge (the sheet's own edge tile), then scorched stone
+    if (ff > -4) { const e = tex(X.crustedge, x, y, fx, fy); if (e) c = mixc(e, 255, 120, 40, 0.12); }
+    else if (ff > -9) c = mixc(c, 90, 30, 18, 0.25);
+    if (at(x, y - 1) === 1 || at(x, y - 3) === 1) c = shade(c, 0.55);
+    return c;
+  }
+  function wallAt(R, x, y, d, F, at) {
+    if (d <= F && at(x, y + d) !== 0) {
+      if (d <= 1) return pk(10, 8, 10);
+      const X = art(), top = F - d, run = Math.floor(x / 32), W2 = H2(run, 2, 71) > 0.5 ? X.wall0 : X.wall1;
+      let c = tex(W2, x, Math.round(top * (W2.h / F)), H2(run, 3, 72) > 0.5, false) || pk(30, 30, 36);
+      if (d < 8) c = shade(c, 0.6 + d * 0.05);
+      const [L1, T1] = R.lightAt ? R.lightAt(x, y + d) : [1, 0]; return light(c, L1, T1, x, y, R);
+    }
+    if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return pk(58, 50, 52);
+    // the top of the rock: dark, ash on it, a few cinders
+    const a = K.noise(x / 7, y / 7) + B(x, y) * 0.3; return H2(x >> 2, y >> 2, 3) > 0.992 ? pk(120, 44, 20) : a > 0.72 ? pk(36, 32, 36) : a > 0.45 ? pk(24, 22, 26) : pk(16, 14, 18);
+  }
+  // the light: the dark of the mountain, warmed red-orange by the fire
+  function light(c, L1, T1, x, y, R) { const l = Math.min(1.25, (R && R.def && !R.def.indoor ? 0.78 : 0.5) + L1 * 0.7) + B(x, y) * 0.05; let o = shade(c, l); if (T1 > 0.05) o = mixc(o, 255, 110, 40, Math.min(0.3, T1 * 0.35)); return o; }
+  R3.KIND = R3.KIND || {};
+  const K5 = (R3.KIND.magma = {
+    floor(R, t, x, y, at) { return floorAt(R, t, x, y, at); },
+    overlay(R, c, t, x, y, at) { if (fireField(x, y, at) > 0) return floorAt(R, t, x, y, at); const [L1, T1] = R.lightAt ? R.lightAt(x, y) : [1, 0]; return light(floorAt(R, t, x, y, at), L1, T1, x, y, R); },
+    wall(R, x, y, d, F, at) { return wallAt(R, x, y, d, F, at); },
+    void(R, x, y, k) { const f = Math.max(0, 1 - k / 40); return pk(60 * f + 6, 14 * f + 4, 8 * f + 6); },
+    lights(add, def, tm, T2) {
+      // every patch of fire lights the stone round it (one light to a few tiles of it)
+      for (let ty = 0; ty < tm.th; ty += 2) for (let tx = 0; tx < tm.tw; tx += 2) { const v = tm.at(tx, ty); if (v >= 11 && v <= 13) add(tx * T2 + T2, ty * T2 + T2, v === 11 ? 70 : 110, v === 11 ? 0.45 : 0.8, 1); }
+      for (const p of def.props) { if (p.k === "mlantern") add(p.x * T2, p.y * T2 - 10, 120, 0.9, 1); if (p.k === "mskylight") add(p.x * T2, p.y * T2, 150, 0.9, 0); if (p.k === "mlavafall") add(p.x * T2, p.y * T2 + 40, 140, 1, 1); }
+    },
+    ground(ctx, L, ox, oy, LW, LH, t) { drawLive(ctx, L, ox, oy, LW, LH, t); },
+    air(ctx, L, ox, oy, t, LW, LH) { drawAir(ctx, L, ox, oy, t, LW, LH); },
+    update(L, dt, t, heroes, api) { updateHazards(L, dt, t, heroes, api); },
+  });
+  const lightHere = (L, x, y) => (L.r3 && L.r3.lightAt ? L.r3.lightAt(x, y)[0] : 1);
+
+  // ================================================================== the fire, alive (each frame, in view)
+  function drawLive(ctx, L, ox, oy, LW, LH, t) {
+    const tm = L.r3 && L.r3.tm; if (!tm) return;
+    const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T), x1 = Math.ceil((ox + LW) / T), y1 = Math.ceil((oy + LH) / T);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      const v = tm.at(tx, ty); if (v < 11 || v > 13) continue;
+      const bx = tx * T - ox, by = ty * T - oy, h = H2(tx, ty, 7);
+      // the slow breathing of the heat: bright seams drifting, a plate of crust sliding
+      const ph = (t * (v === 11 ? 0.08 : 0.15) + h) % 1;
+      ctx.fillStyle = v === 11 ? "rgba(255,140,40,0.18)" : "rgba(255,200,90,0.28)"; ctx.fillRect(Math.round(bx + ph * T), Math.round(by + h * T), 4, 1);
+      if (v !== 11) { const px = bx + ((t * 4 + h * 40) % T), py = by + ((h * 97) % T); ctx.fillStyle = "rgba(40,14,10,0.55)"; ctx.fillRect(Math.round(px), Math.round(py), 5, 3); ctx.fillStyle = "rgba(255,180,70,0.5)"; ctx.fillRect(Math.round(px), Math.round(py + 3), 5, 1); }
+      // a bubble that swells and pops (a ring of spatter)
+      const bp = (t * 0.45 + h * 5) % 5; if (bp < 0.6) { const r = bp < 0.4 ? 1 + bp * 6 : 0, cxp = bx + 8 + h * 16, cyp = by + 8 + ((h * 53) % 16); if (r) { ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(Math.round(cxp), Math.round(cyp), r, 0, TAU); ctx.fill(); ctx.fillStyle = "#c8400e"; ctx.fillRect(Math.round(cxp - r), Math.round(cyp + r - 1), Math.round(r * 2), 1); } else { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; ctx.fillStyle = "#ffc04a"; ctx.fillRect(Math.round(cxp + Math.cos(a) * 4), Math.round(cyp + Math.sin(a) * 3 - 2), 1, 1); } } }
+    }
+    // the crust that has cracked under someone: its cracks, then the fire where it sank, then cooling
+    if (L.crust) for (const c of L.crust.values()) drawCrust(ctx, c, ox, oy, t);
+    // the fissures
+    for (const f of L.fiss || []) drawFissure(ctx, f, ox, oy, t);
+  }
+  // ================================================================== hazards (host)
+  function initHaz(L) {
+    const def = L.def, H = (L.haz = { burnT: {}, ashT: 14 + Math.random() * 6, ash: 0, ashOn: 0, ashDir: 1, glassT: 6, rockT: 5, bombT: 5, windT: 8, wind: 0, windDir: 1 });
+    L.crust = new Map();
+    L.fiss = (def.fissures || []).map((pts, i) => ({ pts: pts.map(([x, y]) => [x * T, y * T]), ph: i * 2.3, period: 7.5 + (i % 3) * 0.8, open: 0, warn: 0, i }));
+    L.tempSolids = [];
+    return H;
+  }
+  const keyOf = (q) => (q.isRemote ? "r" + q.slot : "l");
+  function updateHazards(L, dt, t, heroes, api) {
+    const H = L.haz || initHaz(L), def = L.def, tm = L.r3 && L.r3.tm;
+    // lava and slag burn whoever stands in them (not mid-roll)
+    for (const q of heroes) {
+      if (q.dead || q.rolling) continue;
+      const v = Level.waterAt(q.x, q.y), sunk = crustAt(L, q.x, q.y), k = keyOf(q);
+      if (!v && !sunk) continue;
+      const every = v === 11 ? 1.0 : 0.6;
+      if (t - (H.burnT[k] ?? -9) > every) { H.burnT[k] = t; if (q._api ? q._api.hurt(1, q.x, q.y + 6, "flames") : api.hurt(1, q.x, q.y + 6, "flames")) for (let j = 0; j < 6; j++) Combat.addPart({ x: q.x + (Math.random() - 0.5) * 10, y: q.y - 2, vx: (Math.random() - 0.5) * 30, vy: -40 - Math.random() * 40, g: -20, life: 0.5, col: j % 2 ? "#ffc04a" : "#f07a1e", size: 1, kind: "ember", glow: true }); }
+    }
+    // unstable crust: it starts to crack the moment someone stands on it
+    if (tm) for (const q of heroes) {
+      if (q.dead) continue; const tx = Math.floor(q.x / T), ty = Math.floor(q.y / T); if (tm.at(tx, ty) !== 15) continue;
+      const key = tx + "," + ty; if (!L.crust.has(key)) { L.crust.set(key, { tx, ty, t: 0 }); api.sfx && api.sfx("stoneGrind"); }
+    }
+    for (const [k, c] of L.crust) { c.t += dt; if (c.t > 10) L.crust.delete(k); }
+    // fissures cycle (only where they're in a fight, or near someone)
+    for (const f of L.fiss) {
+      const near = heroes.some((q) => !q.dead && f.pts.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 260)); if (!near) { f.open = 0; f.warn = 0; continue; }
+      f.ph += dt; const u = (f.ph % f.period) / f.period, w0 = 0.55, w1 = 0.72, o1 = 0.95;
+      f.warn = u > w0 && u < w1 ? (u - w0) / (w1 - w0) : 0; f.open = u >= w1 && u < o1 ? Math.min(1, (u - w1) / 0.05, (o1 - u) / 0.05) : 0;
+      if (f.warn > 0 && !f.warned) { f.warned = 1; api.sfx && api.sfx("inhale"); }
+      if (u < w0) f.warned = 0;
+      if (f.open > 0.5) for (const q of heroes) { if (q.dead || q.rolling) continue; const d = distPoly(f.pts, q.x, q.y), k = "f" + f.i + keyOf(q); if (d < 20 && t - (H.burnT[k] ?? -9) > 0.7) { H.burnT[k] = t; (q._api || { hurt: api.hurt }).hurt(2, q.x, q.y, "flames"); } }
+    }
+    const P = heroes[0];
+    // the tubes: drafts of ash
+    if (def.ash) {
+      H.ashT -= dt;
+      if (H.ashT <= 0 && !H.ashOn) { H.ashOn = 1; H.ashPh = 0; H.ashDir = Math.random() < 0.5 ? 1 : -1; api.sfx && api.sfx("whoosh"); }
+      if (H.ashOn) { H.ashPh += dt; H.ash = H.ashPh < 1.8 ? 0 : H.ashPh < 3 ? (H.ashPh - 1.8) / 1.2 : H.ashPh < 7 ? 1 : Math.max(0, 1 - (H.ashPh - 7) / 2); if (H.ashPh > 9) { H.ashOn = 0; H.ash = 0; H.ashT = 16 + Math.random() * 8; } }
+    }
+    // the tubes: stalactites of glass, now and then over you (and whenever a great beast roars)
+    if (def.magma === "tubes" && P) {
+      H.glassT -= dt; const roar = L.quakeT && t - L.quakeT < 0.1;
+      if (H.glassT <= 0 || roar) { H.glassT = 7 + Math.random() * 6; const n = roar ? 5 : 2; for (let k = 0; k < n; k++) { const a = Math.random() * TAU, r = 20 + Math.random() * 90, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r * 0.7; if (!Level.solidAt(x, y) && !Level.waterAt(x, y)) L.fx.push({ kind: "stalactite", x, y, t: -k * 0.25, dur: 1.4, dmg: 2 }); } }
+    }
+    for (const s of L.tempSolids) s.life -= dt;
+    if (L.tempSolids.some((s) => s.life <= 0)) { const gone = L.tempSolids.filter((s) => s.life <= 0); L.solids = L.solids.filter((b) => !gone.some((s) => s.box === b)); L.tempSolids = L.tempSolids.filter((s) => s.life > 0); }
+    // the ascent: boulders tumbling down; near the top, lava bombs and the wind
+    if (def.magma === "ascent" && P) {
+      const high = Math.max(0, Math.min(1, 1 - P.y / (L.H * 0.85)));
+      H.rockT -= dt * (0.6 + high);
+      if (H.rockT <= 0) { H.rockT = 5 + Math.random() * 4; const x = P.x + (Math.random() - 0.5) * 160, y = P.y - 200; L.fx.push({ kind: "rockfall", x, y, x2: x + (Math.random() - 0.5) * 60, y2: P.y + 120, t: -1.2, dur: 3.2, dmg: 2, R: 9 }); api.sfx && api.sfx("stoneGrind"); }
+      if (high > 0.55) { H.bombT -= dt * (0.5 + high * 1.5); if (H.bombT <= 0) { H.bombT = 3 + Math.random() * 2; for (let k = 0; k < 1 + (high > 0.8 ? 1 : 0); k++) { const x = P.x + (Math.random() - 0.5) * 160, y = P.y + (Math.random() - 0.5) * 100; if (!Level.solidAt(x, y)) L.fx.push({ kind: "lavabomb", x, y, t: -1.1 - k * 0.4, dur: 1.8, dmg: 2, R: 16 }); } } }
+      H.windT -= dt; if (H.windT <= 0 && high > 0.4) { H.windT = 6 + Math.random() * 5; H.windDir = Math.random() < 0.5 ? 1 : -1; H.windOn = 2.4; api.sfx && api.sfx("whoosh"); }
+      if (H.windOn > 0) { H.windOn -= dt; H.wind = Math.min(1, H.windOn) * high; if (!P.isRemote && !P.dead) { const nx = P.x + H.windDir * 34 * H.wind * dt; if (!Level.solidAt(nx, P.y)) P.x = nx; } } else H.wind = 0;
+      // the hollow behind the cascade: when the crater's fight is won, its fall cools to stone
+      if (!H.hollowOpen && L.arenas.some((a) => a.final && a.state === "done")) { H.hollowOpen = 1; L.solids = L.solids.filter((b) => !b.hollow); api.sfx && api.sfx("stone"); }
+    }
+  }
+  function crustAt(L, x, y) { if (!L.crust) return false; const c = L.crust.get(Math.floor(x / T) + "," + Math.floor(y / T)); return !!(c && c.t > 0.9 && c.t < 7.5); }
+  function distPoly(pts, x, y) { let d = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1; let u = ((x - ax) * dx + (y - ay) * dy) / l; u = Math.max(0, Math.min(1, u)); d = Math.min(d, Math.hypot(ax + dx * u - x, ay + dy * u - y)); } return d; }
+  // ---- drawing the hazards
+  function drawCrust(ctx, c, ox, oy, t) {
+    const X = c.tx * T - ox, Y = c.ty * T - oy;
+    if (c.t < 0.9) { // cracks spreading, glowing hotter, flecks jumping up
+      const u = c.t / 0.9; for (let k = 0; k < 6; k++) { let x = X + 16, y = Y + 16, a = k / 6 * TAU + H2(c.tx, c.ty, k) ; for (let s = 0; s < 14 * u; s++) { a += (H2(k, s, c.tx) - 0.5) * 0.8; x += Math.cos(a) * 1.2; y += Math.sin(a) * 1.2; ctx.fillStyle = u > 0.6 ? "#ffe08a" : "#f07a1e"; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); } }
+      return;
+    }
+    if (c.t < 7.5) { // sunk: the fire showing through, plates of crust sinking
+      const s = Math.min(1, (c.t - 0.9) / 0.4), cool = c.t > 6 ? (c.t - 6) / 1.5 : 0;
+      for (let y = 2; y < 30; y += 2) for (let x = 2; x < 30; x += 2) { if (H2(x + c.tx * 31, y + c.ty * 17, 5) > s) continue; const v = K.noise((X + x) / 6 + t * 0.6, (Y + y) / 6); ctx.fillStyle = cool > 0.5 ? "#4a1208" : v > 0.6 ? "#ffc04a" : v > 0.4 ? "#f07a1e" : "#c8400e"; ctx.fillRect(Math.round(X + x), Math.round(Y + y), 2, 2); }
+      return;
+    }
+    // cooling: a dark red sheen fading
+    const u = (c.t - 7.5) / 2.5; ctx.fillStyle = `rgba(120,30,10,${0.5 * (1 - u)})`; ctx.fillRect(Math.round(X + 2), Math.round(Y + 2), 28, 28);
+  }
+  function drawFissure(ctx, f, ox, oy, t) {
+    // the vein: a thin glowing crack always; flaring white along its length before it opens; then a lane of fire
+    const w = f.open > 0 ? 3 + f.open * 9 : 1;
+    for (let i = 0; i < f.pts.length - 1; i++) {
+      const [ax, ay] = f.pts[i], [bx, by] = f.pts[i + 1], L2 = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L2, ny = (bx - ax) / L2;
+      for (let s = 0; s < L2; s += 1.5) {
+        const x = ax + (bx - ax) * s / L2, y = ay + (by - ay) * s / L2, jag = (K.noise(x / 9, y / 9) - 0.5) * 4;
+        if (f.open > 0) { for (let o = -w; o <= w; o += 1.5) { const g2 = Math.abs(o) / w, v = K.noise((x + o) / 5 + t * 0.8, y / 5); ctx.fillStyle = g2 > 0.85 ? "#3a0806" : v > 0.6 ? "#fff2b0" : v > 0.45 ? "#ffc04a" : "#f07a1e"; ctx.fillRect(Math.round(x + nx * (o + jag) - ox), Math.round(y + ny * (o + jag) - oy), 2, 2); } if (Math.random() < 0.02) Combat.addPart({ x: x + nx * jag, y, vx: (Math.random() - 0.5) * 20, vy: -40 - Math.random() * 50, g: -10, life: 0.7, col: "#ffc04a", size: 1, kind: "ember", glow: true }); }
+        else { const fl = f.warn > 0 ? f.warn : 0, hot = fl > 0 && ((s / 6 + t * 30) % 1) < 0.5 + fl * 0.5; ctx.fillStyle = fl > 0.6 ? (hot ? "#ffffff" : "#ffe08a") : fl > 0 ? (hot ? "#ffc04a" : "#f07a1e") : "#7a1a0a"; ctx.fillRect(Math.round(x + nx * jag - ox), Math.round(y + ny * jag - oy), fl > 0.5 ? 2 : 1, 1); }
+      }
+    }
+  }
+  // ---- the air: embers rising, the heat; the ash closing in (holes of sight round the glow); the wind's streaks
+  let ashCv = null, ashCx = null;
+  function drawAir(ctx, L, ox, oy, t, LW, LH) {
+    for (let k = 0; k < 14; k++) { const ph = (t * 0.12 + H2(k, 1, 5)) % 1, x = (H2(k, 2, 5) * LW + Math.sin(ph * 6 + k) * 10 + t * 4) % LW, y = LH - ph * LH * 1.2; ctx.fillStyle = ph < 0.6 ? "rgba(255,190,90,0.8)" : "rgba(255,120,50,0.5)"; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    const H = L.haz; if (!H) return;
+    if (H.ash > 0.01 || (H.ashOn && H.ashPh < 1.8)) {
+      // the warning: embers swirling in on the draft
+      if (H.ashOn && H.ashPh < 1.8) for (let k = 0; k < 30; k++) { const u = (H.ashPh * 0.8 + k / 30) % 1, x = H.ashDir > 0 ? u * LW : LW - u * LW, y = (H2(k, 3, 8) * LH + Math.sin(u * 9 + k) * 12); ctx.fillStyle = k % 3 ? "#ffb060" : "#d0c8c0"; ctx.fillRect(Math.round(x), Math.round(y), 2, 1); }
+      if (H.ash > 0.01) {
+        if (!ashCv || ashCv.width !== LW || ashCv.height !== LH) [ashCv, ashCx] = K.canvas(LW, LH);
+        const c = ashCx; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, LW, LH);
+        c.fillStyle = `rgba(40,36,38,${0.86 * H.ash})`; c.fillRect(0, 0, LW, LH);
+        // the ash's texture, drifting with the draft
+        for (let k = 0; k < 60; k++) { const x = ((H2(k, 1, 3) * LW + t * 60 * H.ashDir) % LW + LW) % LW, y = H2(k, 2, 3) * LH; c.fillStyle = `rgba(120,112,110,${0.35 * H.ash})`; c.fillRect(Math.round(x), Math.round(y), 14, 2); }
+        // sight near the glow: the lava, the slag, the lanterns, and a little round you
+        c.globalCompositeOperation = "destination-out";
+        const hole = (x, y, r) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gr; c.fillRect(x - r, y - r, r * 2, r * 2); };
+        const P = window.__G && __G.player; if (P) hole(P.x - ox, P.y - oy - 10, 58);
+        for (const p of L.def.props) if (p.k === "mlantern") hole(p.x * T - ox, p.y * T - oy, 110);
+        const tm = L.r3.tm, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
+        for (let ty = y0; ty < y0 + LH / T + 2; ty++) for (let tx = x0; tx < x0 + LW / T + 2; tx++) { const v = tm.at(tx, ty); if (v >= 11 && v <= 13 && (tx + ty) % 2 === 0) hole(tx * T + 16 - ox, ty * T + 16 - oy, 64); }
+        c.globalCompositeOperation = "source-over";
+        ctx.drawImage(ashCv, 0, 0);
+      }
+    }
+    if (H.wind > 0.05) for (let k = 0; k < 24; k++) { const u = (t * 1.6 + k / 24) % 1, x = H.windDir > 0 ? u * LW : LW - u * LW, y = H2(k, 9, 3) * LH; ctx.fillStyle = `rgba(220,210,200,${0.45 * H.wind})`; ctx.fillRect(Math.round(x), Math.round(y), 10, 1); }
+  }
+  // ================================================================== the hazards' own effects
+  const E = window.Enemies, VX = window.VFX, L0 = () => E.lib;
+  // a stalactite of black glass: dust trickling onto its mark, then the glass crashing down and shattering
+  // half, the rest standing where it fell for a while
+  E.FX.stalactite = {
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.9 || r.t > 1.05) return; if (Math.hypot(q.x - r.x, q.y - r.y) < 14 && q._api.hurt(r.dmg || 2, r.x, r.y, "rock")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      if (r.t < 0) return; const X = r.x - ox, Y = r.y - oy;
+      if (r.t < 0.9) { const u = r.t / 0.9; ctx.fillStyle = `rgba(20,16,20,${0.2 + u * 0.35})`; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), 6 + u * 4, 3 + u * 1.5, 0, 0, TAU); ctx.fill(); for (let k = 0; k < 6; k++) { const yy = ((r.t * 160 + k * 37) % 120); ctx.fillStyle = "#a8a0a0"; ctx.fillRect(Math.round(X + (H2(k, 1, 4) - 0.5) * 10), Math.round(Y - 120 + yy), 1, 2); } return; }
+      if (!r.landed) { r.landed = 1; Combat.shake = Math.min(1, Combat.shake + 0.3); for (let k = 0; k < 16; k++) Combat.addPart({ x: r.x, y: r.y - 6, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 100, g: 320, life: 0.6, col: k % 2 ? "#5a4a78" : "#b8a8d8", size: 1, kind: "spark" }); const L = Level.cur; if (L && L.tempSolids) { const box = [r.x - 6, r.y - 5, r.x + 6, r.y + 1]; L.solids.push(box); L.tempSolids.push({ box, life: 8 }); } window.Ambience && Ambience.sfx && Ambience.sfx("stone"); }
+      const fall = r.t < 1 ? (1 - (r.t - 0.9) / 0.1) * 120 : 0, g = (sx, sy, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(sx), Math.round(sy), w, h); };
+      // the glass: a long faceted spike, violet-black, a pale edge
+      for (let k = 0; k < 18; k++) { const w2 = Math.max(1, 5 - k * 0.28); g(X - w2 / 2, Y - 18 - fall + k, w2, 1, k < 2 ? "#e8e0ff" : k % 4 === 0 ? "#5a4a78" : "#2a2236"); g(X - w2 / 2, Y - 18 - fall + k, 1, 1, "#b8a8d8"); }
+      if (r.t >= 1) { VX.cracks(ctx, X, Y, 12, Math.min(1, (r.t - 1) * 4), ["#0a0810", "#1e1830", "#2e2850", "#8a7ac8"], 7, 5); }
+    },
+  };
+  // a boulder bouncing down the slope: its dust and shadow come first; it rolls, bounces, breaks on rock
+  E.FX.rockfall = {
+    hit(r, q, t, key) { if (r.t < 0) return; r.hits = r.hits || {}; if (r.hits[key]) return; const [x, y] = rockPos(r); if (Math.hypot(q.x - x, q.y - 4 - y) < 14 && q._api.hurt(r.dmg || 2, x, y, "rock")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      const [x, y, h] = rockPos(r);
+      if (r.t < 0) { const u = 1 + r.t / 1.2; for (let k = 0; k < 8; k++) { const yy = r.y + ((t * 80 + k * 23) % 40); ctx.fillStyle = `rgba(180,160,140,${0.6 * u})`; ctx.fillRect(Math.round(r.x - ox + (H2(k, 1, 9) - 0.5) * 16), Math.round(yy - oy), 2, 1); } for (let s = 0; s < 1; s += 0.04) { const px = r.x + (r.x2 - r.x) * s, py = r.y + (r.y2 - r.y) * s; if (((s * 25 + t * 6) | 0) % 2) continue; ctx.fillStyle = `rgba(30,16,12,${0.25 * u})`; ctx.fillRect(Math.round(px - ox), Math.round(py - oy), 2, 2); } return; }
+      if (r.broke) return;
+      if (Level.solidAt(x, y + 4)) { r.broke = 1; for (let k = 0; k < 14; k++) Combat.addPart({ x, y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 80, g: 300, life: 0.7, col: k % 2 ? "#5a5058" : "#2a2228", size: 2, kind: "debris" }); return; }
+      ctx.fillStyle = "rgba(10,8,8,0.35)"; ctx.beginPath(); ctx.ellipse(Math.round(x - ox), Math.round(y - oy + 2), 9, 3, 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(Math.round(x - ox), Math.round(y - oy - 8 - h)); ctx.rotate(r.t * 8);
+      ctx.fillStyle = "#1a1418"; ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill(); ctx.fillStyle = "#3a3236"; ctx.beginPath(); ctx.arc(-1, -1, 7, 0, TAU); ctx.fill(); ctx.fillStyle = "#5a5058"; ctx.fillRect(-4, -5, 4, 3); ctx.fillStyle = "#c8400e"; ctx.fillRect(2, 2, 2, 1);
+      ctx.restore();
+      if (Math.random() < 0.3) Combat.addPart({ x, y, vx: (Math.random() - 0.5) * 30, vy: -10, life: 0.6, col: "#6a6060", size: 1, kind: "dust" });
+    },
+  };
+  function rockPos(r) { const u = Math.max(0, r.t) / (r.dur), x = r.x + (r.x2 - r.x) * u, y = r.y + (r.y2 - r.y) * u, h = Math.abs(Math.sin(u * 14)) * 10 * (1 - u * 0.5); return [x, y, h]; }
+  // a lava bomb from the crater: its mark tightening, the bomb dropping trailing smoke, a splash of fire, a
+  // scorch that cools from gold to red to black
+  E.FX.lavabomb = {
+    hit(r, q, t, key) { r.hits = r.hits || {}; if (r.hits[key] || r.t < 0 || r.t > 0.15) return; if (Math.hypot(q.x - r.x, (q.y - r.y) / 0.7) < r.R && q._api.hurt(r.dmg || 2, r.x, r.y, "flames")) r.hits[key] = 1; },
+    draw(ctx, r, ox, oy, t) {
+      const X = r.x - ox, Y = r.y - oy;
+      if (r.t < 0) { const u = 1 + r.t / 1.1; ctx.strokeStyle = `rgba(255,140,50,${0.3 + u * 0.5})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), r.R * (1.6 - u * 0.6), r.R * 0.62 * (1.6 - u * 0.6), 0, 0, TAU); ctx.stroke(); const by = Y - (1 - u) * 200; for (let k = 0; k < 6; k++) { ctx.fillStyle = `rgba(60,50,50,${0.5 - k * 0.07})`; ctx.fillRect(Math.round(X - 1 + Math.sin(k) * 2), Math.round(by - k * 6), 3, 3); } ctx.fillStyle = "#ffc04a"; ctx.beginPath(); ctx.arc(Math.round(X), Math.round(by), 4, 0, TAU); ctx.fill(); ctx.fillStyle = "#c8400e"; ctx.fillRect(Math.round(X), Math.round(by + 1), 3, 2); return; }
+      if (!r.boom) { r.boom = 1; Combat.shake = Math.min(1, Combat.shake + 0.25); VX.spray(r.x, r.y - 4, 12, ["#3a0806", "#c8400e", "#f07a1e", "#ffc04a", "#fff2b0", "#ffffff"], { sp: 110, g: 300, life: 0.7 }); window.Ambience && Ambience.sfx && Ambience.sfx("fire"); }
+      const u = r.t / r.dur;
+      VX.shock(ctx, X, Y, r.R * 1.4, Math.min(1, u * 3), ["#3a0806", "#c8400e", "#ffc04a", "#fff2b0"], 5, 0.62);
+      ctx.fillStyle = u < 0.3 ? "rgba(255,190,80,0.8)" : u < 0.6 ? "rgba(200,60,20,0.6)" : `rgba(30,14,10,${0.6 * (1 - u)})`; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), r.R * 0.7, r.R * 0.4, 0, 0, TAU); ctx.fill();
+    },
+    glow(g, r, ox, oy) { if (r.t > 0 && r.t < 0.6) L0().glow(g, r.x - ox, r.y - oy, 50, "255,140,50", 0.6 * (1 - r.t / 0.6)); },
+  };
+
+  // ================================================================== props
+  const PR = Level.PROPS, cache = new Map(), cached = (k, fn) => { let a = cache.get(k); if (!a) { a = fn(); cache.set(k, a); } return a; };
+  function piece(n, L1) {
+    const q = Math.round(Math.min(1, L1) * 5) / 5;
+    return cached(n + ":" + q, () => { const t = art()[n], [cv, cx] = K.canvas(t.w, t.h), im = cx.createImageData(t.w, t.h), o = new Uint32Array(im.data.buffer), l = 0.55 + q * 0.6; for (let i = 0; i < t.d.length; i++) { const v = t.d[i]; if (v) o[i] = mixc(shade(v, l), 255, 120, 50, q * 0.1); } cx.putImageData(im, 0, 0); return cv; });
+  }
+  const KINDS = { mcolumn: ["p0"], mcluster: ["p1", "p6"], mblock: ["p2"], mrocks: ["p3"], mscree: ["p4"], mbrick: ["p5"], mspire: ["p7"], mboulder: ["p8", "p9"], mhexpillar: ["p1", "p6", "p0"] };
+  for (const [k, list] of Object.entries(KINDS)) PR[k] = (p, L, o, x, y) => {
+    const n = list[(H2(Math.round(x), Math.round(y), 5) * list.length) | 0], img = piece(n, lightHere(L, x, y - 8)), w = img.width;
+    o.draw = (ctx, ox, oy) => ctx.drawImage(img, Math.round(x - w / 2 - ox), Math.round(y - img.height + 3 - oy));
+    o.solids = k === "mscree" || k === "mrocks" ? [[x - w * 0.3, y - 4, x + w * 0.3, y + 1]] : [[x - w * 0.42, y - 7, x + w * 0.42, y + 1]];
+  };
+  // a ribbed arch of the tube: dark basalt arching over the floor (drawn in front as a frame)
+  PR.mrib = (p, L, o, x, y) => {
+    o.draw = (ctx, ox, oy, t) => { const X = Math.round(x - ox), Y = Math.round(y - oy); for (const s of [-1, 1]) for (let k = 0; k < 26; k++) { const yy = Y - k, xx = X + s * (44 - k * k * 0.02); ctx.fillStyle = k > 22 ? "#0c0a0e" : s < 0 ? "#2a2630" : "#16141a"; ctx.fillRect(Math.round(xx) - 3, yy, 6, 1); } };
+    o.solids = [[x - 48, y - 6, x - 38, y + 1], [x + 38, y - 6, x + 48, y + 1]];
+  };
+  // a skylight: a shaft of dusty light from the broken roof, motes turning in it
+  PR.mskylight = (p, L, o, x, y) => { o.ground = true; o.draw = (ctx, ox, oy, t, g) => { const X = x - ox, Y = y - oy; ctx.fillStyle = "rgba(255,240,200,0.07)"; ctx.beginPath(); ctx.moveTo(X - 30, Y - 120); ctx.lineTo(X + 10, Y - 120); ctx.lineTo(X + 34, Y + 14); ctx.lineTo(X - 30, Y + 14); ctx.fill(); for (let k = 0; k < 12; k++) { const u = (t * 0.06 + k / 12) % 1; ctx.fillStyle = "rgba(255,240,210,0.7)"; ctx.fillRect(Math.round(X - 20 + H2(k, 1, 2) * 44 + Math.sin(u * 6 + k) * 4), Math.round(Y - 100 + u * 110), 1, 1); } if (g) Level.glowAt(g, X, Y, 80, "255,236,190", 0.3); }; };
+  // a lantern pocket: a lamp of kukui oil in a niche of stone (the ash can't put it out)
+  PR.mlantern = (p, L, o, x, y) => { o.draw = (ctx, ox, oy, t, g) => { const X = Math.round(x - ox), Y = Math.round(y - oy); ctx.fillStyle = "#1a1410"; ctx.fillRect(X - 5, Y - 14, 10, 14); ctx.fillStyle = "#3a2a1a"; ctx.fillRect(X - 4, Y - 13, 8, 2); const f = 0.8 + 0.2 * Math.sin(t * 11 + x); ctx.fillStyle = "#ffcf6a"; ctx.fillRect(X - 1, Y - 11 - Math.round(f * 2), 3, 3); ctx.fillStyle = "#fff2c0"; ctx.fillRect(X, Y - 10 - Math.round(f * 2), 1, 1); if (g) Level.glowAt(g, X, Y - 10, 70 * f, "255,200,110", 0.55); }; o.solids = [[x - 5, y - 4, x + 5, y + 1]]; };
+  // a stalactite already fallen, standing in the floor
+  PR.mglass = (p, L, o, x, y) => { o.draw = (ctx, ox, oy) => { const X = Math.round(x - ox), Y = Math.round(y - oy); for (let k = 0; k < 16; k++) { const w2 = Math.max(1, 5 - k * 0.3); ctx.fillStyle = k > 13 ? "#e8e0ff" : k % 4 === 0 ? "#5a4a78" : "#2a2236"; ctx.fillRect(Math.round(X - w2 / 2), Y - k, Math.ceil(w2), 1); } }; o.solids = [[x - 4, y - 4, x + 4, y + 1]]; };
+  // a vent: a crack in the rock breathing heat and a little smoke
+  PR.mvent = (p, L, o, x, y) => { o.ground = true; o.draw = (ctx, ox, oy, t, g) => { const X = Math.round(x - ox), Y = Math.round(y - oy); ctx.fillStyle = "#0a0606"; ctx.fillRect(X - 8, Y - 1, 16, 3); ctx.fillStyle = Math.sin(t * 2 + x) > 0 ? "#f07a1e" : "#c8400e"; ctx.fillRect(X - 6, Y, 12, 1); for (let k = 0; k < 4; k++) { const u = (t * 0.3 + k / 4 + x) % 1; ctx.fillStyle = `rgba(80,70,74,${0.4 * (1 - u)})`; ctx.fillRect(Math.round(X - 3 + Math.sin(u * 5 + k) * 4), Math.round(Y - u * 30), 3 + u * 4, 3); } if (g) Level.glowAt(g, X, Y, 26, "255,120,40", 0.35); }; };
+  // a lava fall: fire pouring over the lip of the tier above, in sheets, spattering where it lands. The one
+  // over the hollow (p.hollow) cools to black stone when the crater's fight is won.
+  PR.mlavafall = (p, L, o, x, y) => {
+    const h = 64;
+    o.draw = (ctx, ox, oy, t, g) => {
+      const X = Math.round(x - ox), Y = Math.round(y - oy), cooled = p.hollow && L.haz && L.haz.hollowOpen;
+      for (let yy = 0; yy < h; yy++) for (let xx = -6; xx <= 6; xx += 1) {
+        const edge = Math.abs(xx) > 4, v = K.noise(xx / 3 + x, (yy - t * 60) / 6);
+        ctx.fillStyle = cooled ? (v > 0.55 ? "#3a3036" : "#1a1418") : edge ? "#7a1a0a" : v > 0.65 ? "#fff2b0" : v > 0.45 ? "#ffc04a" : "#f07a1e";
+        ctx.fillRect(X + xx, Y - h + yy, 1, 1);
+      }
+      if (!cooled) { for (let k = 0; k < 3; k++) { const u = (t * 2 + k / 3) % 1; ctx.fillStyle = "#ffc04a"; ctx.fillRect(Math.round(X + (k - 1) * 6 + u * (k - 1) * 4), Math.round(Y - u * 8), 2, 2); } if (g) Level.glowAt(g, X, Y - h / 2, 70, "255,140,50", 0.55); }
+    };
+    if (p.hollow) { const box = [x - 8, y - 6, x + 8, y + 2]; box.hollow = 1; o.solids = [box]; }
+  };
+})();
