@@ -106,8 +106,8 @@
   // the six zones; the final boss isn't counted). Every elemental shard and talisman enters the pool around
   // when its element starts turning up in the world, so the market fills gaps rather than racing ahead.
   //   cleared  0  1  2  3  4  5  6  ...  9  ...  12  ...  15  ...  17
-  //   shards   tribal fire life water storm .. glow .. blood .. celestial .. earth
-  //   talisman tribal(2) fire(3) life(4) water(5) storm(6) glow(8) blood(11) star(13) earth(16) plasma(17)
+  //   shards   tribal fire life water storm .. glow .. blood+earth(9: the Sun Gate wants one of each before the volcano) .. celestial
+  //   talisman tribal(2) fire(3) life(4) water(5) storm(6) glow(8) blood(11) earth(12) star(13) plasma(17)
   // Prices: common shell ~1, uncommon ~4, rare ~15. An early shard is about a level's earnings; a late one,
   // in a land that pays more, still about one level's. Rotating slots: 2 shards + 1 talisman, then 2 + 2
   // once 3 levels are cleared, then 3 + 2 from 9 cleared.
@@ -123,7 +123,7 @@
     { id: "shard_glow", kind: "shard", el: "glow", from: 6, name: "Glowing-water shard", desc: "It lights your hand from inside.", cost: { auger: 3, triton: 1, miter: 1 } },
     { id: "shard_blood", kind: "shard", el: "blood", from: 9, name: "Blood shard", desc: "Dark red, and warm, like something alive.", cost: { clam: 4, cone: 2, triton: 1 } },
     { id: "shard_celestial", kind: "shard", el: "celestial", from: 12, name: "Celestial shard", desc: "A sliver of night sky with a star in it.", cost: { limpet: 4, miter: 2, helmet: 1 } },
-    { id: "shard_earth", kind: "shard", el: "earth", from: 15, name: "Stone shard", desc: "Heavy as the mountain it came from.", cost: { auger: 4, triton: 2, trumpet: 1 } },
+    { id: "shard_earth", kind: "shard", el: "earth", from: 9, name: "Stone shard", desc: "Heavy as the mountain it came from.", cost: { auger: 4, triton: 2, trumpet: 1 } },
     { id: "t_tribal", kind: "talisman", from: 2, cap: 3, cost: { clam: 3, cone: 1 } },
     { id: "t_fire", kind: "talisman", from: 3, cap: 3, cost: { auger: 2, cone: 1 } },
     { id: "t_life", kind: "talisman", from: 4, cap: 3, cost: { auger: 2, triton: 1 } },
@@ -132,7 +132,7 @@
     { id: "t_glow", kind: "talisman", from: 8, cap: 3, cost: { limpet: 3, miter: 1, cone: 1 } },
     { id: "t_blood", kind: "talisman", from: 11, cap: 3, cost: { clam: 3, triton: 2 } },
     { id: "t_star", kind: "talisman", from: 13, cap: 2, cost: { helmet: 1, cone: 1 } },
-    { id: "t_earth", kind: "talisman", from: 16, cap: 2, cost: { helmet: 1, triton: 2 } },
+    { id: "t_earth", kind: "talisman", from: 12, cap: 2, cost: { helmet: 1, triton: 2 } },
     { id: "t_plasma", kind: "talisman", from: 17, cap: 1, cost: { helmet: 2, trumpet: 1 } },
   ];
   for (const it of Gear.SHOP) if (it.kind === "talisman") Object.assign(it, { name: Gear.TALISMANS[it.id].name, desc: Gear.TALISMANS[it.id].desc + " One use (T)." });

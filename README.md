@@ -1,4 +1,4 @@
-# Kuleana: Stage 1 (the island outside)
+# Kuleana
 
 Open `index.html` in a browser (Chrome, Edge, Safari or Firefox). No server or install is needed.
 
@@ -241,29 +241,88 @@ ranked (S to C) and your best is kept; the first win gives **two celestial shard
   (eyes opening all along it, a mouth split four ways); the Eclipse Herald; the boss, **the Nebula Nautilus** (jets
   and rams, burning ink, a spin that ricochets off the walls; then pearls along a golden spiral). `js/starsea.js`,
   `js/seafoes.js`.
-- Maps: `tools/secretgen.py` -> `js/secret.js`. The third (Section 3) is still to come.
+- **The Hall of Tikis** (Section 3, hidden in the ruins; Makani tells of it once the Drowned Star and the Cooling
+  Crust are done). A temple older than the heiau, where the third star came through the roof: the Hall of Turning
+  Images (the clockwork kiʻi and the giant snails), the Star-Wound (the same creatures changed by the sky's light:
+  violet, glittering, faster), the Eclipse, the Long Gallery (**the masked one**: a tiki mask grinning far too
+  wide; it only moves when no one is looking at it), and the boss, **the Abomination** (a black human shape opening
+  into mouths: screams in rings, bile, an arm that stretches to seize you, sinking and rising under you; past half,
+  mouths open in the floor). `tools/tikihallgen.py` -> `js/tikihall.js`, `js/tikifoes.js`.
+- The guardians are drawn after the user's concepts: the Orrery Titan is a carapaced alien with the star burning in
+  its chest and its rings and worlds turning round it; the Nebula Nautilus a galaxy-filled shell with a plated beak,
+  one huge red eye and many hooked tentacles. The Eclipse Herald is an alien of the sky's turning (a split
+  sun-and-moon head, an eclipse in its chest).
+- Maps: `tools/secretgen.py` -> `js/secret.js` (the first two).
 
-## Kaʻimi's workshop and Manu
-- Kaʻimi kept the heiau's machine until the sorcerer caged her (in the blood bat's nest): she is the fourth
-  islander you free, after Zone 4. She raises a workshop on the island east of the forge: a hale on a lava-stone
-  paepae, a steep thatch of pili grass, the gable poles crossed over the ridge, walls of woven lauhala between koa
-  posts, a carved doorway; a windmill beside it. Inside: thatched walls on carved posts, a koa plank floor and a
-  great woven mat, a flywheel belting a lathe, her bench with a half-built automaton, shelves of parts, the slate.
-- She and Kawika are hand-pixelled in the hero's style (`tools/npcgen.py` -> `js/npcart.js`): Kaʻimi with her
-  white bun on koa pins, a shell loupe, a blue kapa dress and an apron of tools. She works behind her bench facing
-  the room, turns things on the lathe, chalks the slate, oils the wheel, and turns to you when you come up.
+## The story
+Every section is threaded on one story, told in cinematic cutscenes (letterboxed, the camera moving, storybook
+panels; hold Esc to skip). `js/cine.js` is the engine, `js/story.js` the scenes, `js/abyssstory.js` Section 6's.
+- You come home by canoe to find Kuleana burned. The chiefess sends you after the people the raiders carried off,
+  and after the witch doctor (ʻAnāʻanā) behind it. Each section's rescue leads to the next: Makani from the ember
+  giant's ash (a way-stone charting the sea roads), Kamaka dug out of the sand (the Eye of Kū, which tunes the Sun
+  Gate to the ruins), Kawika broken out of stone at home. The carving in the sea cave tells of the Plasma, the eight
+  shards, the ninth chipped away; the chiefess's chant brings the stars down. Kahu Lā enchants you before the
+  catacombs and is gone when you come back; Pono mends the shattered gate with a shard of every land.
+- The witch doctor cannot be killed: you break his altar (a golden one that is a lie, then the true one, against
+  the clock of his death prayer), and Kū comes out of the dark and takes him. `js/witchdoctor.js`.
+- At the volcano's summit Kū feeds the shards to the fire, finds the ninth missing, and has Māui call up the fire
+  bird; after her, Kahu Lā gives himself to the fire and the ward over Kuleana breaks. Home is a gorge.
+- The gods are drawn in `js/gods.js`: Kū after the user's concept (lava flesh in basalt plates, glyph bands, a
+  feather headdress, the double ice spear, a wall of fire), Māui with Manaiakalani on his shoulder.
+
+## The village, its people and companions
+- The village starts in ruins. **Pono** the builder is there from the start (palm scaffolding); he raises homes as
+  you free people and bring him materials from the lands (wood, thatch, rope, stone, koa, obsidian: caches lie in
+  every land, `js/caches.js`), and the chiefess's great hall, the dojo's wings and the gate. `js/village.js`.
+- The people: **Aliʻi Nohea** the chiefess (her council and blessing once her hall stands), **Kahu Lā** at the gate,
+  **Makani** (the market), **Kamaka** (the forge), **Kawika** (expeditions from his darkroom: explore for shells and
+  shards, harvest koa, obsidian and rope), **Lehua** (brews tonics, salves and a māmaki draught that mends slowly;
+  Makani stocks what she brews), **Kekoa** (war-chant talismans: spears from the sky, the war dance, a road of
+  basalt spikes). They keep routines round the village. `js/trades.js`, `js/crafts.js`, `js/villageart.js`.
+- **Companions** (`js/companions.js`): one villager comes with you to a land, trained in the dojo's left wing, with
+  two weapons, armour and an item; each fights in their own way (Makani's bow, Lehua heals, Kamaka supports, Kawika
+  goes for the strongest, Pono for the support creatures, the chiefess dodges, Kekoa is the best fighter). Revive
+  them in time or they're sent home; Lehua's care gets them back out sooner.
+- The Sun Gate stays dark until Kahu Lā wakes it; each section's portal is a kapa of its own colours
+  (`js/portal.js`). The level select is a painted map of the islands, every land fogged until found
+  (`js/worldmap.js`).
+
+## Section 5: the Volcano
+The ground is cut from the user's sheets (`tools/magmagen.py` -> `js/magmaart.js`) and painted by `js/magma.js`:
+lava with drifting crust plates, crust that cracks and sinks under you, fissures that flare then open, ash drafts
+that close in except near the glow, stalactites of black glass, rockfalls, lava bombs and wind at the summit.
+`tools/zone5gen.py` -> `js/zone5.js`.
+- **The Cooling Crust** (a maze of causeways over the fire; Pololū), **the Ash-Choked Lava Tubes** (the gargoyles
+  asleep on the arches; **Moʻo-Ahi, the giant Gila monster**; Koʻi), **the Volcanic Ascent** (the moai heads, the
+  aqrabuamelu; **ʻAlae-ahi, the fire bird**, in two lives: the ember crescent, burning feathers, the comet's dive;
+  reborn white-hot from an egg of embers, the thousand blades, the sun dance, pillars of fire; Kekoa freed behind
+  the cooled lava fall). Creatures: the magma gecko, the Gila monster, the flame-breathing tiki, the magma pelican
+  (burns stick to you). `js/magmafoes.js`, `js/phoenix.js`.
+
+## Section 6: the Abyss
+Down the gorge where the village stood (`js/abyss.js`: flagstones of the old ones cut with glowing glyphs, bone
+and moss, chasms with motes rising out of the dark). `tools/zone6gen.py` -> `js/zone6.js`.
+- **The Labyrinth Below**: one of three mazes each time; the people by a fire at the bottom of the fall; scouts
+  fill in the fogged map; something with your face runs on ahead; the people are taken one by one; Māui shows
+  himself; **the Mirror** (a golem with your shape burning in it that moves as your reflection and swings your
+  strongest weapon; one to a hero in co-op).
+- **The Arena of the Gods**: an old man offers to carry your burdens (walk away and he stops you: you already knew);
+  everything is taken and the celestial weapon broken into three. The people watch from a nook; Kamaka reforges your
+  weapons from the pieces that drop; the rift brings **the Amalgam** of the three sky guardians (six celestial
+  shards); **Hāmaʻa Lā**, the plasma hammer, and the white cloth; the seal only the hammer breaks.
+- **The Great Hall**: the gulch (the hog man, the green lady), a shrine, **Māui** in two forms (the hook on its
+  line, snares, the hawk; islands fished up out of the floor, the snared sun), the abyssal hall, and **Kū** in three
+  stages. The ending.
+- Creatures: wall spiders and their brood, the Void-Wake Stalker (its wake drags your feet sideways), the aikanaka,
+  mimics. `js/abyssfoes.js`, `js/godfoes.js`.
 
 ## Kawika the photographer
-- Freed from the cage in the Heart of the Heiau (the guardian's reward). He makes a camp on the ledge over the Star
+- Freed from stone in the Heart of the Heiau (Kahu Lā's sun chant and Kamaka's hammer break him out at home). He makes a camp on the ledge over the Star
   Cave's pool: a red kapa cloth hung along the back (no lamps: the pool's light is the only light) with his chart of
   the islands and his best prints pinned to it, prints drying on a cord between two poles (new ones come up as they
   develop), a crate of developing trays, a big camera on a tripod aimed at the pool, his bedroll and satchel. He
-  rocks the trays, pegs prints, photographs the pool, studies the chart, sits at the edge; talk to him (for now he
-  only talks). `js/darkroom.js`.
-- **Manu**, the clockwork bird she builds you, flies at your shoulder in every land. Its kit, chosen and tuned at the
-  slate (shells, and shards of the kit's element; three levels each): **Striker** (darts at the nearest creature and
-  strikes), **Gatherer** (fetches shells, berries and shards from further off), **Mender** (brings you a berry now
-  and then when you're hurt). `js/workshop.js`, `js/manu.js`, `Gear.MANU`.
+  rocks the trays, pegs prints, photographs the pool, studies the chart, sits at the edge. Once Pono builds his
+  darkroom he goes out on expeditions (`js/crafts.js`). `js/darkroom.js`.
 
 ## Performance
 - Area ground is painted in 128px chunks on demand: what's on screen at once, the rest in spare frame time. Entering
@@ -355,18 +414,30 @@ ranked (S to C) and your best is kept; the first win gives **two celestial shard
 | `docs/CREATURE_PROCESS.md` | The process every creature, boss and attack goes through (also the `creature-pass` skill) |
 | `js/starfall.js`, `js/starfoes.js` | The secret levels' run, and the Starfall Wilds and its creatures |
 | `js/starsea.js`, `js/seafoes.js` | The Drowned Star and its creatures |
-| `js/deepfoes.js` | The lion's mane jellyfish |
 | `js/enemies4.js` | The brood (kanapī, nests, hives, mites that latch on); the moʻo (set aside) |
 | `js/enemies5.js` | Set aside for later zones: Moʻo-Aliʻi (the Gila) and Kanapī-Nui |
-| `js/workshop.js` | Kaʻimi's workshop: the island building, its interior, Kaʻimi |
 | `js/darkroom.js` | Kawika's darkroom in the Star Cave |
 | `tools/npcgen.py` / `js/npcart.js` | Kawika and Kaʻimi, hand-pixelled (generated) |
 | `js/geyser.js` | The Geyser Basin: springs, crust, walls, its moods and eruptions, the deep wisp |
 | `js/catacomb.js` / `js/cataart.js` | The Obsidian Catacombs, from the user's sheet (`tools/catagen.py`) |
 | `js/catafoes.js` | The skull-wall revenant, bone scarabs and their balls |
 | `js/bloodbat.js` | ʻŌpeʻapeʻa-koko, the blood bat |
-| `js/manu.js` | Manu, the clockwork bird |
 | `tools/zone4gen.py` / `js/zone4.js` | Zone 4 maps (generated) |
+| `js/lionsmane.js` | The lion's mane jellyfish |
+| `js/cine.js` / `js/story.js` | The cutscene engine; the story's scenes |
+| `js/ui.js` / `js/trades.js` / `js/crafts.js` | Menu panels; what each villager does for you |
+| `js/village.js` / `tools/villagegen.py` / `js/villageart.js` | The village: plots, projects, routines; the villagers' sprites |
+| `js/companions.js` | Companions in the lands |
+| `js/caches.js` | Material caches in the lands |
+| `js/portal.js` / `js/worldmap.js` / `js/mural.js` | Kapa portals; the painted map; the carving in the sea cave |
+| `tools/magmagen.py` / `js/magmaart.js` / `js/magma.js` | Section 5's ground and hazards |
+| `tools/zone5gen.py` / `js/zone5.js` | Section 5 maps (generated) |
+| `js/magmafoes.js` / `js/phoenix.js` | Section 5's creatures; the fire bird |
+| `js/gods.js` | Kū and Māui as the cutscenes and fights draw them |
+| `js/abyss.js` / `tools/zone6gen.py` / `js/zone6.js` | Section 6's ground; its maps (generated) |
+| `js/abyssfoes.js` / `js/godfoes.js` / `js/abyssstory.js` | Section 6's creatures; the Amalgam, Māui, Kū; its story |
+| `tools/tikihallgen.py` / `js/tikihall.js` / `js/tikifoes.js` | The Hall of Tikis and its creatures |
+| `js/witchdoctor.js` | ʻAnāʻanā redrawn after the concept, and his altar fight |
 | `js/stash/` | Set aside, not loaded: Noelani's house and motifs, ʻIo-nui the hawk |
 | `js/title.js` | Title screen and save slots |
 | `js/enemies2.js` | Zone 1 levels 2–3 creatures: bush snake, stampede runner, fire gecko, fire-dancer, the hydra and the Bonfire Hive |
