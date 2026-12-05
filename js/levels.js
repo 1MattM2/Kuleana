@@ -710,7 +710,7 @@
           out[li] = c; continue;
         }
         // ---- walkable ground
-        if (R3 && def.ruins === "magma" && t !== STAIR) c = R3.floorAt(t, x, y, i);   // the volcano paints all its own ground (js/magma.js)
+        if (R3 && (def.ruins === "magma" || def.ruins === "abyss") && t !== STAIR) c = R3.floorAt(t, x, y, i);   // the volcano paints all its own ground (js/magma.js)
         else if (t === WOOD) {
           // koa planks, as in Hale Koa: staggered joints, grain, a lit edge, a knot here and there
           const row = y >> 3, ly = y & 7, off = (row * 37) % 60, px2 = x + off, seg = Math.floor(px2 / 52), lx = px2 - seg * 52;
@@ -855,7 +855,7 @@
     for (let k = 0; k < (W * H) / 140; k++) {
       const x = (r() * W) | 0, y = (r() * H) | 0, t = terr[y * W + x];
       if (t !== GRASS && t !== SOIL) continue;
-      if (t === SOIL && (def.ruins === "glowcave" || def.ruins === "geyser" || def.ruins === "catacomb")) continue;   // (no meadow sprigs underground)
+      if (t === SOIL && (def.ruins === "glowcave" || def.ruins === "geyser" || def.ruins === "catacomb" || def.ruins === "abyss" || def.ruins === "magma")) continue;   // (no meadow sprigs underground)
       const kind = r();
       if (t === GRASS && kind < 0.55) { const n = 2 + ((r() * 3) | 0); for (let b = 0; b < n; b++) { const bx = x + b * 2 - n, h = 2 + ((r() * 3) | 0); put(bx, y, GR[0], GRASS); for (let j = 1; j <= h; j++) put(bx + (j > 1 && r() < 0.5 ? 1 : 0), y - j, j === h ? GR[5] : j === h - 1 ? GR[4] : GR[2], GRASS); } }
       else if (t === GRASS && kind < 0.72) { put(x, y, GR[4], GRASS); put(x + 1, y, GR[4], GRASS); put(x, y - 1, GR[4], GRASS); put(x, y + 1, GR[1], GRASS); }

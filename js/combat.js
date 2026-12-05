@@ -34,7 +34,7 @@
   //   start ʻIhe, Pāhoa 48 | Z1 Newa 54; Kākau, Ahi Staff 64; Ola Maul, Ember Heel 67 | Z2 Leiomano 64;
   //   Tidecutter, Stormcaller 74 | Z3 Koa Blade 77; Glowtide 86 | Z4 Makau Kaula 90; Mako Fangs 99 |
   //   Z5 Pololū 102; Starfall 115 | Z6 Koʻi 115; Pele's Grip 128 | the end: Koʻi-Lua 168
-  const POW = { spear: 1.07, pahoa: 0.94, newa: 1.04, kakau: 1.73, firestaff: 1.36, maul: 1.18, heel: 1.34, leiomano: 1.05, tide: 1.68, storm: 2.0, koa: 1.54, glowtide: 2.32, chain: 2.2, fangs: 2.2, pololu: 2.08, starfall: 3.1, koi: 2.3, stone: 3.46, lua: 1.4 };   // lua: Koʻi-Lua cut by 30% (was 2.0)
+  const POW = { hamaa: 2.5, spear: 1.07, pahoa: 0.94, newa: 1.04, kakau: 1.73, firestaff: 1.36, maul: 1.18, heel: 1.34, leiomano: 1.05, tide: 1.68, storm: 2.0, koa: 1.54, glowtide: 2.32, chain: 2.2, fangs: 2.2, pololu: 2.08, starfall: 3.1, koi: 2.3, stone: 3.46, lua: 1.4 };   // lua: Koʻi-Lua cut by 30% (was 2.0)
   // every element's colour, for plasma's prismatic fringes (plasma is all of them at once)
   const PRISM = ["#f2b45e", "#ff8a3a", "#7ad860", "#5ab8ff", "#a8c4ff", "#5af2e8", "#ff5a6a", "#c8b4ff", "#d8c49a"];
   const LEAF = ["#3e8a2a", "#5aa83a", "#8ad050", "#c8f080", "#2a6a1e"];
@@ -73,6 +73,12 @@
         px(x, "#1a0a0a", 1, gy - 1, 5, 3); px(x, "#a01a24", 1, gy, 5, 1); px(x, "#2a1a10", 6, gy - 2, 1, 5);
         px(x, "#202430", 7, gy - 1, 9, 2); px(x, "#e8f0ff", 7, gy - 1, 8, 1); px(x, "#ffffff", 15, gy - 2, 2, 1); px(x, "#e8f0ff", 16, gy - 3, 1, 1);
         return { c, gx: 3, gy };
+      case "hamaa": // Hāmaʻa Lā: a koa haft bound in sennit, a great head of white stone with plasma in its veins
+        px(x, "#2a1608", 0, gy - 1, 17, 3); px(x, "#8a5a30", 0, gy, 17, 1); for (let i = 2; i < 15; i += 3) px(x, "#d8c090", i, gy - 1, 1, 3);
+        px(x, "#14122a", 16, gy - 7, 12, 15); px(x, "#9a9ac8", 17, gy - 6, 10, 13); px(x, "#e8ecff", 17, gy - 6, 10, 3); px(x, "#5a5a98", 17, gy + 5, 10, 2);
+        for (let i = 0; i < 10; i++) px(x, i % 2 ? "#ffffff" : "#c8d4ff", 17 + i, gy - 2 + Math.round(Math.sin(i * 1.3) * 2), 1, 1);
+        px(x, "#ffffff", 21, gy, 2, 2);
+        return { c, gx: 4, gy };
       case "maul": // Ola Maul: a koa mallet head bound in living vine, moss on its crown, a seed of green light
         px(x, "#2a1608", 0, gy - 1, 17, 3); px(x, "#8a5a30", 0, gy, 17, 1);
         px(x, "#1a0e06", 16, gy - 6, 11, 13); px(x, "#5a3a1e", 17, gy - 5, 9, 11); px(x, "#8a6234", 17, gy - 5, 9, 2); px(x, "#3a2412", 17, gy + 4, 9, 1);
@@ -275,6 +281,14 @@
       { dur: 0.95, lunge: 0, start: (s) => { stomp(s); ring(s.x, s.y, 50, P.stone, 0.5); for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; spikeAt(s.x + Math.cos(a) * 34, s.y + Math.sin(a) * 24, 0.16 + (k % 2) * 0.05, 16 + (k % 3) * 3); } hitCircle(s, 0.2, { x: 0, y: 0, r: 52, dmg: 30, stop: 0.13, shake: 0.9, flash: 0.2 }); sfx("boom", 0.18); sfx("stone", 0.2); } },
     ], ult: { name: "Earthshaker", dur: 1.5, lunge: 0, start: (s) => { addFx({ type: "darken", dur: 1.4, tint: "30,20,10" }); stomp(s); for (let r = 0; r < 8; r++) { const a = (r / 8) * TAU; for (let k = 0; k < 5; k++) { const d = 22 + k * 16, c = { x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d * 0.75 }; spikeAt(c.x, c.y, 0.15 + k * 0.08, 16 + k * 2); if (k % 2 === 0) hitCircle(s, 0.15 + k * 0.08, { at: { x: c.x, y: c.y - 10 }, r: 18, dmg: 10, stop: 0.03, shake: 0.3, quiet: 1 }); } } hitCircle(s, 0.1, { x: 0, y: 0, r: 46, dmg: 20, stop: 0.08, shake: 0.8 }); C.events.push({ t: at(0.9), fn: () => { stomp(s); ring(C.p.x, C.p.y, 100, P.stone, 0.6); } }); hitCircle(s, 0.95, { x: 0, y: 0, r: 100, dmg: 28, stop: 0.12, shake: 1, flash: 0.35 }); sfx("stone"); sfx("stone", 0.4); sfx("boom", 0.9); } } },
   ];
+  // Hāmaʻa Lā: the plasma hammer, forged in the arena of the gods from the sky's six shards: a head of white
+  // stone veined with plasma on a koa haft. Each blow lands like a falling star; only it breaks the seals below.
+  WEAPONS.push({ id: "hamaa", name: "Hāmaʻa Lā", cls: "Plasma · War hammer", col: "#e8ecff", unlock: "Forged in the arena of the gods", ultCost: 320, moves: [
+    { dur: 0.5, lunge: 6, start: (s) => { arc(s, { span: 2.6, r: 26, W: 13, pal: P.plasma, dir: 1, dur: 0.42, style: "plasma" }); hitArc(s, 0.16, { range: 48, span: 2.8, dmg: 22, stop: 0.08, shake: 0.45 }); sfx("heavy"); } },
+    { dur: 0.5, lunge: 6, start: (s) => { arc(s, { span: 2.6, r: 26, W: 13, pal: P.plasma, dir: -1, dur: 0.42, style: "plasma" }); hitArc(s, 0.16, { range: 48, span: 2.8, dmg: 24, stop: 0.08, shake: 0.45 }); sfx("heavy"); } },
+    { dur: 0.85, lunge: 14, dash: true, start: (s) => { arc(s, { span: 1.4, r: 22, W: 14, pal: P.plasma, dir: 1, dur: 0.3, style: "plasma", sq: 0.45, from: s.a - Math.PI * 0.85 }); smash(s, 28, P.plasma, 0.28); hitCircle(s, 0.3, { fwd: 28, r: 48, dmg: 52, stop: 0.16, shake: 1, flash: 0.3 }); sfx("boom", 0.28); } },
+  ], ult: null });
+  WEAPONS[WEAPONS.length - 1].ult = WEAPONS.find((w) => w.id === "lua").ult;
   C.weapons = WEAPONS;
   C.P = P;
 
@@ -403,7 +417,7 @@
     if (!o.quiet) { sfx("hit"); if (d.mat) sfx("mat_" + d.mat); }
     if (d.hp <= 0 && !d.dead) { d.dead = true; d.respawn = C.clock + 1.6; if (d.enemy) { window.Enemies && Enemies.death(d); C.kills = (C.kills || 0) + 1; if (C.onKill) C.onKill(d); sfx("boom"); } }
   }
-  const HIT_EL = { lua: "plasmaHit", heel: "hitFire", maul: "hitLife", storm: "hitStorm", tide: "hitWater", glowtide: "hitWater", stone: "stone", starfall: "hitStar", kakau: "hitTribal" };
+  const HIT_EL = { lua: "plasmaHit", hamaa: "plasmaHit", heel: "hitFire", maul: "hitLife", storm: "hitStorm", tide: "hitWater", glowtide: "hitWater", stone: "stone", starfall: "hitStar", kakau: "hitTribal" };
   C.addPart = (p) => part(p);
   const whiteCache = new Map();
   C.whiteOf = (img) => { let c = whiteCache.get(img); if (c) return c; const [cv, x] = K.canvas(img.width, img.height); x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = "#ffffff"; x.fillRect(0, 0, img.width, img.height); whiteCache.set(img, cv); return cv; };

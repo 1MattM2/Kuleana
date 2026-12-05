@@ -1387,7 +1387,7 @@
 
   const E_KEY = ["oooooo", "owwwwo", "owoooo", "owwwoo", "owoooo", "owwwwo", "oooooo"];
   function drawPrompt(ctx, ox, oy, t) {
-    if (!prompt || dialog) return;
+    if (!prompt || dialog || (window.Cine && Cine.active)) return;
     const x = Math.round(prompt.x - ox) - 5, y = Math.round(prompt.y - oy + Math.sin(t * 4) * 1.5);
     ctx.fillStyle = "#1c1420"; ctx.fillRect(x - 2, y - 2, 14, 13);
     ctx.fillStyle = "#f4e4c0"; ctx.fillRect(x - 1, y - 1, 12, 11);
@@ -2149,20 +2149,21 @@
     if (window.Village) for (const o of Village.drawables(sc)) out.push(o);
     if (window.Companions) for (const o of Companions.drawables(sc)) out.push(o);
     if (window.Caches) for (const o of Caches.drawables(sc)) out.push(o);
+    if (window.AbyssStory) for (const o of AbyssStory.drawables(sc)) out.push(o);
     return out;
   }
   const hudHidden = () => !!(window.Cine && Cine.active && Cine.hideHud);
   // the bridge the newer modules (story, cutscenes, village, companions) use to reach the game
   window.__G = {
     player, get scene() { return scene; }, scene: () => scene, time: () => time, goTo: (to) => goTo(to),
-    placeHero: (x, y, dir) => { player.x = x; player.y = y; if (dir) player.dir = dir; },
+    placeHero: (x, y, dir) => { player.x = x; player.y = y; if (dir) player.dir = { front: "down", back: "up", right: "side" }[dir] || dir; },
     heroAnim: (moving, dt) => { player.moving = moving; if (moving) { player.anim += (dt || 0.016) * 8; player.frame = Math.floor(player.anim) % 4; } else player.frame = 0; },
     heroFrame: (view, leg) => { const F = framesFor(mySlot(), Gear.wornId()), d = view === "back" ? "up" : view === "side" ? "side" : "down"; return F[d][leg === 1 ? 1 : leg === 2 ? 3 : 0][0]; },
     say: (name, lines, onEnd) => { dialog = { name, lines: [].concat(lines), i: 0, start: performance.now(), onEnd }; },
     talking: () => !!dialog,
     banner: (title, sub) => { banner = { title, sub: sub || "", t0: time }; },
     keys, refreshGear: () => applyGear(), openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
-    grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi,
+    grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi, pressedE: () => pressedE,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
     fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n), openGlobe: () => openGlobe(),
   };

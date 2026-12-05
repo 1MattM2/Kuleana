@@ -96,7 +96,7 @@
     },
   };
   // a spear out of the sky: its shadow first, then the shaft driving down, a crack and dust where it lands
-  E.FX.warspear = { draw(ctx, r, ox, oy, t) {
+  E.FX.warspear = { hit(r, q, t, key) { if (!r.hurt) return; r.hits = r.hits || {}; if (r.hits[key] || r.t < 0.33 || r.t > 0.45) return; if (Math.hypot(q.x - r.x, q.y - r.y) < 16 && q._api.hurt(1, r.x, r.y, "spear")) r.hits[key] = 1; }, draw(ctx, r, ox, oy, t) {
     if (r.t < 0) return; const X = Math.round(r.x - ox), Y = Math.round(r.y - oy), f = Math.min(1, r.t / 0.35);
     ctx.fillStyle = `rgba(10,6,6,${0.2 + f * 0.3})`; ctx.beginPath(); ctx.ellipse(X, Y, 6 - f * 3, 2, 0, 0, TAU); ctx.fill();
     const tipY = Y - (1 - f) * 220, lean = (1 - f) * 30;
