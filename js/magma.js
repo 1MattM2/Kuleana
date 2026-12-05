@@ -41,46 +41,107 @@
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + H2(gx + i, gy + j, 41)) * s, cy = (gy + j + H2(gx + i, gy + j, 42)) * s, d = Math.hypot(x - cx, y - cy); if (d < f1) { f2 = f1; f1 = d; id = (gx + i) * 7919 + (gy + j); } else if (d < f2) f2 = d; }
     return [f1, f2, id];
   }
+  // (remade) everything is built from structure in world space, so it never repeats and lines up across tiles:
+  // cells of a Voronoi pattern for stones, plates and pillows; hexes for the column tops; fracture planes for walls
+  function cell(x, y, s, seed) {
+    const gx = Math.floor(x / s), gy = Math.floor(y / s); let f1 = 1e9, f2 = 1e9, id = 0, dx = 0, dy = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + 0.15 + H2(gx + i, gy + j, seed) * 0.7) * s, cy = (gy + j + 0.15 + H2(gx + i, gy + j, seed + 1) * 0.7) * s, d = Math.hypot(x - cx, y - cy); if (d < f1) { f2 = f1; f1 = d; id = (gx + i) * 7919 + (gy + j) * 104729; dx = x - cx; dy = y - cy; } else if (d < f2) f2 = d; }
+    return { f1, f2, id, dx, dy };
+  }
+  const BAS = [[14, 13, 17], [24, 22, 28], [35, 32, 39], [48, 44, 52], [63, 58, 67], [80, 74, 83], [100, 94, 102]];
+  const RUSTB = [[34, 22, 18], [52, 34, 26], [70, 48, 36], [90, 64, 46]];
+  const ASHB = [[44, 42, 46], [62, 60, 64], [82, 80, 82], [104, 100, 100]];
+  const ramp = (R, l, x, y) => { const k = Math.max(0, Math.min(R.length - 1, Math.round(l * (R.length - 1) + B(x, y) * 0.7))); const c = R[k]; return pk(c[0], c[1], c[2]); };
+  // basalt cobbles: domed slabs lit from the top-left, dark crevices, each its own tone; gravel and pebbles between
+  function basaltAt(x, y, darker) {
+    const sc = 16, wx = x + (K.noise(x / 31, y / 31) - 0.5) * 5, wy = y + (K.noise(x / 31 + 7, y / 31) - 0.5) * 5;
+    const c = cell(wx, wy, sc, 61), seam = c.f2 - c.f1, gravel = K.noise(x / 45 + 3, y / 45) > 0.66;
+    if (gravel || seam < 1.6) {
+      // the gravel and grit in the crevices: small stones, crisp
+      const p = cell(x, y, 4, 77); if (p.f1 < 1.4 + H2(p.id, 1, 3) * 0.8) return ramp(BAS, 0.42 - (p.dx + p.dy) * 0.08 - darker, x, y);
+      return ramp(BAS, (seam < 0.8 && !gravel ? 0.02 : 0.18) - darker * 0.5, x, y);
+    }
+    const R = c.f1 / (sc * 0.55), dome = -(c.dx + c.dy * 1.2) / (sc * 0.7), tone = (H2(c.id, 3, 5) - 0.5) * 0.2;
+    let l = 0.5 + dome * 0.24 - R * 0.14 + tone - Math.max(0, 2.6 - seam) * 0.07 - darker;
+    const kind = H2(c.id, 9, 9);
+    if (kind > 0.9) return ramp(RUSTB, l + 0.1, x, y);                     // iron-stained
+    if (kind < 0.06) return ramp(ASHB, l, x, y);                           // a stone dusted with ash
+    if (seam < 2.6 && (c.dx + c.dy) < 0) l += 0.12;                        // its lit lip
+    return ramp(BAS, l, x, y);
+  }
+  // hexagonal column tops (flat-topped hexes), each its own height: the higher ones show a sliver of their side
+  function hexAt(x, y) {
+    const s = 13, h = s * Math.sqrt(3) / 2; let best = null, bd = 1e9;
+    const qx = Math.floor(x / (s * 1.5)); for (let i = qx - 1; i <= qx + 1; i++) { const off = (i & 1) ? h : 0, cy0 = Math.floor((y - off) / (2 * h)); for (let j = cy0 - 1; j <= cy0 + 1; j++) { const cx = i * s * 1.5, cy = j * 2 * h + off, d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = [cx, cy, i, j]; } } }
+    const [cx, cy, i, j] = best, dx = x - cx, dy = y - cy, ht = H2(i, j, 81), lift = ht > 0.7 ? 3 : ht > 0.4 ? 1.5 : 0;
+    const ax = Math.abs(dx), ay = Math.abs(dy + lift), edge = Math.max(ax * 0.866 + ay * 0.5, ay) / h;
+    if (dy > h - lift * 2 && dy > 0) return ramp(BAS, 0.12, x, y);         // its side, in shadow
+    if (edge > 0.9) return ramp(BAS, edge > 0.96 ? 0.02 : (dx + dy < 0 ? 0.62 : 0.2), x, y);
+    let l = 0.4 + (ht - 0.5) * 0.18 - (dx + dy) / s * 0.06;
+    if (Math.abs(K.noise(x / 6 + i, y / 6 + j) - 0.5) < 0.03) l -= 0.18;   // a crack across its face
+    return ramp(BAS, l, x, y);
+  }
+  // pahoehoe: ropy pillows of cooling crust, stretched along the flow, wrinkled across it, warm in their seams
+  const CRU = [[18, 10, 10], [30, 18, 16], [44, 26, 22], [60, 38, 30], [80, 52, 40]];
+  function crustAt2(x, y) {
+    const fa = K.noise(x / 120, y / 120) * TAU, ca = Math.cos(fa), sa = Math.sin(fa), u = x * ca + y * sa, v = -x * sa + y * ca;
+    const c = cell(u / 1.6, v, 11, 91), seam = c.f2 - c.f1;
+    if (seam < 1.2) return seam < 0.6 ? pk(150, 46, 16) : pk(70, 24, 12);
+    const rope = Math.sin((u / 1.6 - c.dx) * 1.4) * 0.07;
+    const l = 0.48 - (c.dx * 0.5 + c.dy) / 9 * 0.25 - c.f1 / 9 * 0.18 + rope + (H2(c.id, 2, 4) - 0.5) * 0.12;
+    return ramp(CRU, l, x, y);
+  }
+  // the fire: molten rock flowing in ropy bands under plates of dark crust (domed, their rims glowing orange,
+  // white-hot in the seams); the plates crowd the shallows (slag) and open in the deep
+  const LV2 = [[60, 12, 6], [140, 36, 10], [210, 80, 18], [244, 132, 34], [255, 190, 72], [255, 230, 150], [255, 250, 220]];
+  const PL = [[16, 8, 8], [30, 14, 10], [48, 22, 14], [70, 34, 20], [96, 50, 28]];
   function lavaAt(t, f, x, y) {
-    const wx = x + (K.noise(x / 23, y / 23) - 0.5) * 10, wy = y + (K.noise(x / 23 + 5, y / 23) - 0.5) * 10;
-    const [f1, f2, id] = worley(wx, wy, 13), seam = f2 - f1, open = K.fbm(x / 70 + 3, y / 70, 3) + (f > 6 ? 0.08 : 0) - (t === 11 ? 0.3 : 0);
-    let k;
-    if (open > 0.54) { const m = K.noise(x / 6, y / 6) + B(x, y) * 0.15; k = m > 0.62 ? 7 : m > 0.42 ? 6 : 5; }        // open fire
-    else if (seam < 2) k = 6;                                                                                         // a seam, white-hot
-    else if (seam < 4.2) k = seam < 3 ? 5 : 4;                                                                      // its glowing edge
-    else { const lit = (f1 < 4 ? 0 : 1) + (H2(id, 3, 9) > 0.5 ? 1 : 0) + B(x, y) * 0.6; k = lit > 1.7 ? 2 : lit > 0.9 ? 1 : 0; if (open > 0.52 && seam < 5) k = 3; }   // a plate of crust
-    if (f < 4) k = Math.min(k, f < 2 ? 1 : 3);                                                                     // crusted at the shore (slag)                                                                                   // crusted at the rim
-    const c = LV[k]; return pk(c[0], c[1], c[2]);
+    const fa = K.noise(x / 160 + 9, y / 160) * TAU, u = x * Math.cos(fa) + y * Math.sin(fa), v = -x * Math.sin(fa) + y * Math.cos(fa);
+    const band = Math.sin(v * 0.32 + K.noise(u / 30, v / 30) * 6) * 0.5 + 0.5;
+    const molten = 0.22 + band * 0.22 + Math.min(1, f / 12) * 0.12 + (K.noise(x / 14, y / 14) > 0.7 ? 0.14 : 0);
+    const coverage = (t === 11 ? 0.92 : t === 12 ? 0.78 : 0.6) + (K.noise(x / 60, y / 60) - 0.5) * 0.3 - Math.min(0.15, f * 0.01);
+    const c = cell(x + (K.noise(x / 25, y / 25) - 0.5) * 8, y + (K.noise(x / 25 + 4, y / 25) - 0.5) * 8, 20, 23), seam = c.f2 - c.f1;
+    const plated = H2(c.id, 4, 4) < coverage;
+    if (plated && seam > 1.6) {
+      const rim = Math.min(1, (seam - 1.6) / 2.4);
+      if (rim < 0.3) return ramp(LV2, 0.42 - rim * 0.8, x, y);             // its glowing rim
+      const l = 0.5 - (c.dx + c.dy) / 17 * 0.22 - c.f1 / 17 * 0.2 + (H2(c.id, 6, 2) - 0.5) * 0.15;
+      return ramp(PL, l, x, y);
+    }
+    if (plated && seam <= 1.6) return ramp(LV2, seam < 0.8 ? 0.72 : 0.55, x, y);   // a seam between plates, hottest in its middle
+    return ramp(LV2, molten, x, y);                                        // open fire
   }
   function floorAt(R, t, x, y, at) {
-    const X = art(), cx = Math.floor(x / T), cy = Math.floor(y / T), fx = H2(cx, cy, 51) > 0.5, fy = H2(cx, cy, 52) > 0.5;
     const ff = fireField(x, y, at);
     if (ff > 0) return lavaAt(t, ff, x, y);
     let c;
-    if (t === 15) {                                                                          // cooling crust: plates, their seams still warm
-      const wx = x + (K.noise(x / 17, y / 17) - 0.5) * 8, wy = y + (K.noise(x / 17 + 9, y / 17) - 0.5) * 8, [f1, f2, id] = worley(wx, wy, 10), seam = f2 - f1, lit = (f1 < 3 ? 0 : 1) + (H2(id, 5, 9) > 0.5 ? 1 : 0) + B(x, y) * 0.6;
-      const CR = [[30, 20, 18], [48, 32, 28], [66, 46, 40], [88, 62, 50]];
-      const q = seam < 1.4 ? null : CR[lit > 1.7 ? 3 : lit > 0.9 ? 2 : 1]; c = q ? pk(q[0], q[1], q[2]) : (K.noise(x / 9, y / 9) > 0.55 ? pk(170, 60, 22) : pk(90, 30, 16));
-    }
-    else if (t === 14) c = shade(tex(X.hex, x, y, fx, false) || pk(40, 40, 46), 1.3);       // column tops
-    else { c = tex(X.basalt, x + (H2(cx, cy, 53) * 30 | 0), y, fx, fy) || pk(34, 34, 40); c = shade(c, 1.35); if (t === 18) { const a = K.fbm(x / 22, y / 22, 3) + B(x, y) * 0.1; c = mixc(c, 120, 112, 108, a > 0.55 ? 0.55 : a > 0.45 ? 0.32 : 0.15); } }
-    // the shore: crust with lava at its edge (the sheet's own edge tile), then scorched stone
-    if (ff > -4) { const e = tex(X.crustedge, x, y, fx, fy); if (e) c = mixc(e, 255, 120, 40, 0.12); }
-    else if (ff > -9) c = mixc(c, 90, 30, 18, 0.25);
+    if (t === 15) c = crustAt2(x, y);
+    else if (t === 14) c = hexAt(x, y);
+    else { c = basaltAt(x, y, 0); if (t === 18) { const a = K.fbm(x / 22, y / 22, 3) + B(x, y) * 0.1; c = mixc(c, 112, 106, 104, a > 0.58 ? 0.45 : a > 0.48 ? 0.25 : 0.0); } }
+    // the shore: scorched and crusted, warm close to the fire
+    if (ff > -3) c = mixc(crustAt2(x, y), 255, 120, 40, 0.18 * (1 + ff / 3));
+    else if (ff > -8) c = mixc(c, 70, 24, 14, 0.3 * (1 + (ff + 3) / 5));
     if (at(x, y - 1) === 1 || at(x, y - 3) === 1) c = shade(c, 0.55);
     return c;
   }
+  // the cliff walls: columnar basalt, fractured into vertical plates (each plate's face lit on its left, shadowed
+  // on its right), with a horizontal joint now and then; computed in world space, so faces line up across tiles
   function wallAt(R, x, y, d, F, at) {
     if (d <= F && at(x, y + d) !== 0) {
-      if (d <= 1) return pk(10, 8, 10);
-      const X = art(), top = F - d, run = Math.floor(x / 32), W2 = H2(run, 2, 71) > 0.5 ? X.wall0 : X.wall1;
-      let c = tex(W2, x, Math.round(top * (W2.h / F)), H2(run, 3, 72) > 0.5, false) || pk(30, 30, 36);
-      if (d < 8) c = shade(c, 0.6 + d * 0.05);
+      if (d <= 1) return pk(8, 7, 10);
+      const top = F - d, fy = top / F;
+      const wv = x + (K.noise(x / 40, (y + d) / 60) - 0.5) * 6, colW = 9 + H2(Math.floor(wv / 9), 3, 71) * 5, col = Math.floor(wv / colW), fx = (wv - col * colW) / colW;
+      let l = 0.36 + (0.5 - fx) * 0.32 - fy * 0.25 + (H2(col, 5, 72) - 0.5) * 0.12;
+      if (fx < 0.08) l += 0.18; else if (fx > 0.9) l = 0.04;
+      const joint = Math.abs((((y + d) * 0.06 + H2(col, 7, 73) * 3) % 1) - 0.5) < 0.03; if (joint) l = 0.06;
+      if (top < 3) l += 0.2;                                               // the lit rim at the top of the face
+      let c = ramp(BAS, l, x, y); if (d < 8) c = shade(c, 0.6 + d * 0.05);
       const [L1, T1] = R.lightAt ? R.lightAt(x, y + d) : [1, 0]; return light(c, L1, T1, x, y, R);
     }
     if (at(x, y + 1) !== 1 || at(x, y + 2) !== 1) return pk(58, 50, 52);
-    // the top of the rock: dark, ash on it, a few cinders
-    const a = K.noise(x / 7, y / 7) + B(x, y) * 0.3; return H2(x >> 2, y >> 2, 3) > 0.992 ? pk(120, 44, 20) : a > 0.72 ? pk(36, 32, 36) : a > 0.45 ? pk(24, 22, 26) : pk(16, 14, 18);
+    // the top of the rock: boulders and ash on it, crisp (not a blur), a few cinders
+    if (H2(x >> 2, y >> 2, 3) > 0.994) return pk(120, 44, 20);
+    return basaltAt(x * 1.2, y * 1.2, 0.18);
   }
   // the light: the dark of the mountain, warmed red-orange by the fire
   function light(c, L1, T1, x, y, R) { const l = Math.min(1.25, (R && R.def && !R.def.indoor ? 0.78 : 0.5) + L1 * 0.7) + B(x, y) * 0.05; let o = shade(c, l); if (T1 > 0.05) o = mixc(o, 255, 110, 40, Math.min(0.3, T1 * 0.35)); return o; }
