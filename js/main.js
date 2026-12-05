@@ -396,7 +396,7 @@
   // rewards for clearing a level: a weapon, a suit of armour ("armor:id"), or someone rescued ("rescue:who")
   function grant(id) {
     if (id.startsWith("armor:")) { const k = id.slice(6), A2 = Gear.ARMOR[k]; if (Gear.gainArmor(k)) banner = { title: A2.name.toUpperCase(), sub: "New armour, worn. Change it in Settings > Gear", t0: time + 2.5 }; }
-    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "tinker" ? { title: "KAʻIMI IS FREE", sub: "The keeper of the machine is setting up her workshop on your island", t0: time + 5 } : who === "photog" ? { title: "KAWIKA IS FREE", sub: "The explorer is making the Star Cave his darkroom", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
+    else if (id.startsWith("rescue:")) { const who = id.slice(7); if (window.Story && Story.rescued && Story.rescued(who)) { Gear.rescue(who); return; } if (Gear.rescue(who)) banner = who === "vendor" ? { title: "MAKANI THE TRADER IS FREE", sub: "He is reopening his stall on your island", t0: time + 5 } : who === "tinker" ? { title: "KAʻIMI IS FREE", sub: "The keeper of the machine is setting up her workshop on your island", t0: time + 5 } : who === "photog" ? { title: "KAWIKA IS FREE", sub: "The explorer is making the Star Cave his darkroom", t0: time + 5 } : { title: "KAMAKA THE SMITH IS FREE", sub: "He is building his forge on your island", t0: time + 5 }; }
     else { const w = Combat.weapons.find((q) => q.id === id); if (Combat.gain(id) && w) banner = { title: w.name.toUpperCase(), sub: "A new weapon is yours", t0: time + 2.5 }; }
   }
   Level.onUnlock = () => { if (window.Net && Net.isHost()) Net.send({ t: "sync", un: [...Level.unlocked] }); };
@@ -1029,6 +1029,8 @@
     if (scene === "cave") {
       if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
       if (player.y < Cave.EXIT_Y) goTo("island");
+      if (window.Story && Story.caveTick && Story.caveTick(player)) { pressedE = false; return; }
+      if (window.Mural && Mural.near(player.x, player.y)) { prompt = { x: Mural.X, y: Mural.Y - 60 }; if (pressedE) { dialog = { name: "A carving", lines: Gear.flag("seen_mural") ? ["The old fire, and the eight shards round it. And the ninth place, chipped away.", "Under it, the prophecy: when the shards are thrown together into the fire of the mountain, the white fire burns again, and whoever holds it holds the war."] : ["A carving in the rock, smoothed and old: a sun, and stones round it in a ring. One place in the ring has been chipped away."], i: 0, start: performance.now() }; pressedE = false; return; } }
       // Kawika, in his darkroom on the ledge (once he's free)
       if (window.Darkroom && Darkroom.near(player.x, player.y)) {
         prompt = { x: Darkroom.NPC.x, y: Darkroom.NPC.y - 40 };
@@ -1524,12 +1526,15 @@
     Combat.drawGround(actx, ox, oy);
     bctx.clearRect(0, 0, LW, LH);
     if (window.Darkroom) Darkroom.render(actx, bctx, ox, oy, t, player.y, player.x);
+    if (window.Mural) Mural.render(actx, bctx, ox, oy, t, player.y);
+    for (const o of worldExtras("cave")) o.draw(o.y < player.y ? actx : bctx, ox, oy, t);
+    if (window.Cine) Cine.drawFx(bctx, ox, oy, t, gctx);
     Cave.renderOverlay(bctx, ox, oy, LW, LH, t);
-    drawPrompt(bctx, ox, oy, t);
+    if (!hudHidden()) drawPrompt(bctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     hctx.drawImage(caveVignette, 0, 0);
-    drawHearts(hctx);
-    drawCombatHUD(hctx);
+    if (!hudHidden()) { drawHearts(hctx);
+    drawCombatHUD(hctx); }
     const box = drawDialogBox(hctx);
     sctx.imageSmoothingEnabled = false;
     drawMate(ox, oy, t);
@@ -1956,6 +1961,7 @@
     }
     // title banner
     bannerT = t - banner.t0;
+    if (hudHidden()) return;
     if (bannerT > 0 && bannerT < 6) {
       const a = bannerT < 1 ? bannerT : bannerT > 4.5 ? Math.max(0, (6 - bannerT) / 1.5) : 1;
       sctx.globalAlpha = a;

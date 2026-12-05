@@ -282,7 +282,7 @@ OUT['vents'] = dict(map=[''.join(r) for r in g], props=p, spawn=dict(x=6, y=foot
          waves=[[E('tshark', 156, 30), E('tshark', 170, 32), E('spitcrab', 152, fy(152), enter='scurry', tribe=67), E('crab', 160, fy(160), enter='burst', tribe=67), E('crab', 172, fy(172), enter='burst', tribe=67)],
                 [E('tshark', 160, 34), E('tshark', 168, 28), E('bigshark', 164, 37), E('ray', 156, 35), E('ray', 174, 30)],
                 [E('brute', 164, fy(164, 3), tribe=68), E('spear', 158, fy(158), tribe=68), E('spear', 170, fy(170), tribe=68), E('tshark', 164, 32), E('pueo', 162, fy(162, -2), tribe=69), E('pueo', 168, fy(168, -2), tribe=69)]]),
-    dict(title="KAI-UILA", sub="The Storm Ray", rect=[188, 14, 229, 50], final=1, zoneDone="ZONE 2 CLEARED", zoneSub="The Archipelago is at peace", reward='rescue:smith', unlocks='pass',
+    dict(title="KAI-UILA", sub="The Storm Ray", rect=[188, 14, 229, 50], final=1, zoneDone="ZONE 2 CLEARED", zoneSub="The Archipelago is at peace", reward='rescue:smith',
          waves=[[E('giantray', 210, 32, enter='scurry')]])],
   gates=[dict(x=6, y=foot[6] + 2.5, to='sanctum'), dict(x=182, y=foot[182] + 2.5, to='sanctum')])
 

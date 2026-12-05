@@ -320,11 +320,11 @@
   };
   Secret.makani = () => {
     if (!Gear.rescued("vendor")) return null;
-    if (Level.cleared.has("catacombs") && Level.DEFS.starfall && !Level.unlocked.has("starfall")) return {
+    if (Gear.flag("starChant") && Level.DEFS.starfall && !Level.unlocked.has("starfall")) return {
       lines: ["Back from the deep? Then listen. I have been waiting to tell someone.", "When I was carried off through the highlands I saw a star come down into the jungle under the crown. It burned violet. It is burning still.", "There is an old trail in, torches all along it. The geckos that came out of there had skin full of stars.", "I have marked it on Kahu Lā's globe. Go fast: whatever is open there won't stay open long.", "And the shells you see there: take what you can, but they belong to the sky. None of them will come home with you."],
       onEnd: () => { Level.unlock("starfall"); Secret.reveal(); },
     };
-    if (Level.cleared.has("starfall") && Level.DEFS.starsea && !Level.unlocked.has("starsea")) return {
+    if (Level.cleared.has("starfall") && Level.cleared.has("catacombs") && Level.DEFS.starsea && !Level.unlocked.has("starsea")) return {
       lines: ["You came back out of the jungle. Good.", "A sailor at the reef told me a second star went into the sea past the islands, down where the water is black.", "The sharks out there are wrong now, he says. Something in the deep shines like the night sky.", "It is on the globe, in the Archipelago. The same as before: be quick, and leave the shells to the sea."],
       onEnd: () => { Level.unlock("starsea"); Secret.reveal(); },
     };

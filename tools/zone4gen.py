@@ -101,7 +101,7 @@ arenas = [
          seals=[[58.6, 24, 59.4, 28.9], [85.1, 37.6, 88.9, 38.4]],
          waves=[[E('lionsmane', 68, 33), E('mite', 60, 31), E('mite', 86, 31), E('mite', 73, 22), E('tshark', 80, 31)],
                 [E('lionsmane', 79, 33), E('kanapi', 63, 26, enter='burst'), E('kanapi', 84, 28, enter='burst'), E('nest', 73, 40), E('mite', 61, 36), E('mite', 85, 36)]]),
-    dict(title='THE MOTHER POOL', sub='The oldest water', rect=[34, 43, 63, 62], final=1, unlocks='basin',
+    dict(title='THE MOTHER POOL', sub='The oldest water', rect=[34, 43, 63, 62], final=1, unlocks='basin', reward='chain',
          seals=[[62.6, 52, 63.4, 55.9], [33.4, 54.4, 34.4, 58.9]],
          waves=[[E('lionsmane', 45, 53), E('tshark', 52, 53), E('mite', 38, 47), E('mite', 58, 47)],
                 [E('kanapi', 40, 50, enter='burst'), E('kanapi', 56, 56, enter='burst'), E('nest', 37, 54), E('nest', 59, 51), E('mite', 44, 47), E('mite', 52, 59)],
@@ -191,7 +191,7 @@ arenas = [
          waves=[[E('tshark', 78, 34), E('tshark', 84, 33), E('glowwisp', 68, 30), E('glowwisp', 92, 36), E('mite', 74, 44)],
                 [E('tshark', 80, 34), E('glowwisp', 70, 40), E('glowwisp', 90, 30), E('kanapi', 68, 36, enter='burst'), E('kanapi', 92, 40, enter='burst'), E('mite', 80, 25)],
                 [E('tshark', 76, 33), E('tshark', 86, 35), E('glowwisp', 72, 26), E('kanapi', 90, 42, enter='burst'), E('mite', 68, 40), E('mite', 92, 28)]]),
-    dict(title='KANAPĪ-NUI', sub='The mother of the brood', rect=[21, 50, 56, 74], final=1, unlocks='catacombs',
+    dict(title='KANAPĪ-NUI', sub='The mother of the brood', rect=[21, 50, 56, 74], final=1, unlocks='catacombs', reward='armor:niho',
          seals=[[55.6, 60, 56.4, 65.9], [20.1, 74.6, 23.9, 75.4]], waves=[[E('kanapinui', 38, 62, enter='burst')]]),
 ]
 # where she passes beneath the basin outside the fights: the Terraces only show it (a heave, a rumble, calm
@@ -265,7 +265,7 @@ arenas = [
          seals=[[70, 47.6, 72.9, 48.4], [50, 66.6, 52.9, 67.4]],
          waves=[[E('revenant', 61, 49), E('revenant', 81, 63), E('scarab', 51, 57), E('scarab', 52, 57), E('scarab', 51, 58), E('scarab', 89, 55), E('scarab', 88, 56), E('scarab', 89, 57)],
                 [E('revenant', 71, 53), E('aka', 51, 52), E('aka', 89, 62), E('scarabball', 70, 63)]]),
-    dict(title='ʻŌPEʻAPEʻA-KOKO', sub='The blood bat', rect=[8, 56, 40, 80], final=1, reward='rescue:tinker', zoneDone='ZONE 4 CLEARED', zoneSub='The Glowing Deep is quiet. Makani has news for you',
+    dict(title='ʻŌPEʻAPEʻA-KOKO', sub='The blood bat', rect=[8, 56, 40, 80], final=1, reward='rescue:medic', zoneDone='ZONE 4 CLEARED', zoneSub='The Glowing Deep is quiet. Makani has news for you',
          seals=[[40.6, 68, 41.4, 70.9]], waves=[[E('bloodbat', 24, 70, enter='descend')]]),
 ]
 OUT['catacombs'] = dict(title='THE OBSIDIAN CATACOMBS', sub='The oldest dead', zone=4, level=3, hpMul=2.05, ruins='catacomb', bg='abyss', cliff=60, wallFace=56, ivy=0, amb='ruins_halls', indoor=0,

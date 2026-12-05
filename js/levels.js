@@ -1487,6 +1487,7 @@
     ctx.fillStyle = "rgba(255,230,150,0.18)"; ctx.fillRect(X - 9, Y - 40, 18, 52); ctx.fillStyle = "rgba(255,240,190,0.22)"; ctx.fillRect(X - 4, Y - 46, 8, 58);
     ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.fillRect(X - 8, Math.round(y) + 2, 16, 3);
     const r = b.reward;
+    if (window.Story && Story.drawRescue && Story.drawRescue(ctx, b, X, Math.round(y), t)) return;
     if (r.startsWith("armor:")) { const A = Gear.ARMOR[r.slice(6)], v = A ? A.pal.v : [160, 120, 80], V = A ? A.pal.V : [110, 80, 50], l = A ? A.pal.l : [200, 160, 110], c = (q) => `rgb(${q[0]},${q[1]},${q[2]})`;
       ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 9, Y - 10, 18, 17); ctx.fillStyle = c(V); ctx.fillRect(X - 8, Y - 9, 16, 15); ctx.fillStyle = c(v); ctx.fillRect(X - 7, Y - 9, 13, 13); ctx.fillStyle = c(l); ctx.fillRect(X - 7, Y - 9, 4, 13); ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 2, Y - 9, 3, 4); }
     else if (r.startsWith("rescue:")) { ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 3, Y - 13, 7, 22); ctx.fillStyle = "#ffd27a"; ctx.fillRect(X - 2, Y - 12, 5, 7); ctx.fillStyle = "#2a1a14"; ctx.fillRect(X - 1, Y - 10, 3, 3); ctx.fillStyle = "#e8b04a"; ctx.fillRect(X - 1, Y - 5, 3, 12); ctx.fillRect(X + 2, Y + 2, 3, 2); ctx.fillRect(X + 2, Y + 5, 2, 2); }

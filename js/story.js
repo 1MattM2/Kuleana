@@ -185,7 +185,19 @@
   // ---------------------------------------------------------------- the island each frame
   // a cutscene waiting to happen here (the intro on a new voyage; scenes queued by what happened away)
   let lastTry = -9;
+  // saves from before the story: what had already happened is taken as having happened
+  function migrate() {
+    if (F("migrated")) return; Gear.ext().flags.migrated = 1;
+    if (Level.cleared.size && !F("introDone")) Gear.ext().flags.introDone = 1;
+    if (Gear.rescued("photog")) { Gear.ext().flags.explorerFree = 1; }
+    if (Level.cleared.has("crown")) Gear.ext().flags.wayStone = Gear.ext().flags.seen_keeperStone = 1;
+    if (Level.cleared.has("vents")) Gear.ext().flags.eyeOfKu = Gear.ext().flags.seen_keeperEye = 1;
+    if (Level.cleared.has("heart")) Gear.ext().flags.starChant = 1;
+    if (Gear.built("forge") && !Gear.ext().built.includes("forge")) Gear.ext().built.push("forge");
+  }
+  Story.migrate = migrate;
   Story.islandTick = function (P) {
+    migrate();
     if (!window.Cine || Cine.active || (G() && G().fadeBusy())) return false;
     if (G().test()) return false;
     const now = G().time(); if (now - lastTry < 0.5) return false; lastTry = now;
@@ -219,6 +231,8 @@
   };
   Story.talk = function (who, p) {
     if (window.Village && p) Village.hold(p, G().player.x, G().player.y);
+    // Makani with news of a star come down (the anomalies): his news first
+    if (who === "vendor" && window.Secret && Secret.makani()) { const M = Secret.makani(); G().say("Makani", M.lines, () => { if (p) Village.release(p); M.onEnd && M.onEnd(); }); return; }
     const end = () => { if (p) Village.release(p); if (window.Trades && Trades.open) Trades.open(who); };
     G().say((Cine.CAST[who] || {}).name || who, Story.lines(who), end);
   };
@@ -228,4 +242,254 @@
     const Q = Story.ON_CLEAR[name]; if (Q) for (const id of [].concat(Q)) Story.queue(id);
   };
   Story.ON_CLEAR = {};
+
+  // ================================================================== the rescues
+  // how each captive looks where the land's last fight ended, waiting to be freed
+  const stoneCache = {};
+  function stoneOf(who) {
+    if (stoneCache[who]) return stoneCache[who];
+    const f = Cine.frame(who, "side", 0); if (!f) return null;
+    const [cv, x] = K.canvas(24, 32); x.drawImage(f, 0, 0); const img = x.getImageData(0, 0, 24, 32), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * 0.3 + d[i + 1] * 0.5 + d[i + 2] * 0.2) / 255, v = l > 0.6 ? 168 : l > 0.42 ? 128 : l > 0.26 ? 92 : 58; d[i] = v; d[i + 1] = v - 4; d[i + 2] = v + 6; }
+    x.putImageData(img, 0, 0); return (stoneCache[who] = cv);
+  }
+  Story.stoneOf = stoneOf;
+  Story.drawRescue = function (ctx, b, X, Y, t) {
+    const r = b.reward; if (!r.startsWith("rescue:")) return false;
+    const who = r.slice(7);
+    if (who === "vendor") {
+      // Makani, curled in the ash of the ember giant: a ring of cooling cinders, cracks still glowing, smoke
+      ctx.fillStyle = "#1e1612"; ctx.beginPath(); ctx.ellipse(X, Y - 2, 22, 8, 0, 0, TAU); ctx.fill();
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, r2 = 14 + K.hash2(k, 1, 4) * 7; if (Math.sin(t * 2 + k) > 0) { ctx.fillStyle = k % 3 ? "#ff6a2a" : "#ffcf6a"; ctx.fillRect(Math.round(X + Math.cos(a) * r2), Math.round(Y - 2 + Math.sin(a) * r2 * 0.36), 2, 1); } }
+      const f = Cine.frame("vendor", "side", 0); if (f) { ctx.save(); ctx.translate(X, Y - 4); ctx.rotate(-Math.PI / 2); ctx.globalAlpha = 0.95; ctx.drawImage(f, -16, -12); ctx.restore(); ctx.globalAlpha = 1; }
+      for (let k = 0; k < 4; k++) { const u = (t * 0.4 + k / 4) % 1; ctx.fillStyle = `rgba(90,84,90,${0.45 * (1 - u)})`; ctx.fillRect(Math.round(X - 8 + k * 5 + Math.sin(u * 5) * 3), Math.round(Y - 10 - u * 26), 3, 3); }
+      return true;
+    }
+    if (who === "smith") {
+      // Kamaka, buried to the chin on the sandbar: a mound of wet sand, his head, his beard, his eyes rolling
+      ctx.fillStyle = "#c8a870"; ctx.beginPath(); ctx.ellipse(X, Y - 1, 16, 6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = "#e2c890"; ctx.beginPath(); ctx.ellipse(X - 3, Y - 3, 11, 3, 0, 0, TAU); ctx.fill();
+      const f = Cine.frame("smith", "front", 0); if (f) ctx.drawImage(f, 0, 0, 24, 18, X - 12, Y - 19, 24, 18);
+      if (Math.sin(t * 1.3) > 0.85) { ctx.fillStyle = "#e8e0d0"; ctx.fillRect(X - 5, Y - 9, 2, 1); ctx.fillRect(X + 3, Y - 9, 2, 1); }
+      for (let k = 0; k < 3; k++) { const u = (t * 0.5 + k / 3) % 1; ctx.fillStyle = `rgba(230,250,255,${0.6 * (1 - u)})`; ctx.fillRect(Math.round(X - 18 - u * 6 + k * 18), Math.round(Y + 4), 6, 1); }
+      return true;
+    }
+    if (who === "photog") {
+      // Kawika, turned to stone mid-shout, his camera raised; a faint glow in the cracks of the curse
+      const f = stoneOf("explorer"); if (f) ctx.drawImage(f, X - 12, Y - 31);
+      ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.fillRect(X - 9, Y + 1, 18, 3);
+      for (let k = 0; k < 5; k++) if (Math.sin(t * 2.4 + k * 1.3) > 0.5) { ctx.fillStyle = "#c86aff"; ctx.fillRect(Math.round(X - 5 + K.hash2(k, 1, 8) * 10), Math.round(Y - 28 + K.hash2(k, 2, 8) * 24), 1, 2); }
+      return true;
+    }
+    if (who === "medic") {
+      // Lehua in a pod of the brood: a translucent sac on a stalk of resin, veins pulsing, her shape inside
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+      ctx.fillStyle = "#3a2a18"; ctx.fillRect(X - 2, Y - 4, 4, 6);
+      ctx.fillStyle = `rgba(160,120,70,${0.75})`; ctx.beginPath(); ctx.ellipse(X, Y - 20, 12, 18, 0, 0, TAU); ctx.fill();
+      const f = Cine.frame("medic", "front", 0); if (f) { ctx.globalAlpha = 0.55; ctx.drawImage(f, X - 12, Y - 36); ctx.globalAlpha = 1; }
+      ctx.fillStyle = `rgba(236,210,150,${0.35 + pulse * 0.2})`; ctx.beginPath(); ctx.ellipse(X - 4, Y - 26, 4, 7, -0.3, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(110,60,40,${0.6 + pulse * 0.3})`; ctx.lineWidth = 1; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(X - 10 + k * 6, Y - 6); ctx.quadraticCurveTo(X - 12 + k * 7, Y - 22, X - 6 + k * 4, Y - 36); ctx.stroke(); }
+      return true;
+    }
+    if (who === "warrior") {
+      const f = Cine.frame("warrior", "front", 0); if (f) { ctx.globalAlpha = 0.6; ctx.drawImage(f, X - 12, Y - 31); ctx.globalAlpha = 1; }
+      return true;
+    }
+    return false;
+  };
+  // a captive taken up: the scene where they're freed (in the land), and their homecoming queued
+  Story.rescued = function (who) {
+    const L = Level.cur, b = L && L.pickups.find((q) => q.reward === "rescue:" + who), pos = b ? { x: b.x, y: b.y } : { x: G().player.x + 30, y: G().player.y };
+    if (G().test()) return false;
+    const S = { vendor: "freeVendor", smith: "freeSmith", photog: "findKawika", medic: "freeMedic", warrior: "freeWarrior" }[who];
+    if (!S || !Story.SCENES[S]) return false;
+    Story.pos = pos; Story.play(S);
+    return true;
+  };
+
+  // ---- Section 1: Makani, out of the ember giant
+  Story.SCENES.freeVendor = async (c) => {
+    const p = Story.pos; c.hero(p.x - 34, p.y + 6, "side"); await c.bars(true);
+    await c.pan(p.x, p.y - 10, 1);
+    c.actor("vendor", { who: "vendor", x: p.x, y: p.y, dir: "down", alpha: 1 }); c.sfx("hurt");
+    c.emote("vendor", "sweat", 1.6); await c.wait(0.8);
+    await c.say("vendor", "*cough* Is it out? Is the fire out?");
+    await c.say("vendor", "That thing... Kahu-Ahi. The tiki fed me to it like a log to a fire. It wore me like a heart.");
+    await c.say("vendor", "You came for me? All this way, for a trader?");
+    c.emote("hero", "heart", 1.4);
+    await c.say("vendor", "Listen. The others aren't here. The tiki took them over the water: I heard the war canoes, paddles in the dark.");
+    await c.say("vendor", "And this. I pulled it off a dead tiki before they threw me in.");
+    c.flash("255,236,180", 0.5); c.sfx("pickup");
+    await c.say("narrator", "A flat stone, carved with lines and knots: a chart of the sea roads. It points from the highlands' shore to a scatter of islands on the reef... and past them, inland, to a carved eye.");
+    await c.say("vendor", "A way-stone. Take it to Kahu Lā: the old man reads stones better than anyone alive.");
+    await c.say("vendor", "I'll find my own way home. I know these hills. Go on!");
+    c.do(() => { set("wayStone"); Story.queue("homeVendor"); });
+    await c.walk("vendor", p.x - 90, p.y + 30, 60); c.remove("vendor");
+    await c.release(0.8); await c.bars(false);
+  };
+  Story.SCENES.homeVendor = async (c) => {
+    const C2 = Village.CAMP; await c.bars(true);
+    c.actor("vendor", { who: "vendor", x: C2.x + 30, y: C2.y + 4, dir: "left" }); c.actor("chief", { who: "chief", x: C2.x - 22, y: C2.y + 4, dir: "right" }); c.actor("builder", { who: "builder", x: C2.x, y: C2.y - 18, dir: "down" });
+    await c.pan(C2.x, C2.y - 6, 1.2);
+    await c.say("chief", "Makani! Oh, Makani.");
+    await c.say("vendor", "Aliʻi. They burned my stall.");
+    await c.say("builder", "Then I'll build you a better one. Bring me wood and thatch.");
+    await c.say("vendor", "Hear that? Bring Pono what he needs, and I'll trade you anything I have. Even the good shells.");
+    await c.say("chief", "Show Kahu Lā the stone. If ʻAnāʻanā's road goes over the sea, that is where we go next.");
+    await c.release(0.8); await c.bars(false);
+  };
+  // ---- Section 2: Kamaka, dug out of the sand; the Eye of Kū
+  Story.SCENES.freeSmith = async (c) => {
+    const p = Story.pos; c.hero(p.x - 34, p.y + 6, "side"); await c.bars(true);
+    await c.pan(p.x, p.y - 10, 1);
+    c.actor("smith", { who: "smith", x: p.x, y: p.y, dir: "down", hidden: true });
+    c.fx((ctx, ox, oy, t) => { if (!Cine.actors.get("smith") || !Cine.actors.get("smith").hidden) return; const f = Cine.frame("smith", "front", 0); ctx.fillStyle = "#c8a870"; ctx.beginPath(); ctx.ellipse(p.x - ox, p.y - oy - 1, 16, 6, 0, 0, TAU); ctx.fill(); if (f) ctx.drawImage(f, 0, 0, 24, 18, Math.round(p.x - ox - 12), Math.round(p.y - oy - 19), 24, 18); });
+    await c.say("smith", "Ahh! A face! Get me OUT of here!");
+    for (let k = 0; k < 3; k++) { c.sfx("hop"); c.shake(0.15); for (let j = 0; j < 8; j++) Combat.addPart({ x: p.x + (Math.random() - 0.5) * 20, y: p.y - 4, vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 60, g: 260, life: 0.6, col: "#d8c090", size: 1, kind: "debris" }); await c.wait(0.45); }
+    c.do(() => { Cine.actors.get("smith").hidden = false; }); c.sfx("splash");
+    await c.say("smith", "Four tides. They buried me to the chin and sat on the rocks to watch the sea come in. Four tides, and it never came high enough. Ha!");
+    await c.say("smith", "The sorcerer's men. They're taking every shard they can find, and every one goes the same way: to his temple, in the ruins of the interior.");
+    await c.say("smith", "No road goes there. Not on foot. Their own sun gate stands in the ruins, and it only answers to a key. This.");
+    c.flash("200,120,80", 0.5); c.sfx("pickup");
+    await c.say("narrator", "A disc of black obsidian, warm to the touch, carved with a staring eye at its centre. The Eye of Kū.");
+    await c.say("smith", "I took it off their kahuna when he bent down to laugh at me. Cost me a beating. Worth it.");
+    await c.say("smith", "Kahu Lā can tune our gate to theirs with that. Then you can go and knock on the sorcerer's door.");
+    c.do(() => { set("eyeOfKu"); Story.queue("homeSmith"); });
+    await c.walk("smith", p.x - 80, p.y + 30, 50); c.remove("smith");
+    await c.release(0.8); await c.bars(false);
+  };
+  Story.SCENES.homeSmith = async (c) => {
+    const C2 = Village.CAMP; await c.bars(true);
+    c.actor("smith", { who: "smith", x: C2.x + 30, y: C2.y + 6, dir: "left" }); c.actor("builder", { who: "builder", x: C2.x + 4, y: C2.y - 16, dir: "right" }); c.actor("chief", { who: "chief", x: C2.x - 24, y: C2.y + 4, dir: "right" });
+    await c.pan(C2.x, C2.y - 6, 1.2);
+    await c.say("builder", "Kamaka! You stink of the sea.");
+    await c.say("smith", "And you of sawdust. Where's my forge?");
+    await c.say("builder", "Under a heap of ash. Bring me stone, and I'll build you a forge that'll outlast us both.");
+    await c.say("smith", "Until then I'll work in the open. The anvil doesn't care about a roof.");
+    await c.say("chief", "Take the Eye to Kahu Lā. Whatever ʻAnāʻanā is doing in that temple, I want it stopped before it's finished.");
+    await c.release(0.8); await c.bars(false);
+  };
+  // ---- the keeper: reading the way-stone; tuning the gate with the Eye; the enchantment; his warning
+  Story.keeperTalk = function () {
+    if (F("wayStone") && !F("seen_keeperStone")) { Story.play("keeperStone"); return true; }
+    if (F("eyeOfKu") && !F("seen_keeperEye")) { Story.play("keeperEye"); return true; }
+    if (Level.cleared.has("basin") && !F("gateEnchanted")) { Story.play("keeperEnchant"); return true; }
+    return false;
+  };
+  const keeperPos = () => { const n = Level.cur.npcs.find((q) => q.who === "keeper"); return n ? { x: n.x, y: n.y } : { x: 17.4 * T, y: 8.6 * T }; };
+  Story.SCENES.keeperStone = async (c) => {
+    const k = keeperPos(); await c.bars(true); await c.pan(k.x - 30, k.y - 10, 0.8);
+    await c.say("keeper", "A way-stone. Tiki work, but old: older than ʻAnāʻanā, older than me.");
+    await c.say("keeper", "These lines are the sea roads. Here, the reef islands south of the great island: the Archipelago. The canoes went there.");
+    await c.say("keeper", "And here, inland, past the edge of the carving: the eye. Kahiki-loa. A temple nobody living has seen.");
+    await c.say("keeper", "There's no road marked to it. Whoever carved this never came back to finish the way.");
+    await c.say("keeper", "Go to the Archipelago. Our people are there, and someone there may know the rest.");
+    await c.release(0.6); await c.bars(false); G().openGlobe();
+  };
+  Story.SCENES.keeperEye = async (c) => {
+    const k = keeperPos(), gx = 14 * T, gy = 7.2 * T - 50; await c.bars(true); await c.pan(k.x - 30, k.y - 10, 0.8);
+    await c.say("keeper", "The Eye of Kū. So it's true: he has a gate of his own.");
+    await c.say("keeper", "Stand back. The old gates were all one gate, once. Ours still remembers the others' songs.");
+    await c.pan(gx, gy + 30, 1);
+    c.sfx("chant"); c.shake(0.3);
+    const stop = c.fx((ctx, ox, oy, t, gl, age) => { const R = 30 + age * 20; for (let k2 = 0; k2 < 40; k2++) { const a = k2 / 40 * TAU + age * 2; ctx.fillStyle = k2 % 2 ? "#f0a050" : "#5a2a14"; ctx.fillRect(Math.round(gx - ox + Math.cos(a) * R * 0.6), Math.round(gy - oy + 20 + Math.sin(a) * R * 0.4), 2, 2); } });
+    c.do(() => { Level.portalStyle = "tribal"; Level.cur.portalOpen = true; }); c.flash("240,160,80", 0.6);
+    await c.wait(1.6); stop(); c.do(() => { Level.cur.portalOpen = false; });
+    await c.say("keeper", "There. The ruins' gate answered. Orange and brown: the colours of the old tribal kapa. ʻAnāʻanā's people.");
+    await c.say("keeper", "The gate will take you to the pass below his temple. Go carefully. A sorcerer in his own temple is a sorcerer at his strongest.");
+    c.do(() => { Level.unlock("pass"); });
+    await c.release(0.6); await c.bars(false);
+  };
+  Story.SCENES.keeperEnchant = async (c) => {
+    const k = keeperPos(); await c.bars(true); await c.pan(k.x - 20, k.y - 10, 0.8);
+    await c.say("keeper", "Before you go down to the catacombs. Come here. Kneel.");
+    c.emote("hero", "?", 1.2);
+    await c.say("keeper", "Hold still. This is the oldest chant my family keeps.");
+    c.sfx("chant");
+    const stop = c.fx((ctx, ox, oy, t, gl, age) => { const P = G().player; for (let k2 = 0; k2 < 24; k2++) { const a = k2 / 24 * TAU + age * 3, r = 20 - age * 5; ctx.fillStyle = k2 % 2 ? "#ffe08a" : "#ff8a5a"; ctx.fillRect(Math.round(P.x - ox + Math.cos(a) * r), Math.round(P.y - oy - 14 + Math.sin(a) * r * 0.6), 1, 2); } });
+    await c.wait(2.2); c.flash("255,230,150", 0.7); stop();
+    await c.say("keeper", "There. The gate will answer to you now, as it answers to me. Speak to the disc, and it will listen.");
+    await c.say("hero", "Why? You're the keeper.");
+    await c.say("keeper", "I've watched the smoke of the braziers every night since the raid. It shows me the same thing, over and over.");
+    await c.say("keeper", "Something is coming for the keeper of the gate. I don't know when. I don't know what.");
+    await c.say("keeper", "Don't ask me more. Some things are fated, and the knowing doesn't change them. It only makes the waiting worse.");
+    c.do(() => set("gateEnchanted"));
+    await c.release(0.6); await c.bars(false);
+  };
+  // ---- Section 3: Kawika, found turned to stone
+  Story.SCENES.findKawika = async (c) => {
+    const p = Story.pos; c.hero(p.x - 34, p.y + 6, "side"); await c.bars(true); await c.pan(p.x, p.y - 12, 1);
+    c.actor("stone", { x: p.x, y: p.y, draw: (ctx, x, y) => { const f = stoneOf("explorer"); if (f) ctx.drawImage(f, x - 12, y - 31); } });
+    c.emote("hero", "!", 1.4); await c.wait(1);
+    await c.say("narrator", "Kawika. Or what ʻAnāʻanā left of him: stone from head to foot, his camera raised to his eye, his mouth open on a shout that never ended.");
+    await c.say("narrator", "Still, in the cracks of the curse, something flickers. He isn't gone. Not all the way.");
+    await c.say("narrator", "You lift him onto your back. He is very heavy, and very cold.");
+    c.do(() => { c.remove("stone"); Story.queue("kawikaStone"); });
+    await c.release(0.8); await c.bars(false);
+  };
+  Story.SCENES.kawikaStone = async (c) => {
+    const C2 = Village.CAMP, sx = C2.x + 4, sy = C2.y + 30; await c.bars(true);
+    c.actor("stone", { x: sx, y: sy, draw: (ctx, x, y, t, a) => { const f = a.free ? Cine.frame("explorer", "side", 0) : stoneOf("explorer"); if (f) ctx.drawImage(f, x - 12, y - 31); } });
+    c.actor("keeper", { who: "keeper", x: sx - 30, y: sy - 4, dir: "right" }); c.actor("smith", { who: "smith", x: sx + 28, y: sy - 2, dir: "left" }); c.actor("chief", { who: "chief", x: sx - 6, y: sy - 34, dir: "down" });
+    await c.pan(sx, sy - 14, 1.4);
+    await c.say("chief", "Kahu Lā came down from the sanctum himself. He's never left the gate in my lifetime.");
+    await c.say("keeper", "This is pōhaku curse, the sorcerer's prayer turned to stone. Stone holds whatever the sun gives it.");
+    await c.say("keeper", "I'll warm it with the sun's chant until it's ready to give. Kamaka: when it rings, strike. Not before.");
+    await c.say("smith", "I've struck a thousand stones. Never one with a man in it.");
+    c.sfx("chant");
+    const stop = c.fx((ctx, ox, oy, t, gl, age) => { for (let k2 = 0; k2 < 30; k2++) { const a = k2 / 30 * TAU + age, r = 26 - Math.min(20, age * 6); ctx.fillStyle = k2 % 3 ? "#ffe08a" : "#ff9a4a"; ctx.fillRect(Math.round(sx - ox + Math.cos(a) * r), Math.round(sy - oy - 16 + Math.sin(a) * r * 0.5), 1, 2); } });
+    await c.wait(2.6); c.sfx("chime"); await c.say("keeper", "Now!", { shout: true });
+    stop(); c.sfx("stone"); c.shake(0.6); c.flash("255,255,240", 0.9);
+    for (let j = 0; j < 30; j++) Combat.addPart({ x: sx + (Math.random() - 0.5) * 16, y: sy - 16 + (Math.random() - 0.5) * 20, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 120, g: 300, life: 0.9, col: Math.random() < 0.5 ? "#9a948a" : "#6a6660", size: 2, kind: "debris" });
+    c.do(() => { Cine.actors.get("stone").free = true; });
+    await c.wait(0.8);
+    await c.say("explorer", "...the light! Did you see it? Did anyone see it?!", { shout: true });
+    await c.say("explorer", "It came up out of the altar. Smoke, and fire inside the smoke, and a face... a face like a carved god's, but alive.");
+    await c.say("explorer", "And ʻAnāʻanā went down on his knees to it. And it... ate him. It drank him like water.");
+    await c.say("explorer", "Then it looked at me. That's the last thing I remember.");
+    await c.say("chief", "Kū.");
+    c.emote("keeper", "...", 2);
+    await c.say("explorer", "My camera! It's... it's all right. If I can develop what's on these plates, you'll see it too.");
+    await c.say("explorer", "I'll need a darkroom. Somewhere dark and cool. The sea cave, maybe.");
+    c.do(() => { set("explorerFree"); set("muralDue"); Gear.rescue("photog"); });
+    await c.say("chief", "When you're ready, come to the sea cave. Both of you. There's something there I should have shown you a long time ago.");
+    await c.release(0.8); await c.bars(false);
+  };
+  // ---- the carving in the sea cave: the chiefess tells it all, and sings the star-calling chant
+  Story.caveTick = function (P) {
+    if (!window.Cine || Cine.active || G().fadeBusy() || G().test()) return false;
+    if (F("muralDue") && !F("seen_mural") && window.Mural && Math.hypot(P.x - Mural.X, P.y - Mural.Y) < 200) { Story.play("mural"); return true; }
+    return false;
+  };
+  Story.SCENES.mural = async (c) => {
+    const mx = Mural.X, my = Mural.Y; await c.bars(true);
+    c.actor("chief", { who: "chief", x: mx - 26, y: my + 22, dir: "up", scene: "cave" });
+    c.actor("explorer", { who: "explorer", x: mx + 30, y: my + 30, dir: "left", scene: "cave" });
+    await c.heroWalk(mx, my + 34, 50);
+    await c.pan(mx, my - 4, 1.2);
+    await c.say("chief", "My grandmother brought me here when I was seven years old. She made me swear never to bring anyone. Tonight I'm breaking that oath.");
+    await c.pan(mx, my - 30, 1.2);
+    await c.say("chief", "The old fire. The Plasma, white as noon. And around it the shards it was broken into, one for every element.");
+    await c.say("chief", "Tribal. Fire. Life. Water. Storm. The glowing water. Blood. Stone. Count them.");
+    c.emote("hero", "...", 1.6); await c.wait(1);
+    await c.say("chief", "Eight. And a ninth place, chiselled out. She put the chisel in my hand and made me do it myself.");
+    await c.say("chief", "The ninth shard was thrown up among the stars. The celestial shard. No one was ever to know it existed, so no one would ever go looking for it.");
+    await c.say("chief", "Because of what's carved beneath it.");
+    await c.pan(mx, my - 8, 0.8);
+    await c.say("narrator", "When the shards are thrown together into the fire of the mountain, the white fire burns again; and whoever holds it holds the war.");
+    await c.pan(mx, my - 4, 0.8);
+    await c.say("chief", "ʻAnāʻanā was gathering the shards for Kū. Now Kū is awake to gather them himself.");
+    await c.say("explorer", "He was weak. I saw him. Like smoke that hadn't decided what shape to be.");
+    await c.say("chief", "He wakes hungry. Every death in the world is food to him: every warrior who falls, every creature killed. The longer we wait, the stronger he grows.");
+    await c.say("chief", "The shards he still lacks lie in the deep places under the mountains: the blood shards of the old dead, the glowing water of the caves. If his servants find them first...");
+    await c.say("chief", "And our own people are down there. Lehua was carried toward the deep caves. We have to go.");
+    await c.say("chief", "There is one more thing. Last night, under the stars, I sang the star-calling chant. The one my grandmother forbade me ever to sing.");
+    await c.say("chief", "If the celestial shard is up there, perhaps it can be called down. With it, Kamaka could forge a weapon that can stand against a god.");
+    c.sfx("thunder"); c.shake(0.4); c.flash("200,180,255", 0.5);
+    c.emote("explorer", "!", 1.4);
+    await c.say("explorer", "Did you feel that? That came from above. From the sky.", { shout: true });
+    await c.say("chief", "Then it answered.");
+    c.do(() => { set("starChant"); set("muralDue", 0); });
+    await c.release(1); await c.bars(false);
+    c.do(() => G().banner("THE SKY HAS ANSWERED", "Makani will hear where the stars came down"));
+  };
 })();
