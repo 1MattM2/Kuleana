@@ -247,4 +247,106 @@
   E.DRAW.wallspider = (e, ctx, ox, oy, t, g, introY, fl) => { drawSpider(e, ctx, ox, oy, t, g, introY, fl, 1.5, "_sp"); if (e.state === "rear" || e.state === "spitW" || e.state === "ambush" && e.st < 0.15) telegraph(ctx, Math.round(e.x - ox), Math.round(e.y - oy - (e.z || 0) - 34), t); };
   E.DRAW.minispider = (e, ctx, ox, oy, t, g, introY, fl) => drawSpider(e, ctx, ox, oy, t, null, introY, fl, 0.5, "_sp");
   const nWS = E.NET.wallspider; E.NET.wallspider = { ser: (q, o) => { if (nWS) nWS.ser(q, o); o.va = r2(q.va); o.g2 = r2(q.gp2); o.hg = r2(q.hang); o.z = r2(q.z); }, app: (e, o) => { if (nWS) nWS.app(e, o); e.va = o.va; e.gp2 = o.g2; e.hang = o.hg; e.z = o.z; }, tick: (e, dt) => spiderSim(e, dt || 1 / 60, 1.5) };
+
+  // ================================================================== the Void-Wake Stalker (a harvestman)
+  // TRUTH: a harvestman (Opiliones, "daddy longlegs"), grown tall as a hut: a small fused body slung between eight
+  //   impossibly long, thin legs whose knees stand high above it, each leg three long segments; it walks with the
+  //   legs rippling, the body bobbing and swaying on them; on top of the body a turret with two eyes (here a pale
+  //   face with no mouth, two dark slots). Down here it is dark violet, and where it has been the world is pulled
+  //   sideways (its wake).
+  // FIGHT: the wake drags your feet; the IMPALE (a foreleg lifts high and stabs down where you stand); the DASH
+  //   through you; the FOLD (it folds into its wake and steps out behind you); new: the CAGE (its legs come down in
+  //   a ring round you, then the tips stab inward; get out before the ring closes).
+  const VO = [[6, 4, 12], [16, 10, 28], [30, 20, 50], [50, 36, 80], [80, 64, 120], [120, 104, 170]];
+  const vsAI0 = AI.voidstalker;
+  AI.voidstalker = function (e, dt, t, P, L, api, d) {
+    const st = e.state, u = e.st, toP = Math.atan2(P.y - e.y, P.x - e.x);
+    if (st === "cageW") { e.cx = e.cx ?? P.x; e.cy = e.cy ?? P.y; e.cage = sm(u / 0.8); if (u > 0.95) { e.state = "cage"; e.st = 0; e.hitSet = {}; sfx(api, "slash"); Combat.shake = Math.min(1, Combat.shake + 0.25); } return; }
+    if (st === "cage") { e.cage = 1 - sm(Math.max(0, u - 0.2) / 0.4); if (u < 0.15) for (const q of E.alive || []) { const k = q.isRemote ? "r" + q.slot : "l"; if (e.hitSet[k]) continue; if (Math.hypot(q.x - e.cx, (q.y - e.cy) / 0.7) < 30 && q._api.hurt(2, e.cx, e.cy, "claw")) e.hitSet[k] = 1; } if (u > 0.7) { e.state = "glide"; e.st = 0; e.cd = rnd(1.4, 2); e.cx = undefined; e.cage = 0; } return; }
+    if (st === "glide" && e.cd <= 0 && d < 120 && d > 30 && Math.random() < 0.3) { e.state = "cageW"; e.st = 0; e.cx = P.x; e.cy = P.y; sfx(api, "inhale"); return; }
+    vsAI0.call(this, e, dt, t, P, L, api, d);
+    e.gp3 = (e.gp3 || 0) + dt * (e.state === "dash" ? 6 : 1.6);
+  };
+  E.DRAW.voidstalker = (e, ctx, ox, oy, t, g, introY, fl) => {
+    // the wake (as before): violet chevrons opening back from where it passed
+    for (let i = 1; i < e.wake.length; i++) { const w = e.wake[i], k = 1 - (t - w.t) / 4, s3 = (t - w.t) * 10; if (k <= 0) continue; for (const sd of [-1, 1]) { const a = w.a + Math.PI + sd * 0.55; ctx.fillStyle = `rgba(160,130,255,${0.35 * k})`; ctx.fillRect(Math.round(w.x - ox + Math.cos(a) * s3), Math.round(w.y - oy + Math.sin(a) * s3 * 0.6), 2, 1); } }
+    const al = 1 - (e.fade || 0); if (al <= 0.02) return;
+    const B = RS.buf(e, "_vs", 200, 170); B.clear(); B.fl = fl;
+    const C = B.C, base = B.H - 30, x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY), gp = (e.gp3 || 0) * TAU, f = e.face || 1;
+    const bob = Math.sin(gp * 2) * 2 + Math.sin(t * 1.3) * 1.5, bodyH = 44 + bob, body = [C + Math.sin(t * 0.9) * 2, base - bodyH];
+    // eight legs radiating: hip at the body, the knee high above, the foot far out on the ground (in the cage, the
+    // feet ring round you)
+    const legs = [];
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * TAU + 0.2, ph = gp + k * 1.7, lift = Math.max(0, Math.sin(ph)) * 6, reach = 44 + (k % 2) * 6;
+      let fx = C + Math.cos(a0) * reach + Math.cos(ph) * 4, fy = base + Math.sin(a0) * reach * 0.5 - lift;
+      if (e.cage > 0 && e.cx !== undefined) { const cxs = e.cx - e.x + C, cys = (e.cy - e.y) * 1 + base, r = 34 * (1 - e.cage * 0.15) + (1 - e.cage) * 40; fx = fx + (cxs + Math.cos(a0) * r - fx) * e.cage; fy = fy + (cys + Math.sin(a0) * r * 0.55 - fy) * e.cage; }
+      if (k === 1 && (e.state === "windSlash" || e.state === "slash")) { const sl = e.state === "slash" ? 1 : 0; fx = C + f * (28 + sl * 6); fy = base - (sl ? 0 : 30); }
+      const hip = [body[0] + Math.cos(a0) * 4, body[1] + Math.sin(a0) * 2], knee = [(hip[0] + fx) / 2 + Math.cos(a0) * 4, Math.min(hip[1], fy) - 30 - (k % 3) * 4];
+      legs.push({ hip, knee, foot: [fx, fy], back: Math.sin(a0) < 0 });
+    }
+    const drawLeg = (l) => { RS.seg(B, l.hip, l.knee, 1.2, 0.9, VO, l.back ? -0.2 : 0.1); RS.seg(B, l.knee, l.foot, 0.9, 0.5, VO, l.back ? -0.25 : 0.05); B.put(l.knee[0], l.knee[1], [170, 150, 230]); };
+    for (const l of legs) if (l.back) drawLeg(l);
+    // the body: a small dark oval, the turret on it with the pale face
+    RS.disc(B, body, 7, 5, VO, 0.1, true);
+    for (let k = 0; k < 5; k++) B.put(body[0] - 4 + k * 2, body[1] + 1, [90, 70, 150]);
+    RS.disc(B, [body[0] + f, body[1] - 6], 3.5, 4.5, [[120, 112, 136], [170, 162, 186], [210, 204, 222], [236, 232, 244]], 0.15, true);
+    B.put(body[0] + f - 1, body[1] - 6, [10, 6, 20]); B.put(body[0] + f + 1, body[1] - 6, [10, 6, 20]); B.put(body[0] + f - 1, body[1] - 5, [10, 6, 20]); B.put(body[0] + f + 1, body[1] - 5, [10, 6, 20]);
+    for (const l of legs) if (!l.back) drawLeg(l);
+    ctx.globalAlpha = al; shadow(ctx, x, y, 22, 7, 0.3); B.draw(ctx, x, y - B.H / 2 + 30); ctx.globalAlpha = 1;
+    if (g) glow(g, x, y - bodyH, 40, "140,110,255", 0.25 * al);
+    if (e.state === "windSlash" || e.state === "windDash" || e.state === "cageW") telegraph(ctx, x, y - bodyH - 20, t);
+    if (e.state === "cageW" && e.cx !== undefined) { const X = e.cx - ox, Y = e.cy - oy, u = e.cage || 0; for (let k = 0; k < 40; k++) { if (k % 2) continue; const a = k / 40 * TAU; ctx.fillStyle = `rgba(170,140,255,${0.25 + u * 0.5})`; ctx.fillRect(Math.round(X + Math.cos(a) * 30), Math.round(Y + Math.sin(a) * 21), 2, 1); } }
+  };
+  const nVS = E.NET.voidstalker; E.NET.voidstalker = { ser: (q, o) => { nVS.ser(q, o); o.g3 = r2(q.gp3); o.cg = r2(q.cage); if (q.cx !== undefined) { o.cx = Math.round(q.cx); o.cy = Math.round(q.cy); } }, app: (e, o) => { nVS.app(e, o); e.gp3 = o.g3; e.cage = o.cg; e.cx = o.cx; e.cy = o.cy; } };
+
+  // ================================================================== the aikanaka (a man-eater)
+  // TRUTH: the ʻaikanaka of the old stories, man-eaters: a man grown huge and wrong (half again your height and
+  //   twice as broad), bow-legged under his weight, long-armed, a gut and a barrel chest, grey-brown skin smeared
+  //   with ash in the old chevrons of his kind, a necklace of human teeth, wild black hair, a heavy jaw that
+  //   hangs open; a war club of koa edged with shark's teeth. He walks heavily, the club dragging.
+  // FIGHT: the OVERHEAD (the club raised high, then down: the floor cracks); the LUNGE to seize you (held at his
+  //   side; roll free) and now he EATS (the second bite heals him); the THROWN STONE.
+  const AK = [[28, 22, 22], [52, 42, 38], [80, 66, 58], [112, 94, 82], [146, 124, 106], [176, 156, 136]];
+  const akAI0 = AI.aikanaka;
+  AI.aikanaka = function (e, dt, t, P, L, api, d) {
+    const prevSt = e.state, q = e.held;
+    akAI0.call(this, e, dt, t, P, L, api, d);
+    if (prevSt === "hold" && e.state !== "hold" && q && !q.rolling && !q.dead && e.st === 0) { e.hp = Math.min(e.max, e.hp + e.max * 0.1); for (let k = 0; k < 10; k++) Combat.addPart({ x: e.x + rnd(-8, 8), y: e.y - 40, vx: rnd(-20, 20), vy: rnd(-40, -10), g: 60, life: 0.7, col: k % 2 ? "#c83a3a" : "#ff8a7a", size: 1, kind: "spark" }); L.banner = L.banner || null; }
+    if (e.moving) e.gp = (e.gp || 0) + dt * 1.2;
+  };
+  E.DRAW.aikanaka = (e, ctx, ox, oy, t, g, introY, fl) => {
+    const B = RS.buf(e, "_ak", 150, 150); B.clear(); B.fl = fl;
+    const f = e.face || 1, C = B.C, base = B.H - 10, gp = e.gp || 0, mv = e.moving ? 1 : 0, br = Math.sin(t * 2) * 0.7;
+    const crouch = e.state === "crouch" ? 6 : e.state === "lunge" ? 4 : 0, Pt = (lx, ly) => [C + lx * f, base - ly];
+    const hipH = 30 - crouch, shH = 60 - crouch + br, hip = Pt(-2, hipH), sh = Pt(3, shH);
+    const leg = (near, ph) => { const [sx, lift] = RS.stepFoot(ph, 6, 4); const foot = Pt((near ? 4 : -6) + sx * mv, lift * mv), root = Pt(near ? 3 : -5, hipH), knee = RS.ik2(root, foot, 17, 16, -f); const lit = near ? 0.05 : -0.25; RS.seg(B, root, knee, 6, 4.6, AK, lit); RS.seg(B, knee, foot, 4.6, 3.6, AK, lit); RS.disc(B, [foot[0] + f * 2, foot[1]], 4, 2, AK, lit - 0.1, true); };
+    leg(false, gp + 0.5);
+    // the far arm
+    const armR = (near) => [sh[0] + f * (near ? 6 : -6), sh[1] + 4];
+    { const r0 = armR(false), hand = Pt(-10 + Math.sin(gp * TAU) * 3 * mv, shH - 30), el = RS.ik2(r0, hand, 16, 15, -f); RS.seg(B, r0, el, 4.6, 4, AK, -0.3); RS.seg(B, el, hand, 4, 3.4, AK, -0.35); RS.disc(B, hand, 3.6, 3, AK, -0.3, true); }
+    leg(true, gp);
+    // the body: a barrel and a gut, leaning forward; the ash chevrons; the malo
+    RS.poly(B, [Pt(-14, hipH + 4), Pt(-16, hipH + 22), Pt(-10, shH + 6), Pt(12, shH + 8), Pt(18, shH - 6), Pt(16, hipH + 12), Pt(10, hipH - 2), Pt(-10, hipH - 2)], (x, y) => { const lx = (x - C) * f, ly = base - y; const l = 0.42 - lx * 0.008 + (ly - hipH) * 0.006 + PAL.bayer(x, y) * 0.1 + (Math.abs(lx - 4) < 9 && ly > hipH + 2 && ly < hipH + 16 ? 0.08 : 0); let c = RS.shade(AK, l, x, y); for (let k = 0; k < 3; k++) { const cy = shH - 8 - k * 7; if (Math.abs(ly - (cy - Math.abs(lx - 2) * 0.55)) < 0.8 && Math.abs(lx - 2) < 10) c = [200, 192, 176]; } return c; });
+    RS.poly(B, [Pt(-14, hipH + 4), Pt(14, hipH + 4), Pt(12, hipH - 6), Pt(4, hipH - 14), Pt(-12, hipH - 6)], (x, y) => RS.shade([[24, 14, 10], [46, 26, 18], [70, 40, 26], [96, 58, 38]], 0.5 + ((x + y) % 4 === 0 ? 0.2 : 0), x, y));
+    for (let k = 0; k < 9; k++) { const a = Math.PI * (0.15 + k / 8 * 0.7), p = [sh[0] + f * (2 + Math.cos(a) * 9), sh[1] + 2 + Math.sin(a) * 5]; B.put(p[0], p[1], [240, 232, 214]); B.put(p[0], p[1] + 1, [200, 190, 170]); }
+    // the head: sunk between the shoulders, the jaw hanging, the wild hair
+    const hd = Pt(8, shH + 9 + (e.state === "lunge" ? -4 : 0)), held = e.state === "hold" || e.state === "lunge";
+    RS.disc(B, hd, 7, 7.5, AK, 0.1, true);
+    RS.poly(B, [[hd[0] - f * 2, hd[1] + 2], [hd[0] + f * 7, hd[1] + 1], [hd[0] + f * 6, hd[1] + 6 + (held ? 3 : 1)], [hd[0] - f * 1, hd[1] + 6]], (x, y) => RS.shade(AK, 0.35, x, y));
+    for (let k = 0; k < 4; k++) B.put(hd[0] + f * (1 + k * 1.5), hd[1] + 2, [236, 228, 210]);
+    B.put(hd[0] + f * 3, hd[1] - 2, held ? [255, 70, 50] : [200, 160, 110]); B.put(hd[0] + f * 5, hd[1] - 2, held ? [255, 70, 50] : [200, 160, 110]);
+    RS.seg(B, [hd[0] + f * 1, hd[1] - 4], [hd[0] + f * 7, hd[1] - 4], 0.9, 0.7, AK, -0.3, { rim: false });
+    for (let k = 0; k < 14; k++) { const a = Math.PI + k / 13 * Math.PI * 1.1 - 0.1, r0 = 6.5, p0 = [hd[0] - f * 1 + Math.cos(a) * r0, hd[1] - 1 + Math.sin(a) * r0], len = 3 + (k % 3) * 2; RS.seg(B, p0, [p0[0] + Math.cos(a) * len - f * 2, p0[1] + Math.sin(a) * len + 1], 1.2, 0.5, [[6, 4, 4], [16, 12, 12], [30, 24, 22], [50, 42, 40]], 0, { rim: false }); }
+    // the near arm and the club: koa, edged with shark's teeth, raised and brought down
+    const club = Math.max(0, e.club || 0), slam = e.state === "slam", ca = slam ? 0.85 : 0.55 + (-Math.PI / 2 - 0.75 - 0.55) * club, r0 = armR(true), hand = [r0[0] + f * Math.cos(ca) * 13, r0[1] + Math.sin(ca) * 13 + 6];
+    const el = RS.ik2(r0, hand, 15, 14, f); RS.seg(B, r0, el, 5, 4.2, AK, 0.15); RS.seg(B, el, hand, 4.2, 3.6, AK, 0.1);
+    const tip = [hand[0] + f * Math.cos(ca) * 30, hand[1] + Math.sin(ca) * 30 - (slam ? 0 : 6)]; RS.seg(B, hand, tip, 2.4, 4.6, [[40, 20, 10], [80, 44, 22], [120, 70, 36], [160, 100, 56]], 0.2);
+    for (let k = 0; k < 7; k++) { const fr = 0.45 + k * 0.08, px = hand[0] + (tip[0] - hand[0]) * fr, py = hand[1] + (tip[1] - hand[1]) * fr, nx = -(tip[1] - hand[1]), ny = tip[0] - hand[0], nl = Math.hypot(nx, ny) || 1; for (const sd of [-1, 1]) B.put(px + nx / nl * 5 * sd, py + ny / nl * 5 * sd, [244, 238, 222]); }
+    RS.disc(B, hand, 3.6, 3, AK, 0.1, true);
+    const x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY);
+    shadow(ctx, x, y, 22, 7, 0.4); B.draw(ctx, x, y - B.H / 2 + 10);
+    if (e.state === "raise" || e.state === "crouch" || e.state === "throwW") telegraph(ctx, x, y - 92, t);
+  };
+  E.NET.aikanaka = { ser: (q, o) => { o.cl = r2(q.club); o.gp = r2(q.gp); }, app: (e, o) => { e.club = o.cl; e.gp = o.gp; } };
 })();
