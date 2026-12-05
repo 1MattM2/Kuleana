@@ -119,4 +119,58 @@
     if (g) L0.glow(g, x, y - 50 + drop, 70, "150,90,255", 0.28);
     if (["chorusW", "reachW", "floorW"].includes(e.state)) L0.telegraph(ctx, x, y - 120, t);
   };
+
+  // THE AMALGAM (the arena of the gods): the three sky guardians forced into one. The Nebula Nautilus's shell is its
+  //   body (a spiral of night, nebula banded violet, blue and rose, stars burning in it, mouths opening along the
+  //   whorl); out of the shell's opening rises the Orrery Titan's upper body (blue-grey plates, cyan and magenta
+  //   veins, the crested helm with its diamond of light and the mandibles working, long arms with hooked claws
+  //   reaching); on its back the Eclipse Herald's wings beat, the sun pair and the luna pair. Its worlds circle it.
+  const NEB = [[8, 6, 24], [30, 20, 70], [70, 40, 130], [130, 70, 180], [200, 120, 210], [240, 190, 240]], TI2 = [[12, 14, 24], [26, 30, 48], [44, 50, 74], [66, 74, 102], [94, 102, 134], [130, 138, 166]];
+  E.DRAW.amalgam = (e, ctx, ox, oy, t, g, introY, fl) => {
+    const B = RS.buf(e, "_am", 260, 240); B.clear(); B.fl = fl;
+    const C = B.C, CY = 140, f = (window.__G && __G.player && __G.player.x < e.x) ? -1 : 1, x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY), z = e.z || 18;
+    const beat = Math.sin(t * 9) * 0.5 + 0.5;
+    // the wings behind: the moth's two pairs, on the shell's back
+    for (const side of [-1, 1]) {
+      const isSun = side < 0, R = isSun ? SUNW : MOONW, k = 0.7 + beat * 0.3, base0 = [C - f * 6, CY - 40], tip = [C - f * 6 + side * 70 * k, CY - 90 + beat * 14], back2 = [C - f * 30 + side * 50 * k, CY - 30];
+      RS.poly(B, [base0, [base0[0] + side * 30 * k, CY - 92 + beat * 10], tip, [tip[0] - side * 10, tip[1] + 30], back2], (px, py) => { const eye = [base0[0] + side * 40 * k, CY - 70 + beat * 6], de = Math.hypot(px - eye[0], py - eye[1]); if (isSun && de < 8) return de < 2.4 ? [255, 255, 240] : de < 4 ? [20, 12, 8] : de < 6 ? [255, 210, 80] : [40, 20, 10]; if (!isSun && de < 7 && de > 4 && (px - eye[0]) * side > -2) return [236, 246, 255]; return RS.shade(R, 0.5 + (Math.sin((px + py * 0.6) * 0.8) > 0.92 ? -0.2 : 0) - (py - (CY - 90)) * 0.004, px, py); });
+      if (!isSun) for (let i = 0; i < 10; i++) RS.seg(B, [back2[0] + side * i * 2, back2[1] + i * 3], [back2[0] + side * (i + 1) * 2 + Math.sin(t * 3 + i) * 2, back2[1] + (i + 1) * 3], 2 - i * 0.15, 1.8 - i * 0.15, MOONW, 0.2, { rim: false });
+    }
+    // the shell: a logarithmic spiral of night, its septa marked, stars in it, mouths along the whorl
+    const SR = 48, rot = Math.sin(t * 0.6) * 0.1;
+    for (let yy = -SR; yy <= SR; yy += 1) for (let xx = -SR; xx <= SR; xx += 1) {
+      const dx = xx, dy = yy * 1.08, r = Math.hypot(dx, dy); if (r > SR) continue;
+      const a = Math.atan2(dy, dx) - rot, th = Math.log(Math.max(1, r) / 4) / 0.22, whorl = ((th - a * f) / TAU % 1 + 1) % 1;
+      let c = RS.shade(NEB, 0.25 + (1 - whorl) * 0.5 - (dx * f) / SR * 0.1 + Math.sin(a * 3 + th) * 0.08, xx, yy);
+      if (whorl < 0.05) c = NEB[0]; if (Math.abs(((a * 7 / TAU + th * 0.5) % 1 + 1) % 1 - 0.5) < 0.04 && whorl > 0.1) c = NEB[1];
+      if (K.hash2(xx + 60, yy + 60, 5) > 0.985 && whorl > 0.1) c = K.hash2(xx, yy, 6) > 0.5 ? [255, 255, 255] : [255, 216, 112];
+      if (r > SR - 2) c = NEB[0];
+      B.put(C + xx, CY + yy, c);
+    }
+    if ((e.mouths || 0) > 0) for (let m = 0; m < 5; m++) { const a = m * 1.3 + 0.4, r = 18 + m * 6, mx = C + Math.cos(a) * r, my = CY + Math.sin(a) * r, h = 1 + e.mouths * 4; for (let yy = -h; yy <= h; yy++) for (let xx = -6; xx <= 6; xx++) { if (xx * xx / 36 + yy * yy / (h * h) > 1) continue; B.put(mx + xx, my + yy, Math.abs(yy) > h - 1 && xx % 2 === 0 ? [236, 228, 210] : Math.abs(yy) > h - 1.5 ? [160, 30, 50] : [20, 4, 10]); } }
+    // the Titan rising out of the shell's opening (toward you)
+    const ap = [C + f * 30, CY - 6], chest = [ap[0] + f * 6, ap[1] - 26], br = Math.sin(t * 1.6);
+    RS.poly(B, [[ap[0] - 12, ap[1] + 6], [ap[0] + 12, ap[1] + 6], [chest[0] + 14, chest[1] + 2], [chest[0] + 8, chest[1] - 14 + br], [chest[0] - 8, chest[1] - 14 + br], [chest[0] - 14, chest[1] + 2]], (px, py) => { let c = RS.shade(TI2, 0.5 - (px - chest[0]) * f * 0.012 - (py - chest[1]) * 0.01, px, py); if (Math.abs(K.noise(px * 0.17 + 9, py * 0.17) - 0.5) < 0.03) c = (px + py) % 2 ? [90, 230, 255] : [230, 80, 230]; return c; });
+    for (let py = -4; py <= 4; py += 0.5) for (let px = -4; px <= 4; px += 0.5) { const q = Math.hypot(px, py) / 4; if (q <= 1) B.put(chest[0] + px, chest[1] - 2 + py, q < 0.4 ? [255, 240, 255] : q < 0.75 ? [240, 110, 230] : [160, 40, 170]); }
+    const hd = [chest[0] + f * 2, chest[1] - 22 + br];
+    RS.poly(B, [[hd[0] - 7, hd[1] + 3], [hd[0] + 7, hd[1] + 3], [hd[0] + 8, hd[1] - 5], [hd[0] + 3, hd[1] - 14], [hd[0] - 3, hd[1] - 14], [hd[0] - 8, hd[1] - 5]], (px, py) => RS.shade(TI2, 0.55 - (px - hd[0]) * f * 0.02, px, py));
+    for (let py = -5; py <= 5; py++) for (let px = -3; px <= 3; px++) if (Math.abs(px) / 3 + Math.abs(py) / 5 <= 1) B.put(hd[0] + px + f, hd[1] - 5 + py, Math.abs(px) < 2 && Math.abs(py) < 3 ? [230, 255, 255] : [80, 220, 255]);
+    for (const s3 of [-1, 1]) { let px = hd[0] + s3 * 2, py = hd[1] + 3, a = Math.PI / 2 + s3 * (0.3 + Math.sin(t * 5) * 0.15); for (let k = 0; k < 6; k++) { a -= s3 * 0.2; px += Math.cos(a) * 1.4; py += Math.sin(a) * 1.4; B.put(px, py, [200, 190, 230]); } }
+    // its arms: long, the claws hooked; they sweep in the tentacle attack
+    for (const near of [false, true]) {
+      const root = [chest[0] + (near ? f * 12 : -f * 10), chest[1] - 8], sweep = e.state === "tent" ? Math.sin(Math.min(1, e.st / 0.6) * Math.PI) : 0, reach = e.tent || 0;
+      const hand = [root[0] + f * (20 + reach * 30) * (near ? 1 : 0.7), root[1] + 30 - reach * 20 - sweep * 10 * (near ? 1 : -1)], el = RS.ik2(root, hand, 24, 24, near ? f : -f), lit = near ? 0.15 : -0.25;
+      RS.seg(B, root, el, 5, 4, TI2, lit); RS.seg(B, el, hand, 4, 3, TI2, lit);
+      const da = Math.atan2(hand[1] - el[1], hand[0] - el[0]); for (let c3 = -1; c3 <= 1; c3++) { let px = hand[0], py = hand[1], a = da + c3 * 0.4; for (let k = 0; k < 6; k++) { a += 0.16 * f; const nx = px + Math.cos(a) * 2.6, ny = py + Math.sin(a) * 2.6; RS.seg(B, [px, py], [nx, ny], 1.6 - k * 0.22, 1.4 - k * 0.22, [[90, 70, 130], [150, 120, 190], [200, 180, 240], [240, 230, 255]], lit + 0.2, { rim: false }); px = nx; py = ny; } }
+    }
+    // shadow; the buffer; its worlds circling it (small shaded spheres)
+    ctx.fillStyle = "rgba(6,4,16,0.4)"; ctx.beginPath(); ctx.ellipse(x, y + 20, 60, 16, 0, 0, TAU); ctx.fill();
+    const worlds = (e.worlds || []).map((w, k) => ({ k, wx: x + Math.cos(w.a) * w.r, wy: y - z + Math.sin(w.a) * w.r * 0.6, back: Math.sin(w.a) < 0 }));
+    const sph = (wx, wy, k) => { const R = 7 + (k % 2) * 2, cols = [[[60, 14, 10], [150, 50, 30], [210, 110, 70], [250, 180, 140]], [[8, 24, 60], [20, 70, 140], [60, 150, 200], [180, 230, 255]], [[50, 34, 20], [130, 96, 60], [200, 160, 110], [240, 220, 180]], [[60, 50, 70], [130, 120, 150], [200, 196, 220], [240, 240, 250]]][k % 4]; for (let yy = -R; yy <= R; yy++) for (let xx = -R; xx <= R; xx++) { const q = (xx * xx + yy * yy) / (R * R); if (q > 1) continue; const l = (-xx * 0.6 - yy * 0.7) / R + Math.sqrt(1 - q) * 0.6; ctx.fillStyle = fl ? "#fff" : `rgb(${cols[l > 0.85 ? 3 : l > 0.35 ? 2 : l > -0.15 ? 1 : 0].join(",")})`; ctx.fillRect(Math.round(wx + xx), Math.round(wy + yy), 1, 1); } };
+    for (const w of worlds) if (w.back) sph(w.wx, w.wy, w.k);
+    B.draw(ctx, x, y - z - (CY - B.H / 2));
+    for (const w of worlds) if (!w.back) sph(w.wx, w.wy, w.k);
+    if (g) { L0.glow(g, x, y - z, 120, "150,120,255", 0.35); L0.glow(g, x + f * 36, y - z - 30, 16, "240,110,230", 0.6); }
+    if (e.state === "tentW" || e.state === "mouths" && e.st < 0.5 || e.state === "starfall" && e.st < 0.5) L0.telegraph(ctx, x, y - z - 110, t);
+  };
 })();
