@@ -146,14 +146,20 @@
     const x = e.x - ox, y = e.y - oy + introY, z = e.z || 0;
     ctx.fillStyle = "rgba(6,4,10,0.4)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), 12 * e.sc, 3 * e.sc, 0, 0, TAU); ctx.fill();
     if (e.hawk > 0.5) {
-      // the hawk: wings wide, a dark body, the barred tail, the hook still at his breast
-      const Y = y - z - 10, fl2 = Math.sin(t * 10) * 4;
-      for (const s of [-1, 1]) for (let k = 0; k < 22; k++) { const f = k / 22; ctx.fillStyle = k % 5 === 0 ? "#e8d0a0" : "#5a3a24"; ctx.fillRect(Math.round(x + s * k), Math.round(Y - fl2 * f + f * f * 6), 1, Math.max(1, Math.round(4 * (1 - f)) + 1)); }
-      ctx.fillStyle = "#3a2418"; ctx.fillRect(Math.round(x - 3), Math.round(Y - 2), 6, 10); ctx.fillStyle = "#e8e0c8"; ctx.fillRect(Math.round(x - 1), Math.round(Y + 2), 2, 3);
-      if (e.state === "soar" || e.state === "dive") { ctx.strokeStyle = "rgba(255,240,200,0.5)"; ctx.beginPath(); ctx.ellipse(Math.round(e.mx ? e.mx - ox : x), Math.round(e.my ? e.my - oy : y), 26, 9, 0, 0, TAU); ctx.stroke(); }
+      // the ʻio, the Hawaiian hawk he turns into: dark brown above, pale below, the barred tail, the hooked beak; seen
+      // from above on its feathered skeleton, beating and gliding; its mark on the ground when it means to dive
+      const B = RS.buf(e, "_hawk", 120, 120); B.clear(); B.fl = fl;
+      if (e._hp0x !== undefined) { const dx = e.x - e._hp0x, dy = e.y - e._hp0y; if (Math.hypot(dx, dy) > 0.2) e.hva = (e.hva || 0) + Math.atan2(Math.sin(Math.atan2(dy, dx) - (e.hva || 0)), Math.cos(Math.atan2(dy, dx) - (e.hva || 0))) * 0.15; } e._hp0x = e.x; e._hp0y = e.y;
+      RS.bird(B, { x: B.C, y: B.C, va: e.hva || 0, flap: (t * (e.state === "dive" ? 0 : 1.6)) % 1, fold: e.state === "dive" ? 0.85 : 0, scale: 1.7, beakL: 3, tail: "fan", tailBars: true,
+        ramps: { cov: [[60, 40, 28], [92, 62, 40], [126, 88, 58], [160, 120, 80], [196, 160, 112]], sec: [[30, 20, 16], [52, 36, 26], [80, 56, 38], [112, 82, 56]], pri: [[18, 12, 10], [34, 24, 18], [54, 38, 28], [80, 58, 40]], body: [[90, 64, 44], [140, 104, 72], [190, 156, 116], [226, 204, 168]], head: [[60, 40, 28], [96, 66, 44], [134, 98, 66]], beak: [[30, 30, 34], [70, 70, 78]] } });
+      const Y = y - z;
+      ctx.fillStyle = "rgba(6,4,10,0.3)"; ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y), 22 * (1 - Math.min(0.6, z / 300)), 6, 0, 0, TAU); ctx.fill();
+      B.draw(ctx, x, Y);
+      if (e.state === "soar" || e.state === "dive") { const X = Math.round(e.mx ? e.mx - ox : x), Yg = Math.round(e.my ? e.my - oy : y); for (let k = 0; k < 30; k++) { if (k % 3 === 2) continue; const a = k / 30 * TAU + t; ctx.fillStyle = "rgba(255,240,200,0.6)"; ctx.fillRect(Math.round(X + Math.cos(a) * 24), Math.round(Yg + Math.sin(a) * 9), 2, 1); } }
       return;
     }
-    Gods.drawMaui(ctx, x, y - z, t, { glow: e.glow, face: e.face, scale: e.sc, g, alpha: fl ? 0.6 : 1 });
+    const pose = e.state === "hookW" ? "windHook" : e.state === "hook" ? "throw" : /snareW|sunW|grow|fishW/.test(e.state) ? "chant" : e.moving ? "walk" : "idle";
+    Gods.drawMaui(ctx, x, y - z, t, { glow: e.glow, face: e.face, scale: e.sc, g, alpha: fl ? 0.6 : 1, pose, gp: (e.gait || 0) / (Math.PI * 2), k: e.state === "hookW" ? Math.min(1, e.st / 0.55) : 0 });
     if (e.state === "hook" || e.state === "hookW") { const hx = (e.hx ?? e.x) - ox, hy = (e.hy ?? e.y - 20) - oy; line(ctx, x + e.face * 10, y - 40 * e.sc, hx, hy, 1, "#d8c8a0"); ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(Math.round(hx), Math.round(hy), 6 * (e.form >= 2 ? 1.6 : 1), 0.3, Math.PI * 1.5); ctx.stroke(); ctx.lineWidth = 1; }
     if (["hookW", "snareW", "fishW", "sunW", "toHawk"].includes(e.state)) telegraph(ctx, x, y - 74 * e.sc, t);
   };

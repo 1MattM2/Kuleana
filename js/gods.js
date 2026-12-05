@@ -122,40 +122,67 @@
     if (o.g) { Enemies.lib.glow(o.g, x, y - 80 * sc, 90 * sc, "255,120,40", 0.3 + form * 0.25); Enemies.lib.glow(o.g, x, y - 115 * sc, 12 * sc, "120,240,240", 0.6); for (const end of [1, -1]) Enemies.lib.glow(o.g, cx + ca * 58 * end * sc, cy + sa * 58 * end * sc, 20 * sc, "150,220,255", 0.6); }
   };
   // ---------------------------------------------------------------- Māui
-  const mauiCache = new Map();
-  function mauiArt(glow, fr) {
-    const key = Math.round(glow * 4) + ":" + fr; if (mauiCache.has(key)) return mauiCache.get(key);
-    const W = 72, Hh = 64, [cv, c] = K.canvas(W, Hh), cx = 24;
-    const SK = [[60, 34, 26], [92, 54, 38], [128, 80, 54], [160, 106, 72]];
-    const skin = (x, y, lx, ly) => { const l = (1 - lx) * 0.55 + (1 - ly) * 0.25 + B(x, y) * 0.2; return css(SK[l > 0.7 ? 3 : l > 0.45 ? 2 : l > 0.2 ? 1 : 0]); };
-    // legs, malo, torso, arms (one raised to the hook on his shoulder)
-    poly(c, [[cx - 8, 40], [cx - 2, 40], [cx - 3, 62], [cx - 9, 62]], skin); poly(c, [[cx + 2, 40], [cx + 8, 40], [cx + 9, 62], [cx + 3, 62]], skin);
-    poly(c, [[cx - 9, 38], [cx + 9, 38], [cx + 7, 50], [cx - 7, 50]], (x, y) => css((x + y) % 6 < 2 ? [214, 190, 140] : [176, 150, 100]));
-    poly(c, [[cx - 12, 16], [cx + 12, 16], [cx + 9, 40], [cx - 9, 40]], skin);
-    poly(c, [[cx - 16, 18], [cx - 11, 17], [cx - 12, 36], [cx - 16, 36]], skin); poly(c, [[cx + 11, 17], [cx + 16, 12], [cx + 18, 16], [cx + 13, 22]], skin);
-    // the kākau: bands of lines across chest, arms and legs, glowing teal when he works
-    const tat = glow > 0.1 ? css([90, 232, 255], 0.4 + glow * 0.6) : "#1a1014";
-    for (let k = 0; k < 10; k++) { c.fillStyle = tat; c.fillRect(cx - 9 + k * 2, 22 + (k % 2), 1, 3); c.fillRect(cx - 15, 22 + k * 1.4, 3, 1); }
-    for (let k = 0; k < 6; k++) { c.fillStyle = tat; c.fillRect(cx - 8, 44 + k * 3, 4, 1); c.fillRect(cx + 4, 44 + k * 3, 4, 1); }
-    // the kapa cape on one shoulder
-    poly(c, [[cx - 13, 15], [cx - 2, 14], [cx - 6, 34], [cx - 17, 30]], (x, y) => css((x - y + 40) % 5 < 2 ? [40, 50, 110] : [70, 30, 28]));
-    // the head: strong jaw, eyes, the topknot
-    poly(c, [[cx - 6, 4], [cx + 6, 4], [cx + 6, 14], [cx + 2, 17], [cx - 2, 17], [cx - 6, 14]], skin);
-    c.fillStyle = "#14100e"; c.fillRect(cx - 6, 3, 12, 4); c.fillRect(cx - 3, 0, 6, 4); c.fillRect(cx - 7, 4, 2, 8);
-    c.fillStyle = glow > 0.3 ? "#9af8ff" : "#ffffff"; c.fillRect(cx - 4, 9, 2, 1); c.fillRect(cx + 2, 9, 2, 1);
-    c.fillStyle = "#3a1a14"; c.fillRect(cx - 2, 13, 4, 1);
-    // Manaiakalani: the great hook of bone over his shoulder, its barb, its lashing
-    c.strokeStyle = "#e8e0c8"; c.lineWidth = 3; c.beginPath(); c.moveTo(cx + 14, 14); c.lineTo(cx + 30, -2 + 6); c.stroke();
-    c.beginPath(); c.arc(cx + 34, 22, 14, -Math.PI / 2 - 0.3, Math.PI * 0.75); c.stroke();
-    c.strokeStyle = "#b8ac90"; c.lineWidth = 1; c.beginPath(); c.arc(cx + 34, 22, 12, -Math.PI / 2 - 0.3, Math.PI * 0.75); c.stroke();
-    c.fillStyle = "#e8e0c8"; c.fillRect(cx + 22, 30, 3, 4); c.fillStyle = "#8a6a3a"; for (let k = 0; k < 4; k++) c.fillRect(cx + 27 + k, 2 + k, 2, 1);
-    mauiCache.set(key, cv); return cv;
-  }
+  // MĀUI, drawn on a rig (remade): a demigod a head taller than a man, broad, heavy-shouldered; the kākau in bands
+  // of niho manō (shark's-tooth triangles) across chest, arms and legs, glowing teal when he works his magic; a
+  // malo of red kapa; the ʻahu ʻula, a short cape of red and yellow feathers, streaming; his hair in a topknot with a
+  // long tail swinging behind; Manaiakalani, the great hook of bone with its lashing and barb, over his shoulder or
+  // in his hand. Poses: idle (breathing), walk, windHook (drawn back), throw (the arm through, hook gone), chant
+  // (arms raised, tattoos blazing). He grows (o.scale) by being drawn bigger, never stretched.
+  const MS = [[48, 26, 18], [80, 46, 30], [114, 70, 46], [148, 98, 66], [178, 128, 90]];
+  const INK = [16, 12, 14], MTEAL = [90, 232, 255];
+  const mauiHold = {};
   Gods.drawMaui = function (ctx, x, y, t, o) {
-    o = o || {}; const glow = o.glow || 0, art = mauiArt(glow, 0), f = o.face || 1, sc = o.scale || 1;
-    if (window.Props) Props.drawShadow(ctx, x, y, 10 * sc, 3 * sc, 0.35);
-    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(f * sc, sc); ctx.globalAlpha = o.alpha ?? 1;
-    ctx.drawImage(art, -24, -62 + Math.round(Math.sin(t * 2) * 0.6)); ctx.restore(); ctx.globalAlpha = 1;
-    if (o.g && glow > 0.1) Enemies.lib.glow(o.g, x, y - 30 * sc, 30 * sc, "90,232,255", 0.4 * glow);
+    o = o || {}; const glow = o.glow || 0, f = o.face || 1, sc = o.scale || 1, pose = o.pose || "idle", gp = o.gp || 0, k = o.k || 0, al = o.alpha ?? 1;
+    const W = Math.ceil(130 * sc), Hh = Math.ceil(130 * sc), B = RS.buf(mauiHold, "b" + Math.round(sc * 10), W, Hh); B.clear(); B.fl = false;
+    const C = B.C, base = Hh - 8, mv = pose === "walk" ? 1 : 0, br = Math.sin(t * 2) * 0.6;
+    const Pt = (lx, ly) => [C + lx * f * sc, base - ly * sc], wS = (w) => w * sc;
+    const tat = glow > 0.1 ? [Math.round(INK[0] + (MTEAL[0] - INK[0]) * glow), Math.round(INK[1] + (MTEAL[1] - INK[1]) * glow), Math.round(INK[2] + (MTEAL[2] - INK[2]) * glow)] : INK;
+    const hipH = 28, shH = 52 + br, sh = Pt(2, shH);
+    // ---- the legs: tattooed in bands
+    const leg = (near, ph) => { const [sx, lift] = RS.stepFoot(ph, 6, 4); const foot = Pt((near ? 3 : -4) + sx * mv, lift * mv), root = Pt(near ? 3 : -4, hipH), knee = RS.ik2(root, foot, 15 * sc, 14 * sc, -f); const lit = near ? 0.05 : -0.25; RS.seg(B, root, knee, wS(4.4), wS(3.4), MS, lit); RS.seg(B, knee, foot, wS(3.4), wS(2.6), MS, lit); for (let b = 0; b < 4; b++) { const fr = 0.25 + b * 0.18, p0 = [root[0] + (knee[0] - root[0]) * fr, root[1] + (knee[1] - root[1]) * fr]; for (let q = -3; q <= 3; q++) B.put(p0[0] + q * sc, p0[1] + (Math.abs(q) % 2) * sc, tat); } RS.disc(B, [foot[0] + f * 2 * sc, foot[1]], wS(3.4), wS(1.6), MS, lit - 0.1, true); };
+    leg(false, gp + 0.5);
+    // ---- the far arm (raised in the chant)
+    const chant = pose === "chant" ? 1 : 0;
+    { const r0 = Pt(-6, shH - 2), hand = chant ? Pt(-12, shH + 18) : Pt(-6 + Math.sin(gp * Math.PI * 2) * 3 * mv, shH - 24), el = RS.ik2(r0, hand, 12 * sc, 12 * sc, chant ? f : -f); RS.seg(B, r0, el, wS(3.6), wS(3), MS, -0.3); RS.seg(B, el, hand, wS(3), wS(2.6), MS, -0.35); RS.disc(B, hand, wS(2.6), wS(2.2), MS, -0.3, true); }
+    leg(true, gp);
+    // ---- the body: a broad V, the chest and belly modelled, the kākau across the chest; the malo
+    RS.poly(B, [Pt(-9, hipH + 2), Pt(-12, shH + 2), Pt(12, shH + 3), Pt(9, hipH + 2)], (px, py) => { const lx = (px - C) / sc * f, ly = (base - py) / sc; let l = 0.5 - lx * 0.022 + (ly - hipH) * 0.004; if (Math.abs(ly - (shH - 8)) < 1 && Math.abs(lx) > 1.5) l -= 0.18; if (Math.abs(lx) < 0.7 && ly < shH - 9) l -= 0.15; if (ly < shH - 12 && ly > hipH + 4 && Math.abs(ly - shH + 16) % 4 < 0.7 && Math.abs(lx) < 4) l -= 0.1; let c = RS.shade(MS, l, px, py); const band = Math.abs(ly - (shH - 4)) < 2.2 && ((Math.floor(lx * 1.2) + Math.floor(ly)) % 2 === 0); if (band) c = tat; return c; });
+    RS.poly(B, [Pt(-10, hipH + 4), Pt(10, hipH + 4), Pt(8, hipH - 8), Pt(2, hipH - 16), Pt(-6, hipH - 9)], (px, py) => { const v = (base - py) / sc, tri = ((Math.floor((px - C) / sc) + Math.floor(v / 3)) % 3 === 0); return tri ? [232, 196, 80] : RS.shade([[70, 14, 12], [130, 28, 20], [176, 46, 30], [210, 80, 50]], 0.55 - v * 0.005, px, py); });
+    // ---- the cape of feathers: red with yellow bands, from the shoulders down the back, streaming
+    const flow = Math.sin(t * 2.4) * 2 + (mv ? -3 : 0);
+    RS.poly(B, [Pt(-11, shH + 3), Pt(4, shH + 4), Pt(-6 + flow * 0.5, shH - 18), Pt(-18 + flow, shH - 14)], (px, py) => { const v = (base - py) / sc, yb = ((shH + 3 - v) % 7) < 1.6; return yb ? [244, 200, 70] : RS.shade([[90, 10, 10], [150, 20, 18], [200, 40, 28], [236, 80, 50]], 0.5 - ((px - C) / sc * f) * 0.02 + (Math.floor(px + py) % 3 === 0 ? 0.12 : 0), px, py); });
+    // ---- the head: square jaw, broad nose, the eyes (lit when he works), the topknot and its long tail of hair
+    const hd = Pt(4, shH + 10);
+    RS.disc(B, hd, wS(6), wS(7), MS, 0.1, true);
+    RS.poly(B, [[hd[0] - f * 3 * sc, hd[1] + 3 * sc], [hd[0] + f * 6 * sc, hd[1] + 2 * sc], [hd[0] + f * 5 * sc, hd[1] + 7 * sc], [hd[0] - f * 2 * sc, hd[1] + 7 * sc]], (px, py) => RS.shade(MS, 0.45, px, py));
+    B.put(hd[0] + f * 6 * sc, hd[1] + 1 * sc, MS[1]); B.put(hd[0] + f * 2 * sc, hd[1] - 1 * sc, glow > 0.3 ? [180, 250, 255] : [250, 246, 236]); B.put(hd[0] + f * 4.5 * sc, hd[1] - 1 * sc, glow > 0.3 ? [180, 250, 255] : [250, 246, 236]);
+    for (let q = 0; q < 4; q++) B.put(hd[0] + f * (1 + q) * sc, hd[1] - 3 * sc, INK);
+    for (let a = 0; a < Math.PI * 2; a += 0.3) for (let r = 0; r < 6.5; r += 1) { if (Math.sin(a) > 0.1) continue; B.put(hd[0] + Math.cos(a) * r * sc - f * 1 * sc, hd[1] - 2 * sc + Math.sin(a) * r * sc, [20, 14, 12]); }
+    RS.disc(B, [hd[0] - f * 1 * sc, hd[1] - 8 * sc], wS(3), wS(2.6), [[10, 8, 8], [22, 16, 14], [38, 28, 24]], 0.2, true);
+    const roots = [[hd[0] - f * 2 * sc, hd[1] - 8 * sc]], ox0 = x - C, oy0 = y - base;
+    mauiHold.hair = RS.strands(mauiHold.hair || [], roots.map((p) => [p[0] + ox0, p[1] + oy0]), 8, 3 * sc, 1 / 60, { g: 160, drag: 3.5, wind: -f * 80 - (mv ? f * 160 : 0) });
+    const S2 = mauiHold.hair[0]; for (let i = 0; i + 1 < S2.length; i++) RS.seg(B, [S2[i].x - ox0, S2[i].y - oy0], [S2[i + 1].x - ox0, S2[i + 1].y - oy0], wS(1.6 - i * 0.12), wS(1.4 - i * 0.12), [[8, 6, 6], [20, 14, 12], [36, 26, 22], [56, 42, 36]], 0.1, { rim: false });
+    // ---- the near arm and Manaiakalani
+    const r0 = Pt(9, shH - 1); let hand;
+    if (pose === "windHook") hand = Pt(-6 - k * 6, shH + 14);
+    else if (pose === "throw") hand = Pt(18, shH - 4);
+    else if (chant) hand = Pt(14, shH + 20);
+    else hand = Pt(13, shH - 6 + Math.sin(gp * Math.PI * 2) * 2 * mv);
+    const el = RS.ik2(r0, hand, 12 * sc, 12 * sc, pose === "windHook" ? -f : f);
+    RS.seg(B, r0, el, wS(4), wS(3.4), MS, 0.15); RS.seg(B, el, hand, wS(3.4), wS(2.8), MS, 0.1);
+    for (let b = 0; b < 3; b++) { const fr = 0.3 + b * 0.2, p0 = [r0[0] + (el[0] - r0[0]) * fr, r0[1] + (el[1] - r0[1]) * fr]; for (let q = -3; q <= 3; q++) B.put(p0[0] + q * 0.6 * sc, p0[1] + q * 0.5 * sc + (Math.abs(q) % 2) * sc, tat); }
+    RS.disc(B, hand, wS(2.8), wS(2.4), MS, 0.1, true);
+    if (pose !== "throw") {
+      // the hook: the shank from the hand, then the great curve of bone and its barb; the lashing at the top
+      const up = pose === "windHook" ? -2.6 : chant ? -1.7 : -1.1, ca = Math.cos(up) * f, sa = Math.sin(up), L = 22 * sc, top = [hand[0] + ca * L, hand[1] + sa * L];
+      RS.seg(B, hand, top, wS(2.2), wS(2.6), Gods.BONE, 0.3);
+      const cx2 = top[0] + f * 7 * sc * Math.cos(up + 1.57) * f, cy2 = top[1] + 7 * sc * Math.sin(up + 1.57); let prev = null;
+      for (let a = 0; a <= Math.PI * 1.25; a += 0.18) { const ang = up + Math.PI + a * f * (f > 0 ? 1 : 1), px = cx2 + Math.cos(up - Math.PI / 2 * f + a * f) * 8 * sc, py = cy2 + Math.sin(up - Math.PI / 2 * f + a * f) * 8 * sc; void ang; if (prev) RS.seg(B, prev, [px, py], wS(2.4 - a * 0.5), wS(2.2 - a * 0.5), Gods.BONE, 0.35); prev = [px, py]; }
+      for (let q = 0; q < 4; q++) B.put(top[0] - ca * q * 1.2, top[1] - sa * q * 1.2, [140, 100, 50]);
+      if (glow > 0.2) for (let q = 0; q < 6; q++) B.blend(top[0] + (Math.random() - 0.5) * 10 * sc, top[1] + (Math.random() - 0.5) * 10 * sc, MTEAL, 0.6);
+    }
+    ctx.save(); ctx.globalAlpha = al; B.draw(ctx, x, y - Hh / 2 + 8); ctx.restore();
+    if (o.g && glow > 0.1) Enemies.lib.glow(o.g, x, y - 34 * sc, 40 * sc, "90,232,255", 0.4 * glow);
   };
+  Gods.BONE = [[110, 100, 84], [168, 156, 134], [214, 204, 182], [242, 236, 220]];
 })();

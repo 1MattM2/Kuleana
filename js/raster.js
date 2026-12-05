@@ -77,6 +77,39 @@
     }
     return store;
   };
+
+  // a bird seen from above, on a skeleton (from the pelican): o = { x, y (buffer centre), va (heading), flap (phase
+  // 0..1), fold (0..1), bank, scale, ramps: { cov, sec, pri, body, head, beak }, beakL, tail: "fan"|"square",
+  // tailBars }. Wings of real feathers: scalloped coverts, secondaries along the forearm, ten fanned primaries
+  RS.bird = function (B, o) {
+    const sc = o.scale || 1, ca = Math.cos(o.va), sa = Math.sin(o.va), ph = (o.flap || 0) % 1, fold = o.fold || 0, bank = (o.bank || 0) * 0.5, R = o.ramps;
+    const down = ph < 0.42, ext = Math.max(0.15, (down ? 1 : 0.32 + 0.68 * Math.abs(Math.cos((ph - 0.42) / 0.58 * Math.PI))) * (1 - fold) + fold * 0.15), lift = down ? Math.cos(ph / 0.42 * Math.PI) : -Math.cos((ph - 0.42) / 0.58 * Math.PI);
+    const proj = (u, v) => { const vv = v * Math.cos(bank); return [o.x + (u * ca - vv * sa) * sc, o.y + (u * sa + vv * ca) * 0.85 * sc - v * Math.sin(bank) * 0.5 * sc]; };
+    const feather = (u0, v0, du, dv, l, w, ramp, lit) => {
+      const nu = -dv, nv = du, n = Math.ceil(l * 2 * sc);
+      for (let i = 0; i <= n; i++) { const f = i / n, ww = w * Math.pow(Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.5 + 0.0001), 0.5) * (1 - f * 0.4), uu = u0 + du * l * f, v1 = v0 + dv * l * f;
+        for (let q = -ww; q <= ww; q += 0.5 / sc) { const qq = q / Math.max(0.5, ww); let k = Math.round(1.4 + lit * 2 + (qq < 0 ? 0.4 : -0.2) - Math.abs(qq) * 0.6 + PAL.bayer(i, q * 2) * 0.6); if (qq < -0.78) k += 2; else if (qq > 0.86) k -= 1; k = Math.max(0, Math.min(ramp.length - 1, k)); const [X, Y] = proj(uu + nu * q, v1 + nv * q); B.put(X, Y, ramp[k]); } }
+    };
+    const lay = (d) => { const k = Math.min(1, fold * 1.15), x2 = d[0] * (1 - k) - k, y2 = d[1] * (1 - k), l = Math.hypot(x2, y2) || 1; return [x2 / l, y2 / l]; };
+    // the tail
+    const tl = o.tail === "fan" ? 10 : 8;
+    for (let i = -3; i <= 3; i++) { const a = i * (o.tail === "fan" ? 0.12 : 0.05); feather(-10, i * 1.3, -Math.cos(a), Math.sin(a), tl, 1.8, R.sec, 0.2 - Math.abs(i) * 0.05); if (o.tailBars) for (let b2 = 2; b2 < tl; b2 += 3) { const [X, Y] = proj(-10 - b2, i * 1.3); B.put(X, Y, R.sec[0]); } }
+    for (const s of [1, -1]) {
+      const lit = s > 0 ? 0.15 : -0.05, span = Math.cos(lift * 0.5), dir = (a) => [-Math.sin(a), s * Math.cos(a)];
+      const hum = 0.1 + fold * 0.9, fore = 0.25 + (1 - ext) * 0.9 + fold * 1.3, hand = -0.05 + (1 - ext) * 1.5 + fold * 1.4;
+      const L1 = 8 * span, L2 = 11 * span, L3 = 12 * span * (0.75 + ext * 0.25);
+      const Sh = [2, s * 3.5], d1 = dir(hum), El = [Sh[0] + d1[0] * L1, Sh[1] + d1[1] * L1], d2 = dir(fore), Wr = [El[0] + d2[0] * L2, El[1] + d2[1] * L2], d3 = dir(hand), back = (a) => lay(dir(a + Math.PI / 2 * 0.98));
+      for (let i = 0; i <= 9; i++) { const f = i / 9, ru = Wr[0] + d3[0] * L3 * f * 0.55, rv = Wr[1] + d3[1] * L3 * f * 0.55, [du, dv] = lay(dir(hand + 0.06 + (1 - f) * (0.55 + ext * 0.4))); feather(ru, rv, du, dv, (10 + f * 7) * (0.8 + ext * 0.2), 2 - f * 0.4, R.pri, lit + lift * 0.15); }
+      for (let i = 0; i < 10; i++) { const f = i / 9, ru = El[0] + (Wr[0] - El[0]) * f, rv = El[1] + (Wr[1] - El[1]) * f, [du, dv] = back(fore - 0.15); feather(ru, rv, du, dv, 9 - f * 1.5, 1.9, R.sec, lit + lift * 0.2); }
+      for (let i = 0; i < 5; i++) { const f = i / 4, ru = Sh[0] + (El[0] - Sh[0]) * f, rv = Sh[1] + (El[1] - Sh[1]) * f, [du, dv] = back(hum + 0.2); feather(ru, rv, du, dv, 8, 1.9, R.sec, lit); }
+      for (let row = 0; row < 2; row++) for (let i = 0; i < 12; i++) { const f = i / 11, A = f < 0.4 ? [Sh, El, f / 0.4] : [El, Wr, (f - 0.4) / 0.6], ru = A[0][0] + (A[1][0] - A[0][0]) * A[2], rv = A[0][1] + (A[1][1] - A[0][1]) * A[2], [du, dv] = back((f < 0.4 ? hum : fore) + 0.2); feather(ru - du * row * 1.4, rv - dv * row * 1.4, du, dv, 4.5 - row, 1.6, R.cov, lit + 0.4 - row * 0.12); }
+    }
+    for (let u = -10; u <= 6; u += 0.5) { const f = (u + 10) / 16, w = 4.6 * Math.sin(Math.min(1, f * 1.1) * Math.PI * 0.95 + 0.15); for (let v = -w; v <= w; v += 0.5) { const [X, Y] = proj(u, v); B.put(X, Y, RS.shade(R.body, 0.55 + v / w * 0.25 - (1 - f) * 0.15, u * 2, v * 2)); } }
+    for (let a = 0; a < TAU2; a += 0.15) for (let r = 0; r < 3.4; r += 0.5) { const [X, Y] = proj(8 + Math.cos(a) * r, Math.sin(a) * r); B.put(X, Y, RS.shade(R.head, 0.65 - Math.sin(a) * 0.2 - r / 3.4 * 0.3, X, Y)); }
+    const bl = o.beakL || 3; for (let u = 0; u <= bl; u += 0.5) { const w = 1.2 * (1 - u / bl); for (let v = -w; v <= w; v += 0.5) { const [X, Y] = proj(11 + u, v + (u > bl * 0.7 ? 0.6 : 0)); B.put(X, Y, R.beak[v < 0 ? 1 : 0]); } }
+    for (const s of [1, -1]) { const [X, Y] = proj(9, s * 2); B.put(X, Y, [250, 220, 90]); }
+  };
+  const TAU2 = Math.PI * 2;
   // ramps the remade creatures share
   RS.R = {
     basalt: [[18, 16, 20], [34, 30, 36], [54, 50, 56], [78, 74, 80], [108, 104, 108], [142, 138, 140]],
