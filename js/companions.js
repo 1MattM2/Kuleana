@@ -350,14 +350,22 @@
   }
   CP.drawables = function (scene) { if (scene !== "level" || !field) return []; const f = field; return [{ x: f.x, y: f.y, draw: (ctx, ox, oy, t) => drawField(ctx, f, ox, oy, t) }]; };
   // ---- the HUD: their face and hearts under yours
+  // their panel, top left under your purse (and under the co-op partners' marks): a framed portrait, their
+  // health as a bar with a notch for each heart, the ability's readiness under it
+  CP.hudY = 38;
   CP.hud = function (ctx, VW, VH, t) {
     const f = field; if (!f || f.gone) return;
-    const por = Cine.portrait(f.who), x = 6, y = 26;
-    ctx.fillStyle = "#140c16"; ctx.fillRect(x, y, 16, 15); if (por) ctx.drawImage(por, 4, 2, 16, 13, x, y + 1, 16, 13);
-    const n = Math.ceil(f.max / 2);
-    for (let k = 0; k < n; k++) { const full = f.hp >= (k + 1) * 2, half = !full && f.hp >= k * 2 + 1; ctx.fillStyle = "#140c16"; ctx.fillRect(x + 19 + k * 6, y + 4, 5, 5); ctx.fillStyle = full ? "#7cf08a" : half ? "#3a8a4a" : "#3a2a34"; ctx.fillRect(x + 20 + k * 6, y + 5, 3, 3); }
-    if (f.dead) { ctx.fillStyle = Math.floor(t * 3) % 2 ? "#ff8a6a" : "#ffd27a"; ctx.fillRect(x + 19, y + 11, Math.round(30 * f.downT / 20), 2); }
-    // the ability's readiness
-    const S = CP.stats(f.who), r = Math.max(0, f.abCd) / S.cd; ctx.fillStyle = "#140c16"; ctx.fillRect(x, y + 16, 16, 2); ctx.fillStyle = r <= 0 ? "#ffd27a" : "#6a5a4a"; ctx.fillRect(x, y + 16, Math.round(16 * (1 - r)), 2);
+    const por = Cine.portrait(f.who), x = 4, y = CP.hudY, w = 86, h = 20;
+    ctx.fillStyle = "#140c16"; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = "#5a4630"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#1e1420"; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = "#0c0810"; ctx.fillRect(x + 2, y + 2, 16, 16); if (por) ctx.drawImage(por, 4, 1, 16, 15, x + 2, y + 2, 16, 16);
+    const bx = x + 21, bw = w - 25, frac = Math.max(0, f.hp) / Math.max(1, f.max), low = frac < 0.34;
+    ctx.fillStyle = "#0c0810"; ctx.fillRect(bx - 1, y + 3, bw + 2, 7); ctx.fillStyle = "#3a2a34"; ctx.fillRect(bx, y + 4, bw, 5);
+    if (f.dead) { const k = Math.min(1, (f.downT || 0) / 20); ctx.fillStyle = Math.floor(t * 3) % 2 ? "#ff8a6a" : "#ffd27a"; ctx.fillRect(bx, y + 4, Math.round(bw * (1 - k)), 5); }
+    else { ctx.fillStyle = low && Math.floor(t * 4) % 2 ? "#e8f8a0" : "#5ad070"; ctx.fillRect(bx, y + 4, Math.round(bw * frac), 5); ctx.fillStyle = "#9af0a8"; ctx.fillRect(bx, y + 4, Math.round(bw * frac), 1); }
+    const hearts = Math.ceil(f.max / 2); if (hearts > 1 && hearts <= 30) for (let k = 1; k < hearts; k++) { ctx.fillStyle = "rgba(12,8,16,0.75)"; ctx.fillRect(bx + Math.round(bw * k / hearts), y + 4, 1, 5); }
+    // the ability: a gold bar filling, bright and pulsing when it's ready
+    const S = CP.stats(f.who), r = Math.max(0, f.abCd) / S.cd;
+    ctx.fillStyle = "#0c0810"; ctx.fillRect(bx - 1, y + 12, bw + 2, 4); ctx.fillStyle = "#2e2430"; ctx.fillRect(bx, y + 13, bw, 2);
+    ctx.fillStyle = r <= 0 ? (Math.floor(t * 3) % 2 ? "#fff0a0" : "#ffd27a") : "#a08050"; ctx.fillRect(bx, y + 13, Math.round(bw * (1 - r)), 2);
   };
 })();

@@ -419,7 +419,7 @@
       // home from a land (or the game just opened): everyone with a house is in it for the first while
       V.away = false; let any = false, k = 0;
       for (const who of Object.keys(HOME)) if (V.present(who) && homeReady(who)) { inT[who] = 55 + k * 9 + Math.random() * 25; k++; any = true; }
-      if (any && !Gear.flag("homeHint") && G() && G().banner && Gear.flag("introDone")) { Gear.setFlag("homeHint"); setTimeout(() => G().banner("HOME AGAIN", "Your people are indoors for now: look for the lit doorways"), 2600); }
+      if (any && !Gear.flag("homeHint") && G() && G().banner && Gear.flag("introDone")) { Gear.setFlag("homeHint"); setTimeout(() => G().scene() === "island" && G().banner("HOME AGAIN", "Your people are indoors for now: look for the lit doorways"), 2600); }
     }
     if (lastScene !== "island") { // home again: everyone where they belong (no one walking in from nowhere)
       for (const who of Object.keys(HOME)) { if (!V.present(who)) { people.delete(who); continue; } const p = person(who); if (!p.placed) { const w = workSpot(who); p.x = w.x; p.y = w.y; p.dir = w.dir; p.placed = 1; p.act = w.act || "work"; p.actT = 3 + Math.random() * 6; } }

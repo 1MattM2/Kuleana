@@ -516,7 +516,7 @@
     y += 20; T2(`ALL WEAPONS  (${Combat.unlocked.size})`, lx, y, 6, "#a89880"); y += 9;
     Combat.weapons.forEach((w, i) => { if (!Combat.unlocked.has(w.id)) return; const k = [...Combat.unlocked].indexOf(w.id), x = lx + (k % 9) * 21, yy = y + Math.floor(k / 9) * 21; R("#3a2e3c", x, yy, 20, 20); sctx.drawImage(w.icon, (x + 1) * u, (yy + 1) * u, 18 * u, 18 * u); });
     // armour
-    y = py0 + 154; T2("ARMOUR", lx, y, 6, "#a89880"); y += 9;
+    y = Math.max(py0 + 154, y + Math.ceil(Combat.unlocked.size / 9) * 21 + 4); T2("ARMOUR", lx, y, 6, "#a89880"); y += 9;
     const A2 = Gear.worn();
     if (A2) { R(PAL.css(A2.pal.V), lx, y, 14, 18); R(PAL.css(A2.pal.v), lx + 1, y + 1, 12, 16); R(PAL.css(A2.pal.l), lx + 1, y + 1, 4, 16); T2(A2.name, lx + 20, y + 1, 7, "#fff6dc"); }
     else T2("Island clothes", lx + 2, y + 1, 7, "#a89880");
@@ -534,8 +534,10 @@
     y += 26;
     // items, and the pack
     T2("ITEMS", rx, y, 6, "#a89880"); y += 9;
-    let ix = rx; for (const id of Gear.PERISH()) { const n = Gear.count(id); if (!n) continue; itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(String(n), ix + 17, y + 6, 6, "#fff6dc"); ix += 28; }
-    if (ix === rx) T2("none", rx, y + 4, 6, "#5a4a58");
+    // (wrapping onto as many rows as the column needs)
+    let ix = rx, nI = 0; const iPer = Math.max(1, Math.floor(colW / 27));
+    for (const id of Gear.PERISH()) { const n = Gear.count(id); if (!n) continue; if (nI && nI % iPer === 0) { ix = rx; y += 18; } itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(String(n), ix + 17, y + 6, 6, "#fff6dc"); ix += 27; nI++; }
+    if (!nI) T2("none", rx, y + 4, 6, "#5a4a58");
     T2(`packed for battle: ${Gear.pack().map(itemName).join(", ") || "nothing"}`, rx, y + 20, 5, "#c8b890");
     T2(TOUCH ? "Tap to close" : "I or Esc to close", VW / 2, py0 + ph - 10, 5, "#a89880", "center");
     sctx.textAlign = "left";
@@ -741,7 +743,9 @@
     // armour chips wrap onto as many rows as they need
     const chipW = (k) => Math.min(90, 16 + (k ? Gear.ARMOR[k].name : "None").length * 4.2), chips = []; { let cx = 0, row = 0; for (let i = 0; i < L[1].length; i++) { const w = chipW(L[1][i]); if (cx + w > pw - 14) { cx = 0; row++; } chips.push({ i, x: cx, row, w }); cx += w + 3; } }
     const aRows = chips.length ? chips[chips.length - 1].row + 1 : 1;
-    const ph = 70 + wRows * C2 + 14 + aRows * 17 + 34 + 34, px0 = Math.round((VW - pw) / 2), py0 = Math.max(4, Math.round((VH - ph) / 2));
+    // the items wrap too (a row of heals and talismans as wide as the box holds)
+    const iPer = Math.max(1, Math.floor((pw - 16) / 30)), iRows = Math.max(1, Math.ceil(L[2].length / iPer));
+    const ph = 70 + wRows * C2 + 14 + aRows * 17 + 34 + 34 + (iRows - 1) * 20, px0 = Math.round((VW - pw) / 2), py0 = Math.max(4, Math.round((VH - ph) / 2));
     const R = (c, x, y, w, h) => { sctx.fillStyle = c; sctx.fillRect(x * u, y * u, w * u, h * u); };
     const T2 = (txt, x, y, size, col, al) => { sctx.font = `${size * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = col; sctx.textAlign = al || "left"; sctx.fillText(txt, x * u, y * u); };
     sctx.fillStyle = "rgba(8,6,14,0.55)"; sctx.fillRect(0, 0, screen.width, screen.height);
@@ -775,7 +779,7 @@
     // items to pack, and the pack
     head(2, "ITEMS  (each unit you take fills a slot)", y); y += 11;
     let ix = px0 + 8;
-    L[2].forEach((id, i) => { const sel = loadoutUI.sec === 2 && i === loadoutUI.sel[2]; if (sel) R("#ffffff", ix - 1, y - 1, 18, 18); itemIcon(sctx === hctx ? hctx : hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(`${Gear.packFree(id)}`, ix + 17, y + 6, 6, "#fff6dc"); loadoutUI.hit.push({ x: ix, y, w: 16, h: 16, sec: 2, i }); ix += 30; });
+    L[2].forEach((id, i) => { if (i && i % iPer === 0) { ix = px0 + 8; y += 20; } const sel = loadoutUI.sec === 2 && i === loadoutUI.sel[2]; if (sel) R("#ffffff", ix - 1, y - 1, 18, 18); itemIcon(sctx === hctx ? hctx : hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(`${Gear.packFree(id)}`, ix + 17, y + 6, 6, "#fff6dc"); loadoutUI.hit.push({ x: ix, y, w: 16, h: 16, sec: 2, i }); ix += 30; });
     if (!L[2].length) T2("Nothing to pack: Makani sells heals and talismans", ix, y + 4, 6, "#7a6a78");
     y += 20;
     head(3, `PACK  ${Gear.pack().length}/${Gear.PACK}`, y); y += 11;
@@ -1419,11 +1423,12 @@
   // hearts (each = 2 HP) + the Momentum bar with its tier pips
   const HEART_E = [".oo.oo.", "oaaoaao", "oaaaaao", "oaaaaao", ".oaaao.", "..oao..", "...o..."];
   function drawMateHUD(ctx) {
+    if (window.Companions) Companions.hudY = 38;
     if (!(window.Net && Net.active())) return;
     let row = 0;
     for (const q of mates.values()) {
       if (time - q.seen > 3) continue;
-      const y = 34 + row * 8, col = SLOT_COL[q.slot] || "#f2c040"; row++;
+      const y = 34 + row * 8, col = SLOT_COL[q.slot] || "#f2c040"; row++; if (window.Companions) Companions.hudY = 38 + row * 8;
       ctx.fillStyle = col; ctx.fillRect(6, y + 2, 2, 3); ctx.fillRect(8, y + 1, 1, 1);
       for (let k = 0; k < q.maxHp / 2; k++) {
         const v = q.hp - k * 2, x = 12 + k * 7;
