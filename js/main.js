@@ -1696,7 +1696,7 @@
       if (I.nt || I.ns) sctx.fillText(I.nt + (I.ns ? "+" + I.ns : ""), (I.x + 15) * u, (I.y + 10) * u);
       sctx.textAlign = "left";
     }
-    if (globe.open || loadoutUI.open) return;
+    if (globe.open || loadoutUI.open || (window.Cine && Cine.active)) return;
     // the name of the weapon in hand, over the toolbar
     const w = Combat.weapons[Combat.cur], B = barRect(), nx = VW / 2, ny = B.y - (w.ult ? 22 : 13);
     sctx.textBaseline = "top"; sctx.textAlign = "center";

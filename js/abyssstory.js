@@ -155,7 +155,9 @@
     await c.release(0.8); await c.bars(false);
   };
   S.mauiChamber = async (c) => {
-    const cx = 77.5 * T, cy = 9.5 * T, P0 = G().player; await c.bars(true); await c.pan(cx, cy - 20, 1.2);
+    const cx = 77.5 * T, cy = 9.5 * T; await c.bars(true);
+    // into the round room, and the camera between where he will stand and where you do
+    await Promise.all([c.heroWalk(cx, cy + 52), c.pan(cx, cy + 6, 1.2)]); c.hero(cx, cy + 52, "back");
     // the companion who came down with you: gone when you look back
     const f = window.Companions && Companions.field && Companions.field();
     if (f && !f.gone) { await c.say("narrator", "You turn to say something to " + (NAMES[f.who] || "your friend") + ". The corridor behind you is empty."); c.do(() => { f.gone = true; f.dead = true; }); c.emote("hero", "?", 1.4); await c.wait(1); }
@@ -380,7 +382,7 @@
   // the fogged map of the labyrinth, top-right
   const mm = { cv: null, t: 0 };
   AS.drawMinimap = function (ctx, L, LW, t) {
-    if (!L.def.fog || !L.seen) return;
+    if (!L.def.fog || !L.seen || (window.Cine && Cine.active)) return;
     const W2 = L.def.map[0].length, H3 = L.def.map.length;
     if (!mm.cv || mm.L !== L || t - mm.t > 0.4) {
       mm.L = L; mm.t = t; if (!mm.cv) mm.cv = K.canvas(W2, H3); const [cv, c] = mm.cv; const im = c.createImageData(W2, H3), d = im.data;
