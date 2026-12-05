@@ -74,8 +74,19 @@
   };
 
   // ---------------------------------------------------------------- in a land
+  // you only have one of each thing: what you carry, wear or have packed is yours, and they give it up
+  CP.sanitize = function (who) {
+    const r = CP.rec(who), D = CP.ROSTER[who];
+    if (!D.bow && D.style !== "healer") {
+      r.weapons = r.weapons.filter((id, i, a) => Combat.unlocked.has(id) && !Combat.loadout.includes(id) && a.indexOf(id) === i);
+      if (!r.weapons.length) { const free = [...Combat.unlocked].find((id) => !Combat.loadout.includes(id) && (id !== "lua" || Gear.infinite)); if (free) r.weapons.push(free); }
+    }
+    if (r.armor && (r.armor === Gear.wornId() || !Gear.hasArmor(r.armor))) r.armor = null;
+    if (r.item && r.item !== "charm" && Gear.count(r.item) - Gear.pack().filter((q) => q === r.item).length <= 0) r.item = null;
+  };
   CP.enter = function (L) {
     field = null;
+    if (CP.picked()) CP.sanitize(CP.picked());
     if (!L || L.def.dojo || L.name === "sanctum" || !(window.Net && Net.isGuest()) === false) return;
     if (window.Story && Story.noCompanion && Story.noCompanion(L)) return;
     const who = CP.picked(); if (!who) return;
@@ -263,13 +274,14 @@
   // Before a land (after you've prepared your own things): who comes with you, and their outfit.
   const icon = (who) => (s, x, y, u) => { const p = Cine.portrait(who); if (p) { s.imageSmoothingEnabled = false; s.drawImage(p, 4, 0, 16, 16, x * u, (y - 2) * u, 16 * u, 16 * u); } };
   CP.choose = function (onGo) {
+    CP._onGo = onGo;
     const tabs = [
       { name: "Who comes", rows: () => {
         const rows = [{ name: "Go alone", desc: "Nobody comes with you this time.", status: !CP.picked() ? "chosen" : "", act: () => { CP.pick(null); UI.close(); onGo(); return ""; } }];
         for (const v of CP.available()) {
           const r = CP.rec(v), R = CP.ROSTER[v], S = CP.stats(v), ready = r.rest <= 0;
           rows.push({ name: `${R.name}  ·  skill ${r.lv}${R.fixed ? " (master)" : ""}`, icon: icon(v), desc: ready ? `${R.about} Ability: ${R.ability.name}. Gift: ${R.gift.desc}` : `Resting with Lehua: back after ${r.rest} more land${r.rest > 1 ? "s" : ""}.`, short: ready ? R.about : `resting: ${r.rest} more land${r.rest > 1 ? "s" : ""}`, dim: !ready, status: !ready ? "resting" : st().pick === v ? "chosen" : `${Math.ceil(S.hp / 2)} hearts`, statusCol: ready ? "#2a6a2a" : "#a8302a",
-            act: () => { if (!ready) return R.name + " is still resting."; CP.pick(v); UI.close(); onGo(); return ""; } });
+            act: () => { if (!ready) return R.name + " is still resting."; CP.pick(v); UI.close(); if (G().openCompGear) G().openCompGear(v, onGo); else onGo(); return ""; } });
         }
         return rows;
       } },
@@ -283,13 +295,8 @@
     const r = CP.rec(v), R = CP.ROSTER[v], rows = [];
     const owned = [...Combat.unlocked].filter((id) => id !== "lua" || Gear.infinite);
     const cycle = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
-    if (!R.bow && R.style !== "healer") for (let k = 0; k < 2; k++) rows.push({ name: `${R.name}: weapon ${k + 1}`, desc: "Press to change: any weapon you own (they carry a copy).", status: (Combat.weapons.find((w) => w.id === r.weapons[k]) || { name: "none" }).name, act: () => { r.weapons[k] = cycle(owned, r.weapons[k]); Gear.changed(); return ""; } });
-    else rows.push({ name: `${R.name}: ${R.bow ? "the bow" : "her herbs"}`, desc: R.bow ? "Makani fights with his own bow: no other weapon." : "Lehua doesn't fight: she carries her healing.", status: "fixed" });
-    const suits = [null].concat(Gear.state().armors.filter((k) => Gear.ARMOR[k] && !Gear.ARMOR[k].el || true));
-    rows.push({ name: `${R.name}: suit`, desc: "A suit you own: its hearts and its block are theirs too.", status: r.armor ? Gear.ARMOR[r.armor].name : "island clothes", act: () => { r.armor = cycle(suits, r.armor); Gear.changed(); return ""; } });
-    const items = [null, "charm"].concat(["tonic", "salve"].concat(Object.keys(Gear.TALISMANS)).filter((id) => Gear.count(id) > 0));
-    const iname = (id) => (!id ? "nothing" : id === "charm" ? "Lei of courage (+1 heart)" : id === "tonic" ? "ʻŌhelo tonic" : id === "salve" ? "Noni salve" : Gear.TALISMANS[id] ? Gear.TALISMANS[id].name : id);
-    rows.push({ name: `${R.name}: to carry`, desc: "A lei of courage (an extra heart for them), a heal they drink when hurt, or a talisman they unleash once.", status: iname(r.item), act: () => { r.item = cycle(items, r.item); Gear.changed(); return ""; } });
+    const wn = R.bow ? "his bow" : R.style === "healer" ? "her herbs" : r.weapons.map((id) => (Combat.weapons.find((w) => w.id === id) || { name: id }).name).join(", ");
+    rows.push({ name: `${R.name}: gear`, desc: `${wn}  ·  ${r.armor ? Gear.ARMOR[r.armor].name : "island clothes"}  ·  carrying ${!r.item ? "nothing" : r.item === "charm" ? "a lei of courage" : (Gear.info && Gear.info("item", r.item) || { name: r.item }).name}. Press to change.`, status: "change", act: () => { UI.close(); if (G().openCompGear) G().openCompGear(v, CP._onGo || (() => {})); return ""; } });
     if (!R.fixed) rows.push({ name: `${R.name}: training focus`, desc: "What each new level of skill goes into: strength (harder blows), agility (quicker, better dodges), endurance (more hearts), technique (longer combos, shorter pauses).", status: CP.FOCUS[r.focus], act: () => { r.focus = cycle(Object.keys(CP.FOCUS), r.focus); Gear.changed(); return ""; } });
     const S = CP.stats(v), P2 = r.pts;
     rows.push({ name: `Skill ${r.lv}${R.fixed ? "" : "  ·  " + r.xp + " / " + (60 + r.lv * 40) + " to the next"}`, desc: `Strength ${P2.str} · Agility ${P2.agi} · Endurance ${P2.end} · Technique ${P2.tec}. ${Math.ceil(S.hp / 2)} hearts, ${Math.round(S.dodge * 100)}% dodge, blows at ${Math.round(S.dmg * 100)}%.`, status: "" });

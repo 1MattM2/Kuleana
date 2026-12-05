@@ -118,6 +118,7 @@
     if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open) { invUI.open = true; return; }
     if (shopUI.open) { if (!e.repeat) shopKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (forgeUI.open) { if (!e.repeat) forgeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
+    if (compUI.open) { if (!e.repeat) compKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (loadoutUI.open) { if (!e.repeat) loadoutKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (globe.open) { if (!e.repeat) globeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (e.code === "Escape" && !e.repeat) { window.Menu && Menu.toggle(true); for (const k in keys) keys[k] = false; return; }
@@ -161,7 +162,7 @@
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
   addEventListener("pointerup", () => { if (window.Cine) Cine.skipHeld = false; });
-  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; } if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
+  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; } if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (compUI.open) { compTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => Combat.cycle(e.deltaY > 0 ? 1 : -1), { passive: true });
   addEventListener("blur", () => releaseAll());
@@ -510,14 +511,15 @@
     const colW = Math.floor((pw - 24) / 2), lx = px0 + 10, rx = lx + colW + 8;
     // weapons in hand
     let y = py0 + 22; T2("IN HAND", lx, y, 6, "#a89880"); y += 9;
-    Combat.loadout.forEach((id, k) => { const w = Combat.weapons[Combat.indexOf(id)], x = lx + k * 32; R(w.col, x, y, 30, 30); R("#2c2030", x + 1, y + 1, 28, 28); sctx.drawImage(w.icon, (x + 1) * u, (y + 1) * u, 28 * u, 28 * u); T2(String(k + 1), x + 3, y + 2, 6, w.col); });
+    Combat.loadout.forEach((id, k) => { const w = Combat.weapons[Combat.indexOf(id)], x = lx + k * 32; R(w.col, x, y, 30, 30); R("#2c2030", x + 1, y + 1, 28, 28); sctx.drawImage(w.icon, (x + 1) * u, (y + 1) * u, 28 * u, 28 * u); T2(String(k + 1), x + 3, y + 2, 6, w.col); card(x, y, 30, 30, "weapon", id); });
     y += 34; const cw = Combat.weapons[Combat.cur]; T2(cw.name, lx, y, 7, "#fff6dc"); T2(cw.cls + (cw.ult ? "  ·  special: " + cw.ult.name : ""), lx, y + 9, 5, cw.col);
     // every weapon you own
     y += 20; T2(`ALL WEAPONS  (${Combat.unlocked.size})`, lx, y, 6, "#a89880"); y += 9;
-    Combat.weapons.forEach((w, i) => { if (!Combat.unlocked.has(w.id)) return; const k = [...Combat.unlocked].indexOf(w.id), x = lx + (k % 9) * 21, yy = y + Math.floor(k / 9) * 21; R("#3a2e3c", x, yy, 20, 20); sctx.drawImage(w.icon, (x + 1) * u, (yy + 1) * u, 18 * u, 18 * u); });
+    Combat.weapons.forEach((w, i) => { if (!Combat.unlocked.has(w.id)) return; const k = [...Combat.unlocked].indexOf(w.id), x = lx + (k % 9) * 21, yy = y + Math.floor(k / 9) * 21; R("#3a2e3c", x, yy, 20, 20); sctx.drawImage(w.icon, (x + 1) * u, (yy + 1) * u, 18 * u, 18 * u); card(x, yy, 20, 20, "weapon", w.id); });
     // armour
     y = Math.max(py0 + 154, y + Math.ceil(Combat.unlocked.size / 9) * 21 + 4); T2("ARMOUR", lx, y, 6, "#a89880"); y += 9;
     const A2 = Gear.worn();
+    card(lx, y, 120, 18, "armor", Gear.wornId());
     if (A2) { R(PAL.css(A2.pal.V), lx, y, 14, 18); R(PAL.css(A2.pal.v), lx + 1, y + 1, 12, 16); R(PAL.css(A2.pal.l), lx + 1, y + 1, 4, 16); T2(A2.name, lx + 20, y + 1, 7, "#fff6dc"); }
     else T2("Island clothes", lx + 2, y + 1, 7, "#a89880");
     const st = Gear.stats(); T2(`${player.maxHp / 2} hearts${st.block ? `  ·  ${Math.round(st.block * 100)}% block` : ""}${st.speed !== 1 ? `  ·  +${Math.round((st.speed - 1) * 100)}% speed` : ""}${st.el ? `  ·  ${Gear.ELEMENTS[st.el].name} weapons +${Math.round((st.elMul - 1) * 100)}%` : ""}`, lx + 20, y + 11, 5, "#c8b890");
@@ -536,7 +538,7 @@
     T2("ITEMS", rx, y, 6, "#a89880"); y += 9;
     // (wrapping onto as many rows as the column needs)
     let ix = rx, nI = 0; const iPer = Math.max(1, Math.floor(colW / 27));
-    for (const id of Gear.PERISH()) { const n = Gear.count(id); if (!n) continue; if (nI && nI % iPer === 0) { ix = rx; y += 18; } itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(String(n), ix + 17, y + 6, 6, "#fff6dc"); ix += 27; nI++; }
+    for (const id of Gear.PERISH()) { const n = Gear.count(id); if (!n) continue; if (nI && nI % iPer === 0) { ix = rx; y += 18; } itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(String(n), ix + 17, y + 6, 6, "#fff6dc"); card(ix, y, 16, 16, "item", id); ix += 27; nI++; }
     if (!nI) T2("none", rx, y + 4, 6, "#5a4a58");
     T2(`packed for battle: ${Gear.pack().map(itemName).join(", ") || "nothing"}`, rx, y + 20, 5, "#c8b890");
     T2(TOUCH ? "Tap to close" : "I or Esc to close", VW / 2, py0 + ph - 10, 5, "#a89880", "center");
@@ -724,6 +726,7 @@
     else goTo(name);
   }
   function loadoutKey(code) {
+    uiKeyT = time;
     const L = prepLists(), sec = loadoutUI.sec, n = Math.max(1, sec === 3 ? Gear.PACK : L[sec].length);
     if (code === "Escape" || code === "KeyQ") { loadoutUI.open = false; openGlobe(); }
     else if (code === "ArrowRight" || code === "KeyD") loadoutUI.sel[sec] = (loadoutUI.sel[sec] + 1) % n;
@@ -763,7 +766,7 @@
       R(sel ? "#ffffff" : eq >= 0 ? w.col : "#3a2e3c", x, yy, 30, 30); R(eq >= 0 ? "#2c2030" : "#161018", x + 1, yy + 1, 28, 28);
       sctx.globalAlpha = eq >= 0 ? 1 : 0.45; sctx.imageSmoothingEnabled = false; sctx.drawImage(w.icon, (x + 1) * u, (yy + 1) * u, 28 * u, 28 * u); sctx.globalAlpha = 1;
       if (eq >= 0) T2(String(eq + 1), x + 3, yy + 2, 6, w.col);
-      loadoutUI.hit.push({ x, y: yy, w: 30, h: 30, sec: 0, i: k });
+      loadoutUI.hit.push({ x, y: yy, w: 30, h: 30, sec: 0, i: k }); card(x, yy, 30, 30, "weapon", w.id); if (sel) cardSel = { x, y: yy, w: 30, h: 30, kind: "weapon", id: w.id };
     });
     y += wRows * C2 + 4;
     // armour
@@ -773,23 +776,122 @@
       R(sel ? "#ffffff" : on ? "#ffd27a" : "#4a3a50", ax, ay, wd, 14); R(on ? "#3a2a1e" : "#1a1220", ax + 1, ay + 1, wd - 2, 12);
       if (A2) { R(PAL.css(A2.pal.v), ax + 3, ay + 3, 5, 8); R(PAL.css(A2.pal.l), ax + 3, ay + 3, 2, 8); }
       T2(name, ax + (A2 ? 10 : 4), ay + 3, 6, on ? "#ffe08a" : "#e8dcc8");
-      loadoutUI.hit.push({ x: ax, y: ay, w: wd, h: 14, sec: 1, i: ch.i });
+      loadoutUI.hit.push({ x: ax, y: ay, w: wd, h: 14, sec: 1, i: ch.i }); card(ax, ay, wd, 14, "armor", k); if (sel) cardSel = { x: ax, y: ay, w: wd, h: 14, kind: "armor", id: k };
     }
     y += aRows * 17 + 3;
     // items to pack, and the pack
     head(2, "ITEMS  (each unit you take fills a slot)", y); y += 11;
     let ix = px0 + 8;
-    L[2].forEach((id, i) => { if (i && i % iPer === 0) { ix = px0 + 8; y += 20; } const sel = loadoutUI.sec === 2 && i === loadoutUI.sel[2]; if (sel) R("#ffffff", ix - 1, y - 1, 18, 18); itemIcon(sctx === hctx ? hctx : hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(`${Gear.packFree(id)}`, ix + 17, y + 6, 6, "#fff6dc"); loadoutUI.hit.push({ x: ix, y, w: 16, h: 16, sec: 2, i }); ix += 30; });
+    L[2].forEach((id, i) => { if (i && i % iPer === 0) { ix = px0 + 8; y += 20; } const sel = loadoutUI.sec === 2 && i === loadoutUI.sel[2]; if (sel) R("#ffffff", ix - 1, y - 1, 18, 18); itemIcon(sctx === hctx ? hctx : hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(`${Gear.packFree(id)}`, ix + 17, y + 6, 6, "#fff6dc"); loadoutUI.hit.push({ x: ix, y, w: 16, h: 16, sec: 2, i }); card(ix, y, 16, 16, "item", id); if (sel) cardSel = { x: ix, y, w: 16, h: 16, kind: "item", id }; ix += 30; });
     if (!L[2].length) T2("Nothing to pack: Makani sells heals and talismans", ix, y + 4, 6, "#7a6a78");
     y += 20;
     head(3, `PACK  ${Gear.pack().length}/${Gear.PACK}`, y); y += 11;
-    for (let i = 0; i < Gear.PACK; i++) { const id = Gear.pack()[i], x = px0 + 8 + i * 70, sel = loadoutUI.sec === 3 && i === loadoutUI.sel[3]; R(sel ? "#ffffff" : "#4a3a50", x - 1, y - 1, 66, 18); R("#1a1220", x, y, 64, 16); if (id) { itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, x * u, y * u, 16 * u, 16 * u); T2(itemName(id), x + 18, y + 5, 5, "#e8dcc8"); } else T2("empty", x + 18, y + 5, 5, "#5a4a58"); loadoutUI.hit.push({ x, y, w: 64, h: 16, sec: 3, i }); }
+    for (let i = 0; i < Gear.PACK; i++) { const id = Gear.pack()[i], x = px0 + 8 + i * 70, sel = loadoutUI.sec === 3 && i === loadoutUI.sel[3]; R(sel ? "#ffffff" : "#4a3a50", x - 1, y - 1, 66, 18); R("#1a1220", x, y, 64, 16); if (id) { itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, x * u, y * u, 16 * u, 16 * u); T2(itemName(id), x + 18, y + 5, 5, "#e8dcc8"); } else T2("empty", x + 18, y + 5, 5, "#5a4a58"); loadoutUI.hit.push({ x, y, w: 64, h: 16, sec: 3, i }); if (id) { card(x, y, 64, 16, "item", id); if (sel) cardSel = { x, y, w: 64, h: 16, kind: "item", id }; } }
     const msg = time - loadoutUI.msgT < 2 ? loadoutUI.msg : TOUCH ? "Tap to choose" : "W/S section   A/D choose   E pick / drop   Enter set out";
     T2(msg, VW / 2, py0 + ph - 11, 6, time - loadoutUI.msgT < 2 ? "#ffb08a" : "#a89880", "center");
     const bw = 50, bx = px0 + pw - bw - 6, byy = py0 + 4;
     R("#c08a3e", bx, byy, bw, 12); R("#2e1e24", bx + 1, byy + 1, bw - 2, 10); T2("SET OUT", bx + bw / 2, byy + 2, 6, "#ffe08a", "center");
     R("#6a5a6a", px0 + 6, byy, 34, 12); R("#1e161e", px0 + 7, byy + 1, 32, 10); T2("BACK", px0 + 23, byy + 2, 6, "#c8b890", "center");
     loadoutUI.hit.push({ x: bx, y: byy, w: bw, h: 12, go: 1 }, { x: px0 + 6, y: byy, w: 34, h: 12, back: 1 });
+    sctx.textAlign = "left";
+  }
+  // ------------------------------------------------------------------ a companion's gear (after you choose who
+  // comes): the same kind of screen as your own. You have one of each thing: what you carry, wear or have
+  // packed is blacked out (it's yours); the rest is theirs to take
+  const compUI = { open: false, who: null, sec: 0, sel: [0, 0, 0], hit: [], msg: "", msgT: -9, onGo: null };
+  function openCompGear(who, onGo) { Object.assign(compUI, { open: true, who, sec: 0, sel: [0, 0, 0], msg: "", onGo }); Companions.sanitize(who); const R0 = Companions.ROSTER[who]; if (R0.bow || R0.style === "healer") compUI.sec = 1; Ambience.sfx && Ambience.sfx("equip"); }
+  const compArmed = (who) => { const R0 = Companions.ROSTER[who]; return !(R0.bow || R0.style === "healer"); };
+  const compLists = (who) => [compArmed(who) ? prepLists()[0].filter((i) => Combat.weapons[i].id !== "lua" || Gear.infinite) : [], prepLists()[1], [null, "charm"].concat(Gear.PERISH().filter((id) => Gear.count(id) > 0))];
+  const yours = { weapon: (id) => Combat.loadout.includes(id), armor: (k) => !!k && Gear.wornId() === k, item: (id) => !!id && id !== "charm" && Gear.count(id) - Gear.pack().filter((q) => q === id).length <= 0 };
+  function compAct(sec, i) {
+    const r = Companions.rec(compUI.who), L = compLists(compUI.who), say = (m) => { compUI.msg = m; compUI.msgT = time; };
+    if (sec === 0) { if (L[0][i] === undefined) return; const id = Combat.weapons[L[0][i]].id, k = r.weapons.indexOf(id);
+      if (k >= 0) { if (r.weapons.length <= 1) return say("They need at least one weapon"); r.weapons.splice(k, 1); }
+      else if (yours.weapon(id)) return say("That one's yours: you're carrying it");
+      else { if (r.weapons.length >= 2) r.weapons.shift(); r.weapons.push(id); } }
+    else if (sec === 1) { const k = L[1][i]; if (yours.armor(k)) return say("You're wearing that one"); r.armor = k; }
+    else { const id = L[2][i]; if (yours.item(id)) return say("Every one of those is packed in your bag"); r.item = id; }
+    Gear.changed(); Ambience.sfx && Ambience.sfx("equip");
+  }
+  function compGo() { compUI.open = false; Ambience.sfx && Ambience.sfx("portal"); const g = compUI.onGo; if (g) g(); }
+  function compBack() { compUI.open = false; if (window.Companions) Companions.choose(compUI.onGo); }
+  function compKey(code) {
+    uiKeyT = time;
+    const L = compLists(compUI.who), first = compArmed(compUI.who) ? 0 : 1, sec = compUI.sec, n = Math.max(1, L[sec].length);
+    if (code === "Escape" || code === "KeyQ") compBack();
+    else if (code === "ArrowRight" || code === "KeyD") compUI.sel[sec] = (compUI.sel[sec] + 1) % n;
+    else if (code === "ArrowLeft" || code === "KeyA") compUI.sel[sec] = (compUI.sel[sec] + n - 1) % n;
+    else if (code === "ArrowDown" || code === "KeyS") compUI.sec = sec >= 2 ? first : sec + 1;
+    else if (code === "ArrowUp" || code === "KeyW") compUI.sec = sec <= first ? 2 : sec - 1;
+    else if (code === "KeyE" || code === "KeyJ") compAct(sec, Math.min(compUI.sel[sec], n - 1));
+    else if (code === "Enter" || code === "Space") compGo();
+  }
+  function compTap(e) {
+    const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE;
+    for (const h of compUI.hit) if (gx > h.x && gx < h.x + h.w && gy > h.y && gy < h.y + h.h) { if (h.go) compGo(); else if (h.back) compBack(); else { compUI.sec = h.sec; compUI.sel[h.sec] = h.i; compAct(h.sec, h.i); } return; }
+  }
+  // a little lei for the "lei of courage"
+  function leiIcon(x, y) { const u = SCALE; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; sctx.fillStyle = k % 3 === 0 ? "#ffe08a" : k % 2 ? "#ff7aa8" : "#ffb0c8"; sctx.fillRect(Math.round(x + 8 + Math.cos(a) * 5) * u, Math.round(y + 8 + Math.sin(a) * 5) * u, 2 * u, 2 * u); } }
+  function drawCompGear(t) {
+    const who = compUI.who, Rr = Companions.ROSTER[who], r = Companions.rec(who), S = Companions.stats(who), L = compLists(who);
+    const u = SCALE, C2 = 31, perRow = Math.min(12, Math.max(6, L[0].length || 6)), wRows = L[0].length ? Math.ceil(L[0].length / perRow) : 1;
+    const pw = Math.min(VW - 12, Math.max(300, perRow * C2 + 24));
+    const chipW = (k) => Math.min(90, 16 + (k ? Gear.ARMOR[k].name : "Island clothes").length * 4.2), chips = []; { let cx = 0, row = 0; for (let i = 0; i < L[1].length; i++) { const w = chipW(L[1][i]); if (cx + w > pw - 14) { cx = 0; row++; } chips.push({ i, x: cx, row, w }); cx += w + 4; } }
+    const aRows = chips.length ? chips[chips.length - 1].row + 1 : 1, iPer = Math.max(1, Math.floor((pw - 16) / 30)), iRows = Math.max(1, Math.ceil(L[2].length / iPer));
+    const ph = 68 + (L[0].length ? wRows * C2 : 12) + 14 + aRows * 17 + 14 + iRows * 20 + 16, px0 = Math.round((VW - pw) / 2), py0 = Math.max(4, Math.round((VH - ph) / 2));
+    const R = (c, x, y, w, h) => { sctx.fillStyle = c; sctx.fillRect(x * u, y * u, w * u, h * u); };
+    const T2 = (txt, x, y, size, col, al) => { sctx.font = `${size * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = col; sctx.textAlign = al || "left"; sctx.fillText(txt, x * u, y * u); };
+    const BLACK = (x, y, w, h) => { R("rgba(4,2,6,0.78)", x, y, w, h); };
+    sctx.fillStyle = "rgba(8,6,14,0.55)"; sctx.fillRect(0, 0, screen.width, screen.height);
+    R("#1a1220", px0, py0, pw, ph); R("#5ad070", px0 + 1, py0 + 1, pw - 2, ph - 2); R("#1e1a22", px0 + 2, py0 + 2, pw - 4, ph - 4);
+    sctx.textBaseline = "top"; sctx.imageSmoothingEnabled = false;
+    const por = Cine.portrait(who); if (por) { R("#0c0810", VW / 2 - 60, py0 + 4, 18, 18); sctx.drawImage(por, 4, 1, 16, 15, (VW / 2 - 59) * u, (py0 + 5) * u, 16 * u, 16 * u); }
+    T2(Rr.name.toUpperCase() + "'S GEAR", VW / 2 + 8, py0 + 5, 10, "#b8f0a8", "center");
+    T2(`skill ${r.lv}  ·  ${Math.ceil(S.hp / 2)} hearts  ·  ${Math.round(S.dodge * 100)}% dodge  ·  blows ×${S.dmg.toFixed(2)}   —   what's yours is blacked out`, VW / 2, py0 + 24, 5, "#c8b890", "center");
+    compUI.hit = [];
+    const head = (sec, txt, y) => { if (compUI.sec === sec) R("rgba(160,240,150,0.10)", px0 + 4, y - 2, pw - 8, 11); T2(txt, px0 + 8, y, 6, compUI.sec === sec ? "#b8f0a8" : "#a89880"); };
+    let y = py0 + 34;
+    if (L[0].length) {
+      head(0, `WEAPONS  ${r.weapons.length}/2 carried`, y); y += 10;
+      const gx0 = Math.round(VW / 2 - (Math.min(perRow, L[0].length) * C2) / 2);
+      L[0].forEach((i, k) => {
+        const w = Combat.weapons[i], x = gx0 + (k % perRow) * C2, yy = y + Math.floor(k / perRow) * C2, eq = r.weapons.indexOf(w.id), mine = yours.weapon(w.id), sel = compUI.sec === 0 && k === compUI.sel[0];
+        R(sel ? "#ffffff" : eq >= 0 ? "#5ad070" : "#3a2e3c", x, yy, 30, 30); R(eq >= 0 ? "#1e2a20" : "#161018", x + 1, yy + 1, 28, 28);
+        sctx.globalAlpha = mine ? 0.5 : eq >= 0 ? 1 : 0.55; sctx.drawImage(w.icon, (x + 1) * u, (yy + 1) * u, 28 * u, 28 * u); sctx.globalAlpha = 1;
+        if (mine) { BLACK(x + 1, yy + 1, 28, 28); T2("YOURS", x + 15, yy + 12, 5, "#8a7a8a", "center"); }
+        if (eq >= 0) T2(String(eq + 1), x + 3, yy + 2, 6, "#9af0a8");
+        compUI.hit.push({ x, y: yy, w: 30, h: 30, sec: 0, i: k }); card(x, yy, 30, 30, "weapon", w.id); if (sel) cardSel = { x, y: yy, w: 30, h: 30, kind: "weapon", id: w.id };
+      });
+      y += wRows * C2 + 4;
+    } else { T2(Rr.bow ? "Makani fights with his own bow: no other weapon." : "Lehua doesn't fight: she carries her healing.", px0 + 8, y, 6, "#a89880"); y += 14; }
+    head(1, "ARMOUR", y); y += 11;
+    for (const ch of chips) {
+      const k = L[1][ch.i], A2 = k ? Gear.ARMOR[k] : null, name = A2 ? A2.name : "Island clothes", ax = px0 + 8 + ch.x, ay = y + ch.row * 17, wd = ch.w, on = (r.armor || null) === k, mine = yours.armor(k), sel = compUI.sec === 1 && ch.i === compUI.sel[1];
+      R(sel ? "#ffffff" : on ? "#5ad070" : "#4a3a50", ax, ay, wd, 14); R(on ? "#1e2a20" : "#1a1220", ax + 1, ay + 1, wd - 2, 12);
+      if (A2) { R(PAL.css(A2.pal.v), ax + 3, ay + 3, 5, 8); R(PAL.css(A2.pal.l), ax + 3, ay + 3, 2, 8); }
+      T2(name, ax + (A2 ? 10 : 4), ay + 3, 6, on ? "#b8f0a8" : "#e8dcc8");
+      if (mine) { BLACK(ax + 1, ay + 1, wd - 2, 12); T2("YOURS", ax + wd - 4, ay + 4, 5, "#8a7a8a", "right"); }
+      compUI.hit.push({ x: ax, y: ay, w: wd, h: 14, sec: 1, i: ch.i }); card(ax, ay, wd, 14, "armor", k); if (sel) cardSel = { x: ax, y: ay, w: wd, h: 14, kind: "armor", id: k };
+    }
+    y += aRows * 17 + 3;
+    head(2, "TO CARRY  (one thing: a heal they drink when hurt, a talisman they unleash once, or a lei)", y); y += 11;
+    let ix = px0 + 8;
+    L[2].forEach((id, i) => {
+      if (i && i % iPer === 0) { ix = px0 + 8; y += 20; }
+      const on = (r.item || null) === id, mine = yours.item(id), sel = compUI.sec === 2 && i === compUI.sel[2];
+      R(sel ? "#ffffff" : on ? "#5ad070" : "#3a2e3c", ix - 1, y - 1, 18, 18); R("#161018", ix, y, 16, 16);
+      if (!id) T2("—", ix + 8, y + 4, 7, "#8a7a8a", "center"); else if (id === "charm") leiIcon(ix, y); else { itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); }
+      if (id && id !== "charm") T2(String(Math.max(0, Gear.count(id) - Gear.pack().filter((q) => q === id).length)), ix + 17, y + 6, 6, mine ? "#6a5a68" : "#fff6dc");
+      if (mine) BLACK(ix, y, 16, 16);
+      compUI.hit.push({ x: ix - 1, y: y - 1, w: 18, h: 18, sec: 2, i }); card(ix - 1, y - 1, 18, 18, "item", id); if (sel) cardSel = { x: ix - 1, y: y - 1, w: 18, h: 18, kind: "item", id };
+      ix += 30;
+    });
+    const msg = time - compUI.msgT < 2 ? compUI.msg : TOUCH ? "Tap to choose" : "W/S section   A/D choose   E take / give back   Enter set out   Esc back";
+    T2(msg, VW / 2, py0 + ph - 11, 6, time - compUI.msgT < 2 ? "#ffb08a" : "#a89880", "center");
+    const bw = 50, bx = px0 + pw - bw - 6, byy = py0 + 4;
+    R("#5ad070", bx, byy, bw, 12); R("#1e2a20", bx + 1, byy + 1, bw - 2, 10); T2("SET OUT", bx + bw / 2, byy + 2, 6, "#b8f0a8", "center");
+    R("#6a5a6a", px0 + 6, byy, 34, 12); R("#1e161e", px0 + 7, byy + 1, 32, 10); T2("BACK", px0 + 23, byy + 2, 6, "#c8b890", "center");
+    compUI.hit.push({ x: bx, y: byy, w: bw, h: 12, go: 1 }, { x: px0 + 6, y: byy, w: 34, h: 12, back: 1 });
     sctx.textAlign = "left";
   }
   let hudTmpC = null, hudTmpX = null;
@@ -1449,8 +1551,37 @@
   // an item's little icon: a red gourd for heals, the talisman's glyph in its element's colour
   // hover labels: anything drawn with tip() names itself when the mouse is over it
   let tips = [], mouseG = null;
+  let mouseT = -9, uiKeyT = -9;
+  addEventListener("pointermove", () => { mouseT = time; });
   addEventListener("pointermove", (e) => { mouseG = { x: (e.clientX * (screen.width / innerWidth)) / SCALE, y: (e.clientY * (screen.height / innerHeight)) / SCALE }; });
   function tip(x, y, w, h, label) { tips.push({ x, y, w, h, label }); }
+  // hover cards: a thing in a menu (a weapon, a suit, a heal, a talisman) tells what it is when the mouse is on
+  // it, or when it's chosen with the keys: its element, what it does, what it gives (js/iteminfo.js)
+  let cards = [], cardSel = null;
+  function card(x, y, w, h, kind, id) { cards.push({ x, y, w, h, kind, id }); }
+  function drawCards() {
+    const m = mouseG, useMouse = mouseT >= uiKeyT;
+    let hit = useMouse && m ? cards.find((q) => m.x >= q.x && m.x < q.x + q.w && m.y >= q.y && m.y < q.y + q.h) : null;
+    if (!hit && !useMouse) hit = cardSel;
+    cards = []; cardSel = null;
+    if (!hit || !Gear.info) return;
+    const I = Gear.info(hit.kind, hit.id); if (!I) return;
+    const u = SCALE, W = 168, pad = 5;
+    sctx.textBaseline = "top"; sctx.textAlign = "left";
+    // wrap each line to the card's width
+    const wrap = (txt, size) => { sctx.font = `${size * u}px 'Pixelify Sans', monospace`; const out = []; let ln = ""; for (const wd of String(txt).split(" ")) { const t2 = ln ? ln + " " + wd : wd; if (sctx.measureText(t2).width / u > W - pad * 2 && ln) { out.push(ln); ln = wd; } else ln = t2; } if (ln) out.push(ln); return out; };
+    const body = []; for (const [txt, col] of I.lines) for (const l of wrap(txt, 5)) body.push([l, col || "#e8dcc8"]);
+    const H = pad + 10 + 9 + body.length * 7 + pad;
+    let x = hit.x + hit.w + 4, y = hit.y; if (x + W > VW - 2) x = hit.x - W - 4; if (x < 2) x = Math.max(2, Math.min(VW - W - 2, hit.x)); if (x === hit.x || (x > hit.x - W && x < hit.x + hit.w)) y = hit.y + hit.h + 3; if (y + H > VH - 2) y = Math.max(2, hit.y - H - 3); if (y + H > VH - 2) y = VH - H - 2;
+    const R = (c, x2, y2, w2, h2) => { sctx.fillStyle = c; sctx.fillRect(x2 * u, y2 * u, w2 * u, h2 * u); };
+    R("#0c0810", x - 1, y - 1, W + 2, H + 2); R(I.col || "#c08a3e", x, y, W, H); R("#1a1220", x + 1, y + 1, W - 2, H - 2);
+    sctx.font = `${7 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = I.col || "#ffe08a"; sctx.fillText(I.name, (x + pad) * u, (y + pad) * u);
+    const E = I.el && Gear.ELEMENTS[I.el];
+    sctx.font = `${5 * u}px 'Pixelify Sans', monospace`;
+    if (E) { R(E.col, x + pad, y + pad + 11, 4, 5); sctx.fillStyle = E.col; sctx.fillText(`${E.name} element`, (x + pad + 7) * u, (y + pad + 10) * u); }
+    else { sctx.fillStyle = "#7a6a78"; sctx.fillText("No element", (x + pad) * u, (y + pad + 10) * u); }
+    body.forEach(([l, col], i) => { sctx.fillStyle = col; sctx.fillText(l, (x + pad) * u, (y + pad + 19 + i * 7) * u); });
+  }
   function drawTips() {
     const m = mouseG, hit = m && tips.find((q) => m.x >= q.x && m.x < q.x + q.w && m.y >= q.y && m.y < q.y + q.h); tips = [];
     if (!hit) return;
@@ -1886,6 +2017,8 @@
     if (shopUI.open) drawShop(t);
     drawTips();
     if (invUI.open) drawInventory(t);
+    if (compUI.open) drawCompGear(t);
+    drawCards();
     if (pick.open) drawPicker(t);
     if (window.UI && UI.open) UI.draw(sctx, VW, VH, SCALE, t);
     if (window.Cine) Cine.drawOverlay(sctx, VW, VH, SCALE, t);
@@ -2187,7 +2320,7 @@
     say: (name, lines, onEnd) => { dialog = { name, lines: [].concat(lines), i: 0, start: performance.now(), onEnd }; },
     talking: () => !!dialog,
     banner: (title, sub) => { banner = { title, sub: sub || "", t0: time }; },
-    keys, refreshGear: () => applyGear(), openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
+    keys, refreshGear: () => applyGear(), openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest), openCompGear: (who, onGo) => openCompGear(who, onGo),
     grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi, pressedE: () => pressedE,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
     fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n), openGlobe: () => openGlobe(),

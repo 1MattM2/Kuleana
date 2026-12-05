@@ -428,6 +428,7 @@ and moss, chasms with motes rising out of the dark). `tools/zone6gen.py` -> `js/
 | `js/cine.js` / `js/story.js` | The cutscene engine; the story's scenes |
 | `js/ui.js` / `js/trades.js` / `js/crafts.js` | Menu panels; what each villager does for you |
 | `js/village.js` / `tools/villagegen.py` / `js/villageart.js` | The village: plots, projects, routines; the villagers' sprites |
+| `js/iteminfo.js` | What each weapon, suit, heal and talisman is and does (its element, its numbers), for the hover cards in the menus |
 | `js/hale.js` | The houses, each built in its own style, and a room inside each (the great hall's story panels, Pono's plans and materials, Lehua's herbs and hearth, Kekoa's training ring); who's at home and when |
 | `js/companions.js` | Companions in the lands |
 | `js/caches.js` | Material caches in the lands |
