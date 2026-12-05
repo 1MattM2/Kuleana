@@ -347,11 +347,14 @@
   Story.ON_CLEAR.hall = "ending";
   S.ending = async (c) => {
     const cx = 32 * T, cy = 12 * T; await c.bars(true); await c.pan(cx, cy, 1);
+    const ku = c.actor("ku", { id: "ku", x: cx, y: cy + 10, h: 150, alpha: 1, form: 1, sc: 1.1, draw: (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y + (1.1 - a.sc) * 60, t, { form: a.form, alpha: a.alpha, scale: a.sc, spearA: 0.9 }) });
+    for (let k = 0; k < 20; k++) { ku.sc = 1.1 - k * 0.012; ku.form = 1 - k * 0.03; await c.wait(0.05); }
     await c.say("narrator", "Kū falls to his knees on the glyph stones. The fire goes out of the seams of him one by one.");
     await c.say("ku", "You can't kill war, little one. Only bind it.");
     await c.say("narrator", "Then bind it. You bring the hammer down on the old ones' stone, and the seal remembers its shape.");
-    c.sfx("plasmaNova"); c.flash("255,255,255", 1); c.shake(1); await c.wait(1.4);
-    await c.fade(1, 1.6, "255,255,255");
+    c.sfx("plasmaNova"); c.flash("255,255,255", 1); c.shake(1);
+    for (let k = 0; k <= 20; k++) { ku.alpha = 1 - k / 20; ku.form = Math.max(0, ku.form - 0.03); await c.wait(0.06); }
+    c.remove("ku"); await c.fade(1, 1.6, "255,255,255");
     await c.card("THE SEAL IS WHOLE", "Kū sleeps again under Kuleana", 3);
     await c.do(() => { set("ending"); set("fallen", 0); });
     await c.goTo("island"); await c.wait(1.4);
