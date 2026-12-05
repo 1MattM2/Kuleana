@@ -111,12 +111,13 @@
     if (window.Title && Title.open) return;
     if (e.target && e.target.tagName === "INPUT") return;          // typing a join code
     if (window.Menu && Menu.open) { if (!e.repeat) Menu.key(e); for (const k in keys) keys[k] = false; return; }
+    if (window.Cine && Cine.active) { if (e.code === "Escape") Cine.skipHeld = true; else if (!e.repeat && (e.code === "KeyE" || e.code === "Enter" || e.code === "Space" || e.code === "KeyJ")) Cine.press(); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
+    if (window.UI && UI.open) { if (!e.repeat) UI.key(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (pick.open) { if (!e.repeat) pickKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (invUI.open) { if (!e.repeat && (e.code === "Escape" || e.code === "KeyI")) invUI.open = false; for (const k in keys) keys[k] = false; e.preventDefault(); return; }
-    if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open && !wsUI.open) { invUI.open = true; return; }
+    if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open) { invUI.open = true; return; }
     if (shopUI.open) { if (!e.repeat) shopKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (forgeUI.open) { if (!e.repeat) forgeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
-    if (wsUI.open) { if (!e.repeat) wsKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (loadoutUI.open) { if (!e.repeat) loadoutKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (globe.open) { if (!e.repeat) globeKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (e.code === "Escape" && !e.repeat) { window.Menu && Menu.toggle(true); for (const k in keys) keys[k] = false; return; }
@@ -155,11 +156,12 @@
     const k = kw.last; if (!k || !keys[k] || !kw.gap) return;
     if (performance.now() - kw.at[k] > Math.max(900, kw.gap * 2.2)) { keys[k] = false; kw.last = null; }
   }
-  addEventListener("keyup", (e) => { keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
+  addEventListener("keyup", (e) => { if (e.code === "Escape" && window.Cine) Cine.skipHeld = false; keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) releaseAll(); }, true);
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
-  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (wsUI.open) { wsTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
+  addEventListener("pointerup", () => { if (window.Cine) Cine.skipHeld = false; });
+  addEventListener("pointerdown", (e) => { if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return; if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; } if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; } if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; } if (itemsHud && itemsHud.battle && !player.dead) { const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE, sl = itemsHud.slots.find((q) => gx >= q.x && gx < q.x + q.w && gy >= q.y && gy < q.y + q.h); if (sl) { if (sl.act === "heal") useHeal(); else useTalisman(); return; } } if (e.pointerType !== "mouse" || player.dead) return; if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll(); });
   addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("wheel", (e) => Combat.cycle(e.deltaY > 0 ? 1 : -1), { passive: true });
   addEventListener("blur", () => releaseAll());
@@ -443,7 +445,9 @@
     for (const k of Gear.ORDER) S.shards[k] = 99;
     for (const k of Object.keys(Gear.SHELLS)) S.shells[k] = 99;
     S.book = true; for (const k of Object.keys(Gear.BEASTS)) S.kills[k] = Math.max(1, S.kills[k] || 0);
-    for (const w of ["vendor", "smith", "tinker"]) Gear.rescue(w); for (const pl of Gear.PLOTS) Gear.build(pl.id);
+    for (const w of ["vendor", "smith", "medic", "warrior"]) Gear.rescue(w); for (const pl of Gear.PLOTS) Gear.build(pl.id);
+    const X = Gear.ext(); X.flags.introDone = 1; X.flags.explorerFree = 1; for (const k of ["yard", "stall", "forge", "hq", "darkroom", "clinic", "warrior", "dojo2", "dojo3", "dojo4"]) if (!X.built.includes(k)) X.built.push(k); X.flags.dojo2 = X.flags.dojo3 = X.flags.dojo4 = 1;
+    for (const k of Object.keys(X.mats)) X.mats[k] = 99; if (window.Village) Village.reset();
     S.dojo = 4;
     for (const z of Level.ZONES) for (const n of z.levels) { Level.unlocked.add(n); Level.cleared.add(n); }
     for (const n of Object.keys(Level.SECRETS || {})) Level.unlocked.add(n); if (window.Secret) Secret.reveal();   // and the secret lands
@@ -692,74 +696,7 @@
     R("#8a4a2a", px0 + pw - 14, py0 + 4, 10, 10); sctx.fillStyle = "#1e1416"; sctx.fillText("x", (px0 + pw - 9) * u, (py0 + 4) * u);
     sctx.textAlign = "left";
   }
-  // ------------------------------------------------------------------ Kaʻimi's slate: Manu's kits
-  // Each kit: what it does at each level, its cost to build or tune (shells, and shards of its element), and
-  // whether it is the one fitted. The striker comes with the bird.
-  let metKaimi = false, metKawika = false;
-  const KAIMI_HELLO = ["Ha! A face that isn't carved. Mahalo, child, mahalo.",
-    "I am Kaʻimi. I kept the old machine under the heiau: the sun-clock. Forty years I oiled its gears.",
-    "Then he came with his prayers and made me build him kiʻi that walk. I'm sorry for every one of them.",
-    "Let me make you something better. A bird: Manu. Koa and brass, and a little of the old machine's heart.",
-    "Choose its kit at my slate. Bring me shells and shards and I'll tune it finer."];
-  const KAIMI_IDLE = ["Oil, child. Everything good runs on oil and patience.", "The windmill turns the wheel, the wheel turns the lathe, the lathe turns out Manu's bones.", "Manu likes you. It never sat on the sorcerer's shoulder. Not once.", "If you find gears in the old places, bring them. I can always use gears."];
-  const wsUI = { open: false, row: 0, hit: [], msg: "", msgT: -9 };
-  function openWsUI() { wsUI.open = true; wsUI.msg = ""; Ambience.sfx && Ambience.sfx("equip"); }
-  function kitCost(c) { if (!c) return "fully tuned"; const parts = Object.entries(c.shells).map(([k, n]) => `${n} ${Gear.SHELLS[k] ? Gear.SHELLS[k].name.toLowerCase() : k}`); if (c.shard[1]) parts.push(`${c.shard[1]} ${Gear.ELEMENTS[c.shard[0]] ? Gear.ELEMENTS[c.shard[0]].name.toLowerCase() : c.shard[0]} shard${c.shard[1] > 1 ? "s" : ""}`); return parts.join(", "); }
-  function wsDo(i) {
-    const id = Gear.MANU_ORDER[i], M = Gear.MANU[id], L = Gear.manuLevel(id), m = Gear.manu();
-    if (!m) return;
-    if (L > 0 && m.kit !== id) { Gear.fitKit(id); wsUI.msg = `Manu wears the ${M.name} kit now.`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("equip"); Game.save(); }
-    else if (L < 3) {
-      if (Gear.tune(id)) { wsUI.msg = L === 0 ? `Kaʻimi builds the ${M.name} kit: ${M.what}.` : `Kaʻimi tunes the ${M.name} kit (level ${L + 1}).`; Workshop.tinker(); Ambience.sfx && Ambience.sfx("stone"); Game.save(); }
-      else { wsUI.msg = `That needs ${kitCost(Gear.manuCost(id))}.`; Ambience.sfx && Ambience.sfx("guard"); }
-    } else { wsUI.msg = `The ${M.name} kit is as fine as she can make it.`; }
-    wsUI.msgT = time;
-  }
-  function wsKey(code) {
-    const n = Gear.MANU_ORDER.length;
-    if (code === "Escape" || code === "KeyQ") wsUI.open = false;
-    else if (code === "ArrowDown" || code === "KeyS") wsUI.row = (wsUI.row + 1) % n;
-    else if (code === "ArrowUp" || code === "KeyW") wsUI.row = (wsUI.row + n - 1) % n;
-    else if (code === "KeyE" || code === "Enter" || code === "KeyJ" || code === "Space") wsDo(wsUI.row);
-  }
-  function wsTap(e) {
-    const r = sctx.canvas.getBoundingClientRect(), gx = ((e.clientX - r.left) / r.width) * VW, gy = ((e.clientY - r.top) / r.height) * VH;
-    for (const h of wsUI.hit) if (gx > h.x && gx < h.x + h.w && gy > h.y && gy < h.y + h.h) { if (h.close) wsUI.open = false; else if (wsUI.row === h.row) wsDo(h.row); else wsUI.row = h.row; return; }
-  }
-  function drawWsUI(t) {
-    const u = SCALE, pw = 236, ph = 132, px0 = Math.round(VW / 2 - pw / 2), py0 = Math.round(VH / 2 - ph / 2), m = Gear.manu();
-    sctx.fillStyle = "rgba(8,6,8,0.6)"; sctx.fillRect(0, 0, VW * u, VH * u);
-    // a slate in a koa frame
-    sctx.fillStyle = "#3c1e12"; sctx.fillRect((px0 - 3) * u, (py0 - 3) * u, (pw + 6) * u, (ph + 6) * u);
-    sctx.fillStyle = "#26282c"; sctx.fillRect(px0 * u, py0 * u, pw * u, ph * u);
-    sctx.fillStyle = "#e8e4da"; sctx.font = `${9 * u}px 'Pixelify Sans', monospace`; sctx.textAlign = "center"; sctx.fillText("MANU, THE CLOCKWORK BIRD", (VW / 2) * u, (py0 + 13) * u);
-    sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#a8aca8"; sctx.fillText("Manu wears one kit at a time · build and tune with shells and shards", (VW / 2) * u, (py0 + 22) * u);
-    wsUI.hit = [{ x: px0 + pw - 14, y: py0 + 4, w: 10, h: 10, close: 1 }];
-    sctx.fillStyle = "#c8c8c0"; sctx.fillText("×", (px0 + pw - 9) * u, (py0 + 12) * u);
-    const RH = 30;
-    Gear.MANU_ORDER.forEach((id, r) => {
-      const M = Gear.MANU[id], L = Gear.manuLevel(id), y = py0 + 30 + r * RH, sel = r === wsUI.row, fitted = m && m.kit === id && L > 0;
-      sctx.fillStyle = sel ? "rgba(240,236,220,0.12)" : "rgba(0,0,0,0)"; sctx.fillRect((px0 + 4) * u, (y - 1) * u, (pw - 8) * u, (RH - 2) * u);
-      // the kit's picture in chalk: Manu with its kit
-      if (window.Manu && Manu.icon) sctx.drawImage(Manu.icon(id, L > 0), (px0 + 8) * u, (y + 1) * u, 24 * u, 24 * u);
-      sctx.textAlign = "left"; sctx.font = `${8 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = L ? "#f4e2a8" : "#8a8a86";
-      sctx.fillText(`${M.name}${fitted ? "  (worn)" : ""}`, (px0 + 38) * u, (y + 8) * u);
-      for (let k = 0; k < 3; k++) { sctx.fillStyle = k < L ? "#dcb454" : "#4e4850"; sctx.fillRect((px0 + pw - 40 + k * 10) * u, (y + 3) * u, 7 * u, 5 * u); }
-      sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#c8c8c0";
-      sctx.fillText(L ? M.descs[L - 1] : M.descs[0].replace(/^/, "Build: "), (px0 + 38) * u, (y + 16) * u);
-      sctx.fillStyle = Gear.canTune(id) ? "#9ef2a4" : "#a07c70";
-      sctx.fillText(L >= 3 ? "Fully tuned" : (L ? "Tune: " : "Cost: ") + kitCost(Gear.manuCost(id)), (px0 + 38) * u, (y + 24) * u);
-      wsUI.hit.push({ x: px0 + 4, y: y - 1, w: pw - 8, h: RH - 2, row: r });
-    });
-    sctx.textAlign = "center"; sctx.font = `${6 * u}px 'Pixelify Sans', monospace`;
-    const msg = time - wsUI.msgT < 2.8 && wsUI.msg ? wsUI.msg : TOUCH ? "Tap twice to build, tune or wear" : "W/S choose   E build, tune or wear   Esc close";
-    sctx.fillStyle = time - wsUI.msgT < 2.8 ? "#f4e2a8" : "#88908c"; sctx.fillText(msg, (VW / 2) * u, (py0 + ph - 7) * u);
-    sctx.textAlign = "left";
-  }
-
-  // ------------------------------------------------------------------ choosing your five
-  // Before Kahu Lā sends you, if you own more than five weapons: pick which five to carry.
-  // Before Kahu Lā sends you: choose your five weapons, the armour to wear, and the two items to pack.
+  let metKawika = false;
   const loadoutUI = { open: false, sec: 0, sel: [0, 0, 0, 0], dest: null, hit: [], msgT: -9, msg: "" };
   const prepLists = () => {
     const weapons = Combat.weapons.map((w, i) => i).filter((i) => Combat.unlocked.has(Combat.weapons[i].id));
@@ -967,14 +904,15 @@
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (Level.solidAt(px, py)) return true;
       return false;
     }
-    if (scene === "cave" || scene === "dojo" || scene === "forge" || scene === "workshop") {
-      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : scene === "workshop" ? Workshop : Dojo;
+    if (scene === "cave" || scene === "dojo" || scene === "forge") {
+      const S = scene === "cave" ? Cave : scene === "forge" ? Forge : Dojo;
       for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (S.solidAt(px, py)) return true;
       return false;
     }
     for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [x, y0], [x, y1]]) if (World.solidAt(px, py)) return true;
     for (const b of Props.colliders) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
     for (const b of Forge.islandColliders()) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
+    if (window.Village) for (const b of Village.colliders()) if (x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]) return true;
     return false;
   }
 
@@ -996,7 +934,7 @@
       player.moving = true;
       return;
     }
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || wsUI.open || shopUI.open || invUI.open || pick.open || fade.dir === 1 || Combat.busy) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || pick.open || (window.UI && UI.open) || (window.Cine && Cine.active && Cine.freeze) || fade.dir === 1 || Combat.busy) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
     let ix = 0, iy = 0;
     if (keys.KeyA || keys.ArrowLeft) ix -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -1127,9 +1065,6 @@
         Combat.momentum = Math.max(Combat.momentum, Gear.stats().startMom);
         Level.prev = fade.to;
         banner = { title: L.def.title, sub: L.def.sub, t0: time + 0.3 };
-      } else if (fade.to === "workshop") {
-        scene = "workshop"; player.x = Workshop.ENTRY.x; player.y = Workshop.ENTRY.y; player.dir = "up";
-        banner = { title: "KAʻIMI'S WORKSHOP", sub: "Where Manu is built, and tuned", t0: time + 0.3 };
       } else if (fade.to === "forge") {
         scene = "forge"; player.x = Forge.ENTRY.x; player.y = Forge.ENTRY.y; player.dir = "up";
         banner = { title: "KAMAKA'S FORGE", sub: "Shards become weapons and cloth here", t0: time + 0.3 };
@@ -1141,7 +1076,7 @@
         else { player.x = Dojo.ENTRY.x; player.y = Dojo.ENTRY.y; player.dir = "up"; banner = { title: "HALE KOA", sub: "The Warriors' Training Hut", t0: time + 0.3 }; }
       } else {
         scene = "island"; washShells(); if (fade.from === "level") Gear.rerollStock();   // Makani has new stock each time you come home
-        const back = fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "workshop" ? Workshop.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
+        const back = fade.from === "dojo" ? World.hutDoor : fade.from === "forge" ? Forge.door() : fade.from === "level" ? { x: World.templeDoor.x, y: World.templeDoor.y + 22 } : World.caveMouth;
         player.x = back.x; player.y = back.y + 14; player.dir = "down";
       }
       Combat.setTargets(scene === "dojo" ? Dojo.dummies : scene === "level" ? Level.cur.enemies : []);
@@ -1201,14 +1136,6 @@
       pressedE = false;
       return;
     }
-    if (scene === "workshop") {
-      if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
-      if (player.y > Workshop.H - 8) goTo("island");
-      const nk = Workshop.near(player.x, player.y);
-      if (nk === "npc") { prompt = { x: Workshop.NPC.x, y: Workshop.NPC.y - 40 }; if (pressedE) { if (!metKaimi) { metKaimi = true; dialog = { name: "Kaʻimi", lines: KAIMI_HELLO, i: 0, start: performance.now(), onEnd: openWsUI }; } else dialog = { name: "Kaʻimi", lines: [KAIMI_IDLE[(Math.random() * KAIMI_IDLE.length) | 0]], i: 0, start: performance.now(), onEnd: openWsUI }; } }
-      else if (nk === "slate") { prompt = { x: player.x, y: Workshop.FLOOR_TOP - 6 }; if (pressedE) openWsUI(); }
-      pressedE = false; return;
-    }
     if (scene === "forge") {
       if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
       if (player.y > Forge.H - 8) goTo("island");
@@ -1221,36 +1148,32 @@
     if (Math.abs(player.x - HD.x) < 9 && player.y - HD.y < -2 && player.y - HD.y > -16) { goTo("dojo"); pressedE = false; return; }
     const FD = Forge.door();
     if (FD && ((Math.abs(player.x - FD.x) < 10 && player.y - FD.y < -2 && player.y - FD.y > -16) || (pressedE && Math.hypot(player.x - FD.x, player.y - FD.y) < 36))) { goTo("forge"); pressedE = false; return; }
-    const KD = window.Workshop && Workshop.door();
-    if (KD && ((Math.abs(player.x - KD.x) < 10 && player.y - KD.y < -2 && player.y - KD.y > -16) || (pressedE && Math.hypot(player.x - KD.x, player.y - KD.y) < 36))) { goTo("workshop"); pressedE = false; return; }
-    const plot = Forge.plotAt(player.x, player.y);
-    if (plot && !dialog) { prompt = { x: plot.x, y: plot.y - 44 }; if (pressedE) { dialog = { name: plot.name, lines: plot.who === "smith" ? ["Stakes and rope mark out a building site.", "\"Forge, when the smith comes home,\" says the sign."] : plot.who === "tinker" ? ["Stakes and rope mark out a building site.", "A little brass gear hangs from one stake, turning in the wind. Someone who makes things will live here."] : ["Stakes and rope mark out a building site.", "One day, someone will build here."], i: 0, start: performance.now() }; pressedE = false; return; } }
+    if (dialog) { if (pressedE) advanceDialog(); pressedE = false; return; }
+    // the island's own story moments (a cutscene waiting to happen where you stand)
+    if (window.Story && Story.islandTick(player)) { pressedE = false; return; }
+    // the villagers: talk to whoever is nearest (they stop, turn to you, and speak)
+    const vp = window.Village && Village.nearest(player.x, player.y, 30);
+    const plot = !vp && Forge.plotAt(player.x, player.y);
+    for (const sh of beach) if (!sh.got && Math.hypot(sh.x - player.x, sh.y - player.y) < 16) { sh.got = true; gotShell(sh.k); Gear.state().beach = beach.filter((b) => !b.got).map((b) => ({ x: b.x, y: b.y, k: b.k })); }
     const nearHut = Math.hypot(player.x - HD.x, player.y - HD.y) < 30;
     const M = World.caveMouth;
     const mdx = player.x - M.x, mdy = player.y - M.y;
     if (Math.abs(mdx) < 13 && mdy < -6 && mdy > -30) { goTo("cave"); pressedE = false; return; }
     const nearCave = Math.hypot(mdx, mdy) < 34;
-    let best = null, bd = 34;
-    for (const n of World.npcs) {
-      if (n.vendor && !Gear.rescued("vendor")) continue;
-      const d = Math.hypot(n.x - player.x, n.y - player.y);
-      if (d < bd) { bd = d; best = n; }
-    }
-    const stallNear = !Gear.rescued("vendor") && World.stall && Math.hypot(World.stall.x - player.x, World.stall.y + 10 - player.y) < 48;
-    for (const sh of beach) if (!sh.got && Math.hypot(sh.x - player.x, sh.y - player.y) < 16) { sh.got = true; gotShell(sh.k); Gear.state().beach = beach.filter((b) => !b.got).map((b) => ({ x: b.x, y: b.y, k: b.k })); }
     const door = World.templeDoor;
     const nearDoor = Math.hypot(door.x - player.x, door.y - 10 - player.y) < 40;
-    if (best) prompt = { x: best.x, y: best.y - 36 };
-    else if (stallNear) prompt = { x: World.stall.x, y: World.stall.y - 70 };
+    const spot = window.Story && Story.spotAt(player.x, player.y);
+    if (vp) prompt = { x: vp.x, y: vp.y - 36 };
+    else if (spot) prompt = { x: spot.x, y: spot.y - 40 };
+    else if (plot) prompt = { x: plot.x, y: plot.y - 44 };
     else if (nearDoor) prompt = { x: door.x, y: door.y - 52 };
     else if (nearCave) prompt = { x: M.x, y: M.y - 50 };
     else if (nearHut) prompt = { x: HD.x, y: HD.y - 40 };
     else if (FD && Math.hypot(player.x - FD.x, player.y - FD.y) < 32) prompt = { x: FD.x, y: FD.y - 44 };
     if (pressedE) {
-      if (dialog) advanceDialog();
-      else if (best && best.vendor && window.Secret && Secret.makani()) { const M = Secret.makani(); dialog = { name: best.name, lines: M.lines, i: 0, start: performance.now(), onEnd: M.onEnd }; }
-      else if (best) dialog = { name: best.name, lines: best.vendor && metMakani ? ["What'll it be? Shells are good here."] : best.lines, i: 0, start: performance.now(), onEnd: best.vendor ? () => { metMakani = true; openShop(); } : null };
-      else if (stallNear) dialog = { name: "An empty stall", lines: ["Dust on the counter, the awning torn.", "Its keeper, Makani, was carried off toward the burning crown of the highlands."], i: 0, start: performance.now() };
+      if (vp) Story.talk(vp.who, vp);
+      else if (spot) spot.use();
+      else if (plot) dialog = { name: plot.name, lines: plot.who === "smith" ? ["Stakes and rope mark out a building site.", "\"Forge, when the smith comes home,\" says the sign. Pono will need stone and wood to raise it."] : ["Stakes and rope mark out a building site.", "Pono will raise it, given the materials."], i: 0, start: performance.now() };
       else if (nearCave) goTo("cave");
       else if (nearHut) goTo("dojo");
       else if (nearDoor) goTo("sanctum");
@@ -1348,7 +1271,7 @@
   }
   DojoWing.drawDuelist = (ctx, e, x, y, t, fl) => {
     const C = DojoWing.DUEL[e.who] || DojoWing.DUEL.makani;
-    const art = e.who === "kamaka" ? Forge.smith : e.who === "kaimi" ? Workshop.duelArt() : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
+    const art = e.who === "kamaka" ? Forge.smith : e.who === "kahu" ? (duelKeeper || (duelKeeper = Ruins.keeper()))[0] : heroFrames.merchant;
     const f = e.face || 1, bob = e.moving ? Math.abs(Math.sin(t * 12)) : 0, X = Math.round(x), Y = Math.round(y - bob);
     ctx.fillStyle = "rgba(10,12,16,0.3)"; ctx.beginPath(); ctx.ellipse(X, Math.round(y), 8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
     const wi = Combat.indexOf(C.weapon), spr = Combat.weapons[wi] && Combat.weapons[wi].spr;
@@ -1765,7 +1688,6 @@
     const LW = VW + 1, LH = VH + 1;
     fctx.clearRect(0, 0, LW, LH);
     const any = Combat.drawAir(fctx, gctx, ox, oy);
-    if (window.Manu && scene !== "workshop" && scene !== "title") Manu.draw(fctx, ox, oy, time, gctx);   // Kaʻimi's clockwork bird, at your shoulder
     const [dk, tint] = Combat.darkness();
     if (dk > 0.01) { sctx.fillStyle = `rgba(${tint},${dk * 0.62})`; sctx.fillRect(0, 0, screen.width, screen.height); }
     let src = fxL;
@@ -1795,7 +1717,7 @@
   function barSlots() { return Combat.allUnlocked && !Combat.loadout.includes(Combat.weapons[Combat.cur].id) ? Combat.loadout.concat([Combat.weapons[Combat.cur].id]) : Combat.loadout; }
   function barRect() { const n = barSlots().length, w = n * SLOT + 4; return { n, w, x: Math.round(VW / 2 - w / 2), y: VH - 36 }; }
   function drawCombatHUD(ctx) {
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || wsUI.open || shopUI.open || invUI.open) return;
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || (window.UI && UI.open) || (window.Cine && Cine.active)) return;
     const w = Combat.weapons[Combat.cur], B = barRect(), ids = barSlots();
     ctx.fillStyle = "#1a1220"; ctx.fillRect(B.x - 2, B.y - 2, B.w + 4, SLOT + 6);
     ctx.fillStyle = "#c08a3e"; ctx.fillRect(B.x - 1, B.y - 1, B.w + 2, SLOT + 4);
@@ -1876,7 +1798,7 @@
     const sx = Math.round((cam.fx - ox) * SCALE), sy = Math.round((cam.fy - oy) * SCALE);
     const LW = VW + 1, LH = VH + 1;
     bctx.clearRect(0, 0, LW, LH);
-    (house ? Workshop : forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
+    (forge ? Forge : Dojo).render(actx, bctx, gctx, ox, oy, LW, LH, t, player.y, player.x);
     drawPrompt(bctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     drawHearts(hctx);
@@ -1905,6 +1827,7 @@
     bctx.clearRect(0, 0, LW, LH);
     const vis = [];
     for (const o of Level.drawables()) if (o.x > ox - 120 && o.x < ox + LW + 120 && o.y > oy - 20 && o.y < oy + LH + 140) vis.push(o);
+    for (const o of worldExtras("level")) if (o.x > ox - 140 && o.x < ox + LW + 140 && o.y > oy - 40 && o.y < oy + LH + 160) vis.push(o);
     for (const e of L.enemies) if (!e.dead && e.x > ox - (e.big ? 220 : 60) && e.x < ox + LW + (e.big ? 220 : 60) && e.y > oy - (e.big ? 160 : 40) && e.y < oy + LH + (e.big ? 200 : 60)) vis.push({ y: e.y + (e.fly ? 14 : 0), enemy: e });
     vis.sort((a, b) => a.y - b.y);
     for (const o of vis) {
@@ -1914,13 +1837,14 @@
     }
     Enemies.drawShots(bctx, ox, oy, L);
     Enemies.drawGlow(gctx, ox, oy, L);
+    if (window.Cine) { Cine.drawFx(bctx, ox, oy, t, gctx); Cine.drawEmoteAt(bctx, Math.round(player.x - ox), Math.round(player.y - oy) - 38, player, t); }
     Level.drawAir(bctx, ox, oy, t, LW, LH);
     drawPrompt(bctx, ox, oy, t);
     Level.drawLight(gctx, ox, oy, t);
     hctx.clearRect(0, 0, VW, VH);
     if (L.def.bg === "abyss") hctx.drawImage(caveVignette, 0, 0); else hctx.drawImage(vignette, 0, 0);
-    drawHearts(hctx);
-    drawCombatHUD(hctx);
+    if (!hudHidden()) { drawHearts(hctx);
+    drawCombatHUD(hctx); if (window.Companions) Companions.hud(hctx, VW, VH, t); }
     if (window.Secret && Secret.hud) Secret.hud(hctx, VW, VH, t, L);
     const box = drawDialogBox(hctx);
     sctx.imageSmoothingEnabled = false;
@@ -1988,11 +1912,12 @@
     if (globe.open) drawGlobe(t);
     if (loadoutUI.open) drawLoadout(t);
     if (forgeUI.open) drawForgeUI(t);
-    if (wsUI.open) drawWsUI(t);
     if (shopUI.open) drawShop(t);
     drawTips();
     if (invUI.open) drawInventory(t);
     if (pick.open) drawPicker(t);
+    if (window.UI && UI.open) UI.draw(sctx, VW, VH, SCALE, t);
+    if (window.Cine) Cine.drawOverlay(sctx, VW, VH, SCALE, t);
     if (fade.a > 0) { sctx.fillStyle = `rgba(2,3,8,${Math.min(1, fade.a)})`; sctx.fillRect(0, 0, screen.width, screen.height); }
   }
 
@@ -2013,9 +1938,9 @@
       vis.push(o);
     }
     for (const o of vis) if (o.shadow) o.shadow(ctx, ox, oy, t);
-    for (const n of World.npcs) Props.drawShadow(ctx, n.x - ox, n.y - oy, 7, 2, 0.32);
     for (const c of Props.critters) if (c.kind === "fly") Props.drawShadow(ctx, c.x - ox, c.y - oy + c.z, 1, 1, 0.2);
     for (const c of Props.critters) if (c.x > ox - 10 && c.x < ox + LW + 10 && c.y > oy - 10 && c.y < oy + LH + 20) vis.push({ y: c.y, critter: c });
+    for (const o of worldExtras("island")) if (o.x > ox - 140 && o.x < ox + LW + 140 && o.y > oy - 40 && o.y < oy + LH + 160) vis.push(o);
     vis.sort((a, b) => a.y - b.y);
 
     bctx.clearRect(0, 0, LW, LH);
@@ -2025,7 +1950,7 @@
         const c = o.critter;
         if (c.kind === "crab") ctx.drawImage((c.ghost ? Props.ghostCrabFrames() : Props.crabFrames)[Math.floor(c.frame) % 2], Math.round(c.x - 4 - ox), Math.round(c.y - 5 - oy));
         else ctx.drawImage(Props.butterflyFrames[c.col][Math.floor(t * 9 + c.sp) % 2], Math.round(c.x - 2 - ox), Math.round(c.y - c.z - oy - Math.abs(Math.sin(t * 3 + c.sp)) * 3));
-      } else if (o.kind === "npc") { if (!o.vendor || Gear.rescued("vendor")) drawNPC(ctx, o, ox, oy, t); }
+      } else if (o.kind === "npc") { /* (the villagers are drawn by js/village.js) */ }
       else if (o.shell) { const img = Gear.shellArt(o.shell.k); ctx.drawImage(img, Math.round(o.shell.x - 8 - ox), Math.round(o.shell.y - 12 - oy)); if (Math.sin(t * 3 + o.shell.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(o.shell.x + 3 - ox), Math.round(o.shell.y - 11 - oy), 1, 1); } }
       else o.draw(ctx, ox, oy, t);
     }
@@ -2052,13 +1977,14 @@
       ctx.drawImage(c.c, Math.round(x - ox), Math.round(y - oy));
     }
     ctx.globalAlpha = 1;
-    drawPrompt(ctx, ox, oy, t);
+    if (window.Cine) { Cine.drawFx(bctx, ox, oy, t, gctx); Cine.drawEmoteAt(bctx, Math.round(player.x - ox), Math.round(player.y - oy) - 38, player, t); }
+    if (!hudHidden()) drawPrompt(ctx, ox, oy, t);
 
     // HUD layer (does not scroll)
     hctx.clearRect(0, 0, VW, VH);
     hctx.drawImage(vignette, 0, 0);
-    drawHUD(hctx, t);
-    drawCombatHUD(hctx);
+    if (!hudHidden()) { drawHUD(hctx, t);
+    drawCombatHUD(hctx); }
     const box = drawDialogBox(hctx);
 
     // compose on screen
@@ -2153,10 +2079,12 @@
     // the settings menu pauses solo play (a co-op world keeps going)
     if (window.Menu && Menu.open && !(window.Net && Net.active())) { netTick(dt); render(time); requestAnimationFrame(frame); return; }
     const gdt = flowT > 0 ? dt * 0.35 : dt;           // perfect-dodge slow motion
-    if (Combat.hitstop > 0) Combat.hitstop -= dt;     // impact frame: the world holds still for a beat
+    if (window.Cine) Cine.update(dt);
+    if (window.Village) Village.update(dt, time, scene);
+    if (window.Cine && Cine.active && Cine.freeze) { if (window.Companions) Companions.idle(dt, time, scene); }   // a cutscene: the world holds still while it plays
+    else if (Combat.hitstop > 0) Combat.hitstop -= dt;     // impact frame: the world holds still for a beat
     else {
       updatePlayer(gdt); Combat.update(gdt, player, tryMove);
-      if (window.Manu) { if (scene === "workshop") Manu.reset(); else Manu.update(gdt, time, player, scene); }
       if (scene === "level" && fade.dir !== 1) {
         if (Level.cur.def.dojo) { const pt = pvpTargets(); Combat.setTargets(pt ? Level.cur.enemies.concat(pt) : Level.cur.enemies); }
         if (Level.netGuest && window.Net && Net.isGuest()) { Enemies.netUpdate(gdt, time, Level.cur); Level.update(gdt, time, player, levelApi, []); }
@@ -2183,7 +2111,7 @@
         else { player.x = World.START.x; player.y = World.START.y; }
       }
     }
-    updateInteraction();
+    if (!(window.Cine && Cine.active)) updateInteraction(); else pressedE = false;
     updateFade(dt);
     netTick(dt);
     if (scene === "island") {
@@ -2194,7 +2122,7 @@
     updateParticles(dt, time);
     hintTimer -= dt * (hintTimer > 4 ? 0.5 : 1);
     // camera follows the hero exactly (sub-pixel); see render() for how it stays crisp
-    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : scene === "workshop" ? Workshop.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : scene === "workshop" ? Workshop.H : World.H;
+    const SW = scene === "level" ? Level.cur.W : scene === "cave" ? Cave.W : scene === "dojo" ? Dojo.W : scene === "forge" ? Forge.W : World.W, SH = scene === "level" ? Level.cur.H : scene === "cave" ? Cave.H : scene === "dojo" ? Dojo.H : scene === "forge" ? Forge.H : World.H;
     cam.fx = K.clamp(player.x - VW / 2, 0, Math.max(0, SW - VW - 1));
     // a tall boss above the hero (STATS.frameTop: how far above its feet it reaches): the camera eases up to
     // keep it in view, never so far the hero leaves the bottom of the screen
@@ -2202,6 +2130,7 @@
     if (scene === "level" && Level.cur) for (const e of Level.cur.enemies) { const S = Enemies.STATS[e.type]; if (e.dead || !S || !S.frameTop || Math.abs(e.x - player.x) > VW * 0.7 || e.y > player.y + 40 || player.y - e.y > 340) continue; lift = Math.max(lift, Math.min(VH / 2 - 40, (player.y - 12 - VH / 2) - (e.y - S.frameTop - 16))); }
     cam.lift = (cam.lift || 0) + (Math.max(0, lift) - (cam.lift || 0)) * Math.min(1, dt * 3);
     cam.fy = K.clamp(player.y - 12 - VH / 2 - cam.lift, 0, Math.max(0, SH - VH - 1));
+    const ccam = window.Cine && Cine.camera(); if (ccam) { cam.fx = K.clamp(ccam.x - VW / 2, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(ccam.y - VH / 2, 0, Math.max(0, SH - VH - 1)); }
     const shk = Combat.shake * Combat.shake * 5;
     if (shk > 0.05) { cam.fx += (K.noise(time * 37, 1) - 0.5) * 2 * shk; cam.fy += (K.noise(time * 37, 9) - 0.5) * 2 * shk; cam.fx = Math.max(0, cam.fx); cam.fy = Math.max(0, cam.fy); }
     cam.x = Math.floor(cam.fx); cam.y = Math.floor(cam.fy);
@@ -2233,7 +2162,7 @@
     Cave.build(A);
     await step(0.82, "Hanging the weapons");
     Combat.init();
-    Dojo.build(); Forge.build(); Workshop.build();
+    Dojo.build(); Forge.build();
     await step(0.9, "Lighting the sun gate");
     Level.init(A); Enemies.init(A);
     Combat.ensureOpen();
@@ -2263,6 +2192,29 @@
     if (window.Title) Title.ready(); else Game.begin(0, null);
   }
   // ------------------------------------------------------------------ saves (three slots, see js/title.js)
+  // what else walks the world: cutscene actors, the villagers, a companion at your side (y-sorted with the rest)
+  function worldExtras(sc) {
+    const out = [];
+    if (window.Cine) for (const o of Cine.drawables(sc)) out.push(o);
+    if (window.Village) for (const o of Village.drawables(sc)) out.push(o);
+    if (window.Companions) for (const o of Companions.drawables(sc)) out.push(o);
+    return out;
+  }
+  const hudHidden = () => !!(window.Cine && Cine.active && Cine.hideHud);
+  // the bridge the newer modules (story, cutscenes, village, companions) use to reach the game
+  window.__G = {
+    player, get scene() { return scene; }, scene: () => scene, time: () => time, goTo: (to) => goTo(to),
+    placeHero: (x, y, dir) => { player.x = x; player.y = y; if (dir) player.dir = dir; },
+    heroAnim: (moving, dt) => { player.moving = moving; if (moving) { player.anim += (dt || 0.016) * 8; player.frame = Math.floor(player.anim) % 4; } else player.frame = 0; },
+    heroFrame: (view, leg) => { const F = framesFor(mySlot(), Gear.wornId()), d = view === "back" ? "up" : view === "side" ? "side" : "down"; return F[d][leg === 1 ? 1 : leg === 2 ? 3 : 0][0]; },
+    say: (name, lines, onEnd) => { dialog = { name, lines: [].concat(lines), i: 0, start: performance.now(), onEnd }; },
+    talking: () => !!dialog,
+    banner: (title, sub) => { banner = { title, sub: sub || "", t0: time }; },
+    openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
+    grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi,
+    mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
+    fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; },
+  };
   let DEFAULT_WEAPONS = [], playT = 0, saveT = 0, slot = 0;
   const placeName = () => scene === "level" ? (Level.cur.name === "sanctum" ? "Sun Gate Sanctum" : Level.cur.def.title.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())) : scene === "cave" ? "Ana ʻŌlino, the Sea Cave" : scene === "dojo" ? "Hale Koa" : "The Sunward Shore";
   const Game = (window.Game = {
@@ -2295,6 +2247,6 @@
   Level.onUnlock = ((prev) => (n) => { prev && prev(n); setTimeout(() => Game.save(), 50); })(Level.onUnlock);
   // a weapon won by clearing a zone: every hero gets it
   Level.onReward = (r) => { for (const id of [].concat(r)) { grant(id); if (window.Net && Net.isHost()) Net.send({ t: "sync", gift: id }); } setTimeout(() => Game.save(), 50); };
-  window.__kuleana = { player, cam, keys, mates, rev, ui: () => ({ globe: globe.open, prep: loadoutUI.open, shop: shopUI.open, inv: invUI.open, dialog: !!dialog, kit: wsUI.open }), goTo: (s) => goTo(s), dojoCall: (h, k) => dojoCall(h, k), get scene() { return scene; } };
+  window.__kuleana = { player, cam, keys, mates, rev, ui: () => ({ globe: globe.open, prep: loadoutUI.open, shop: shopUI.open, inv: invUI.open, dialog: !!dialog, kit: false }), goTo: (s) => goTo(s), dojoCall: (h, k) => dojoCall(h, k), get scene() { return scene; } };
   boot().catch((e) => { console.error(e); document.body.insertAdjacentHTML("beforeend", `<pre style="color:#f88;position:fixed;top:0;left:0">${e.stack || e}</pre>`); });
 })();

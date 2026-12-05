@@ -490,7 +490,7 @@
         out.push({ x: x - 34, y: y - 2, box: [x - 58, y - 44, x - 12, y], draw() {} }, { x: x + 34, y: y - 2, box: [x + 12, y - 44, x + 58, y], draw() {} }, { x, y: y - 32, box: [x - 12, y - 48, x + 12, y - 30], draw() {} });
       } else if (Gear.built(p.id) && p.id === "workshop" && window.Workshop) {
         out.push(...Workshop.islandObject(p));
-      } else if (!Gear.built(p.id) && !p.hidden) {
+      } else if (!Gear.built(p.id) && !p.hidden && !(window.Village && Village.built(p.id)) && p.id !== "hq" && p.id !== "yard" && (!p.who || p.who === "smith" || Gear.rescued(p.who))) {
         // a staked, roped plot with a little sign
         const x = p.x, y = p.y;
         out.push({ x, y: y - 40, kind: "plot", draw(ctx, ox, oy) {
@@ -506,5 +506,6 @@
   };
   F.islandColliders = () => F.islandObjects().filter((o) => o.box).map((o) => o.box);
   F.door = () => { const p = Gear.PLOTS.find((q) => q.id === "forge"); return Gear.built("forge") ? { x: p.x, y: p.y } : null; };
-  F.plotAt = (x, y) => Gear.PLOTS.find((p) => !p.hidden && !Gear.built(p.id) && Math.abs(x - p.x) < 50 && y > p.y - 44 && y < p.y + 14);
+  F.plotAt = (x, y) => Gear.PLOTS.find((p) => !p.hidden && !Gear.built(p.id) && p.id !== "hq" && p.id !== "yard" && !(window.Village && Village.built(p.id)) && (!p.who || p.who === "smith" || Gear.rescued(p.who)) && Math.abs(x - p.x) < 50 && y > p.y - 44 && y < p.y + 14);
+  F.kFrame = (kind, leg) => kFrame(kind, leg || 0);
 })();

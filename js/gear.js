@@ -307,7 +307,14 @@
   Gear.manuNow = () => { const m = Gear.manu(); if (!m || !m.kit) return null; const L = Gear.manuLevel(m.kit); return L ? { kit: m.kit, lv: L, ...Gear.MANU[m.kit].lv[L - 1] } : null; };
   // (Noelani's motifs are set aside in js/stash/motifs.js: they give nothing now)
   Gear.motifFx = () => ({ dmgAll: 0, kbMul: 1, breath: 0, momMul: 1, block: 0, rollCdMul: 1, hp: 0, lifesteal: 0 });
-  const fresh = () => ({ manu: { kit: "striker", lv: { striker: 1, gatherer: 0, mender: 0 } }, ink: [], awake: [], shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {} });
+  const fresh = () => ({ manu: { kit: "striker", lv: { striker: 1, gatherer: 0, mender: 0 } }, ink: [], awake: [], shards: Object.fromEntries(Gear.ORDER.map((k) => [k, 0])), armors: [], worn: null, village: { built: [], rescued: [] }, shells: Object.fromEntries(Object.keys(Gear.SHELLS).map((k) => [k, 0])), charms: { heart: 0, whet: 0, luck: 0 }, items: {}, pick: null, book: false, kills: {}, pack: [], stock: [], beach: null, beachDue: false, clears: {}, dojo: 1, up: {}, armUp: {}, ext: freshExt() });
+  // the newer layers' state: the story's flags, building materials, what the builder has raised, the companions
+  function freshExt() { return { flags: {}, mats: { wood: 0, stone: 0, rope: 0, thatch: 0, koa: 0, obsidian: 0 }, built: [], comp: { roster: {}, pick: null }, exped: null, seen: {} }; }
+  Gear.ext = () => S.ext;
+  Gear.flag = (k) => !!(S.ext && S.ext.flags[k]);
+  Gear.setFlag = (k, v) => { S.ext.flags[k] = v === undefined ? 1 : v; Gear.changed(); };
+  Gear.mats = () => S.ext.mats;
+  Gear.addMat = (k, n) => { if (S.ext.mats[k] === undefined) S.ext.mats[k] = 0; S.ext.mats[k] += n || 1; Gear.changed(); };
   let S = fresh();
   Gear.state = () => S;
   Gear.reset = () => { S = fresh(); Gear.changed(); };
@@ -321,7 +328,7 @@
     if (d.stock) d.stock = d.stock.map((k) => k.replace("magma", "life"));
     return d;
   };
-  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).slice(); S.awake = (d.awake || []).slice(); S.secret = d.secret || {}; if (d.manu && d.manu.lv) { for (const k of Gear.MANU_ORDER) S.manu.lv[k] = Math.max(k === "striker" ? 1 : 0, Math.min(3, d.manu.lv[k] || 0)); S.manu.kit = Gear.MANU[d.manu.kit] && S.manu.lv[d.manu.kit] ? d.manu.kit : "striker"; } } Gear.changed(); };
+  Gear.load = (d) => { d = migrate(d); S = fresh(); if (d) { Object.assign(S.shards, d.shards || {}); S.armors = (d.armors || []).filter((k) => Gear.ARMOR[k]); S.worn = Gear.ARMOR[d.worn] ? d.worn : null; S.village = { built: (d.village && d.village.built) || [], rescued: (d.village && d.village.rescued) || [] }; Object.assign(S.shells, d.shells || {}); Object.assign(S.charms, d.charms || {}); S.items = d.items || {}; S.pick = d.pick || null; S.book = !!d.book; S.kills = d.kills || {}; S.pack = d.pack || []; S.stock = d.stock || []; S.beach = d.beach || null; S.beachDue = !!d.beachDue; S.clears = d.clears || {}; S.dojo = d.dojo || 1; S.up = d.up || {}; S.armUp = d.armUp || {}; S.ink = (d.ink || []).slice(); S.awake = (d.awake || []).slice(); S.secret = d.secret || {}; if (d.ext) { const X = freshExt(); S.ext = Object.assign(X, d.ext); S.ext.mats = Object.assign(X.mats, d.ext.mats || {}); S.ext.flags = d.ext.flags || {}; S.ext.comp = Object.assign({ roster: {}, pick: null }, d.ext.comp || {}); S.ext.built = (d.ext.built || []).slice(); S.ext.seen = d.ext.seen || {}; } if (d.manu && d.manu.lv) { for (const k of Gear.MANU_ORDER) S.manu.lv[k] = Math.max(k === "striker" ? 1 : 0, Math.min(3, d.manu.lv[k] || 0)); S.manu.kit = Gear.MANU[d.manu.kit] && S.manu.lv[d.manu.kit] ? d.manu.kit : "striker"; } } Gear.changed(); };
   Gear.snapshot = () => JSON.parse(JSON.stringify(S));
   Gear.onChange = null;
   Gear.changed = () => { Gear.onChange && Gear.onChange(); window.Menu && Menu.refresh && Menu.refresh(); };
@@ -375,7 +382,7 @@
     const ch = S.charms;
     const up = S.worn ? S.armUp[S.worn] || 0 : 0, mf = Gear.motifFx();
     const ls = a.lifesteal && mf.lifesteal ? Math.min(a.lifesteal, mf.lifesteal) : a.lifesteal || mf.lifesteal || 0;
-    return { hp: (a.hp || 0) + ch.heart * 2 + up * 2 + mf.hp, block: (a.block || 0) + (a.el ? 0 : up * 0.03) + mf.block, speed: a.speed || 1, rollCd: (a.rollCd || 1) * mf.rollCdMul, kb: (a.kb === undefined ? 1 : a.kb) * mf.kbMul, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08 + mf.dmgAll, breath: mf.breath,
+    return { hp: (a.hp || 0) + ch.heart * 2 + up * 2 + mf.hp + (S.ext && S.ext.flags.blessed ? 2 : 0), block: (a.block || 0) + (a.el ? 0 : up * 0.03) + mf.block, speed: a.speed || 1, rollCd: (a.rollCd || 1) * mf.rollCdMul, kb: (a.kb === undefined ? 1 : a.kb) * mf.kbMul, crit: a.crit || 0, el: a.el || null, elMul: a.elMul || 1, dmgAll: (a.dmgAll || 0) + ch.whet * 0.08 + mf.dmgAll, breath: mf.breath,
       momMul: (a.momMul || 1) * mf.momMul, startMom: a.startMom || 0, regen: a.regen || 0, lifesteal: ls, chain: a.chain || 0, waterWalk: !!a.waterWalk, immune: a.immune || [], fireSoak: !!a.fireSoak, hazardHalf: !!a.hazardHalf, healMul: a.healMul || 1, trail: !!a.trail };
   };
   // push the worn armour's numbers into the combat engine
@@ -411,8 +418,7 @@
   // someone rescued moves in; if they bring a building, it goes up at once
   Gear.rescue = (who) => {
     if (S.village.rescued.includes(who)) return false;
-    S.village.rescued.push(who);
-    for (const p of Gear.PLOTS) if (p.who === who && !S.village.built.includes(p.id)) S.village.built.push(p.id);
+    S.village.rescued.push(who);   // (they come home with nothing: Pono builds their house, js/village.js)
     Gear.changed(); return true;
   };
   Gear.build = (id) => { if (!S.village.built.includes(id)) { S.village.built.push(id); Gear.changed(); } };

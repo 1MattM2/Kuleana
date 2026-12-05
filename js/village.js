@@ -1,0 +1,407 @@
+// The village of Kuleana: its people walking the island, its buildings (from the ruins the raid left to what
+// Pono raises again), the builder's projects and the materials they take.
+//
+// Who is here: the chiefess (Aliʻi Nohea) and Pono the builder from the start; Kahu Lā keeps the Sun Gate (in
+// the sanctum, not on the shore); Makani, Kamaka, Kawika, Lehua and Kekoa as they are freed. Nobody has a
+// home until Pono builds it: until then they camp by the fire and keep their trade where they can (Makani
+// on a mat of goods, Kamaka at a field anvil).
+// They live: each keeps a routine (work at their place, warm themselves at the fire, stand and talk with one
+// another, go and look at the sea, wander), walking the island by paths found on a grid of where feet can go.
+(function () {
+  const T = 32, TAU = Math.PI * 2, H2 = K.hash2;
+  const V = (window.Village = {});
+  const G = () => window.__G;
+
+  // ---------------------------------------------------------------- plots and projects
+  // The plots (tile coordinates are the middle of each building's front): Gear.PLOTS is what props.js keeps
+  // clear of palms and bushes.
+  Gear.PLOTS = [
+    { id: "hq", name: "Hale Aliʻi", x: 18 * T, y: 14.6 * T, who: "chief", w: 150, h: 120 },
+    { id: "yard", name: "Pono's yard", x: 13.6 * T, y: 29.6 * T, who: "builder", w: 112, h: 100 },
+    { id: "forge", name: "The Forge", x: 44.5 * T, y: 23.2 * T, who: "smith" },
+    { id: "stall", name: "Makani's stall", x: 0, y: 0, who: "vendor", hidden: true },
+    { id: "clinic", name: "Hale Lapaʻau", x: 21.6 * T, y: 31.2 * T, who: "medic", w: 112, h: 100 },
+    { id: "warrior", name: "Kekoa's hale", x: 36 * T, y: 30.2 * T, who: "warrior", w: 112, h: 100 },
+    { id: "camp", name: "The fire", x: 17.4 * T, y: 24.6 * T, who: null, w: 70, h: 60, hidden: true },
+  ];
+  V.CAMP = { x: 17.4 * T, y: 24.6 * T };
+  // what Pono can build: the materials (and shells) each takes; `need` = a flag or rescue that must come first
+  V.MATS = {
+    wood: { name: "Wood", desc: "Driftwood and fallen ʻōhiʻa, cut and dried." },
+    stone: { name: "Stone", desc: "Dressed basalt, for footings and walls." },
+    rope: { name: "Olonā rope", desc: "Cord twisted from olonā bark: the strongest there is." },
+    thatch: { name: "Pili thatch", desc: "Bundles of pili grass, for roofs." },
+    koa: { name: "Koa heartwood", desc: "Rare: the red heart of an old koa." },
+    obsidian: { name: "Obsidian", desc: "Rare: volcanic glass from the deep places." },
+  };
+  V.MAT_ORDER = ["wood", "stone", "rope", "thatch", "koa", "obsidian"];
+  V.PROJECTS = [
+    { id: "yard", name: "Pono's workshop", who: "builder", desc: "A real roof over Pono's yard: he works faster, and the next projects cost less wood.", mats: { wood: 6, rope: 3, thatch: 4 }, shells: { clam: 2 } },
+    { id: "stall", name: "Makani's stall", who: "vendor", need: "rescue:vendor", desc: "A stall with an awning: Makani keeps one more trade on the counter.", mats: { wood: 4, rope: 2, thatch: 3 }, shells: { clam: 2, auger: 1 } },
+    { id: "forge", name: "The forge", who: "smith", need: "rescue:smith", desc: "Kamaka's forge, stone and fire: he can temper weapons and suits here.", mats: { stone: 8, wood: 4, rope: 2 }, shells: { limpet: 2, cone: 1 } },
+    { id: "hq", name: "Hale Aliʻi", who: "chief", desc: "The chiefess's great hall, raised from its ashes: the heart of the village. Her blessing, the story kept on its walls, and a council where every voice is heard.", mats: { wood: 12, stone: 8, rope: 6, thatch: 10, koa: 2 }, shells: { cone: 2, triton: 1 } },
+    { id: "darkroom", name: "Kawika's darkroom", who: "explorer", need: "flag:explorerFree", desc: "Red cloth and a drying line in the sea cave: Kawika can go out on expeditions.", mats: { wood: 3, rope: 4 }, shells: { clam: 3 } },
+    { id: "clinic", name: "Hale Lapaʻau", who: "medic", need: "rescue:medic", desc: "Lehua's house of healing: the hurt mend a level sooner, and she brews tonics for Makani's counter.", mats: { wood: 6, thatch: 5, rope: 3, stone: 2 }, shells: { limpet: 3, miter: 1 } },
+    { id: "warrior", name: "Kekoa's hale", who: "warrior", need: "rescue:warrior", desc: "A hale for Kekoa, with a rack for his weapons: he sells the talismans of the old war-chants.", mats: { wood: 8, stone: 4, koa: 2, thatch: 4 }, shells: { cone: 1, helmet: 1 } },
+    { id: "dojo2", name: "Hale Koa: the training yard", who: null, need: "rescue:smith", desc: "The left wing of Hale Koa: a yard to train the villagers who will fight beside you.", mats: { wood: 8, rope: 4, stone: 4 }, shells: { auger: 2, cone: 1 } },
+    { id: "dojo3", name: "Hale Koa: the creature hall", who: null, need: "flag:dojo2", desc: "The right wing's first hall: call up any creature you have met.", mats: { stone: 10, wood: 6, obsidian: 2 }, shells: { miter: 1, triton: 1 } },
+    { id: "dojo4", name: "Hale Koa: the boss hall", who: null, need: "flag:dojo3", desc: "The right wing's great hall: call up any great beast you have beaten.", mats: { stone: 12, koa: 4, obsidian: 4 }, shells: { helmet: 1, trumpet: 1 } },
+    { id: "portal", name: "Mend the Sun Gate", who: null, need: "flag:portalBroken", desc: "The Sun Gate lies shattered. Pono can set it again, but the disc needs one shard of every land to wake: tribal, fire, life, water, storm, glowing water, blood and stone.", mats: { stone: 6, obsidian: 3, rope: 2 }, shards: ["tribal", "fire", "life", "water", "storm", "glow", "blood", "earth"] },
+  ];
+  V.built = (id) => Gear.ext().built.includes(id) || (id === "forge" || id === "stall" ? Gear.built(id) : false);
+  V.projectOpen = (p) => {
+    if (V.built(p.id)) return false;
+    if (p.need) { const [k, v] = p.need.split(":"); if (k === "rescue" && !Gear.rescued(v)) return false; if (k === "flag" && !Gear.flag(v)) return false; }
+    if (p.id === "portal" && Gear.flag("portalFixed")) return false;
+    return true;
+  };
+  const discount = (k, n) => (V.built("yard") && k === "wood" ? Math.max(1, Math.round(n * 0.75)) : n);
+  V.cost = (p) => { const m = {}; for (const [k, n] of Object.entries(p.mats || {})) m[k] = discount(k, n); return m; };
+  V.canBuild = (p) => {
+    if (Gear.infinite) return true;
+    const M = Gear.mats(), S = Gear.state();
+    for (const [k, n] of Object.entries(V.cost(p))) if ((M[k] || 0) < n) return false;
+    for (const [k, n] of Object.entries(p.shells || {})) if ((S.shells[k] || 0) < n) return false;
+    for (const el of p.shards || []) if ((S.shards[el] || 0) < 1) return false;
+    return true;
+  };
+  V.build = function (p) {
+    if (!V.canBuild(p)) return false;
+    const M = Gear.mats(), S = Gear.state();
+    if (!Gear.infinite) { for (const [k, n] of Object.entries(V.cost(p))) M[k] -= n; for (const [k, n] of Object.entries(p.shells || {})) S.shells[k] -= n; for (const el of p.shards || []) S.shards[el] -= 1; }
+    if (p.id === "portal") { Gear.setFlag("portalFixed"); }
+    else if (p.id === "dojo2" || p.id === "dojo3" || p.id === "dojo4") { Gear.ext().built.push(p.id); Gear.setFlag(p.id); S.dojo = Math.max(S.dojo || 1, +p.id.slice(4)); }
+    else { Gear.ext().built.push(p.id); if (p.id === "forge" || p.id === "stall") Gear.build(p.id); }
+    // the building goes up over the next little while (scaffolding, then the finished hale)
+    V.raising[p.id] = 0;
+    Gear.changed(); if (G()) G().save();
+    return true;
+  };
+  V.raising = {};          // id -> 0..1, a building going up
+
+  // ---------------------------------------------------------------- building art
+  // A hale in the island's way: a paepae (a stone platform) under it, walls of woven lauhala or of planks
+  // between koa posts, a steep A-frame of pili thatch laid in rows, a door with a kapa curtain. Painted once
+  // per look into a canvas; ruin (0..1) chars it, breaks the roof down to its rafters and the walls to stumps.
+  const css = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const STRAW = [[90, 60, 20], [162, 116, 46], [200, 154, 70], [226, 188, 102], [244, 216, 136]];
+  const KOA = [[46, 26, 16], [100, 58, 32], [150, 92, 52], [184, 124, 74]];
+  const BASALT = [[30, 28, 34], [58, 54, 62], [86, 80, 90], [118, 110, 120]];
+  function bakeHale(o) {
+    const w = o.w, h = o.h, wallTop = o.wallTop, ruin = o.ruin || 0, seed = o.seed || 1;
+    const [cv, c] = K.canvas(w, h);
+    const px = (x, y, col) => { c.fillStyle = css(col); c.fillRect(x, y, 1, 1); };
+    const charred = (col, x, y, k) => { const n = H2(x >> 2, y >> 2, seed) * 0.5 + H2(x, y, seed + 1) * 0.5, f = Math.min(1, k * (0.6 + n * 0.8)); return [col[0] * (1 - f) + 18 * f, col[1] * (1 - f) + 14 * f, col[2] * (1 - f) + 14 * f]; };
+    const base = h - 8;
+    // the paepae: fitted basalt stones
+    for (let y = base; y < h; y++) for (let x = 2; x < w - 2; x++) { const row = (y - base) >> 2, v = H2(Math.floor((x + row * 5) / 7), row, seed + 3); let col = y === base ? BASALT[3] : y === h - 1 ? BASALT[0] : (x + row * 5) % 7 === 0 ? BASALT[0] : v > 0.6 ? BASALT[2] : BASALT[1]; if (ruin) col = charred(col, x, y, ruin * 0.4); px(x, y, col); }
+    // the walls
+    const wx0 = o.wallInset || 10, wx1 = w - wx0, wallBot = base, broken = (x) => wallTop + (ruin ? Math.floor(ruin * (8 + H2(x >> 3, 1, seed) * 16)) : 0);
+    for (let y = wallTop; y < wallBot; y++) for (let x = wx0; x < wx1; x++) {
+      if (y < broken(x)) continue;
+      let col;
+      if (o.wall === "plank") { const pl = Math.floor((x - wx0) / 5); col = (x - wx0) % 5 === 0 ? KOA[0] : H2(pl, y >> 3, seed) > 0.7 ? KOA[3] : KOA[2]; if (((y + pl * 7) % 19) === 0) col = KOA[1]; }
+      else { const d = ((x + y) >> 2) & 1, e = ((x - y + 300) >> 2) & 1; col = d ^ e ? [184, 144, 80] : [160, 122, 68]; if (((x + y) & 3) === 0 || ((x - y + 300) & 3) === 0) col = [110, 80, 48]; }
+      if (ruin) col = charred(col, x, y, ruin * (0.4 + (wallBot - y) / (wallBot - wallTop) * 0.2));
+      px(x, y, col);
+    }
+    // the posts at the corners and between
+    for (const x of o.posts || [wx0, wx1 - 5]) for (let y = wallTop - 3 + (ruin ? Math.floor(ruin * 10 * H2(x, 2, seed)) : 0); y < wallBot; y++) for (let k = 0; k < 5; k++) px(x + k, y, ruin ? charred(KOA[k === 0 || k === 4 ? 0 : k === 1 ? 3 : 2], x + k, y, ruin * 0.7) : KOA[k === 0 || k === 4 ? 0 : k === 1 ? 3 : 2]);
+    // the door
+    const dw = o.doorW || 18, dh = o.doorH || 26, dx0 = Math.round(w / 2 - dw / 2);
+    if (!ruin || ruin < 0.7) {
+      for (let y = wallBot - dh; y < wallBot; y++) for (let x = dx0 - 1; x < dx0 + dw + 1; x++) px(x, y, x < dx0 || x >= dx0 + dw || y === wallBot - dh ? KOA[0] : [18, 10, 8]);
+      if (!ruin) for (let y = 0; y < dh - 1; y++) { const cw = Math.max(1, Math.round(5 - y * 0.12)); for (let k = 0; k < cw; k++) { px(dx0 + k, wallBot - dh + 1 + y, o.curtain || [140, 40, 28]); px(dx0 + dw - 1 - k, wallBot - dh + 1 + y, o.curtain || [140, 40, 28]); } if (y % 5 === 0) { px(dx0 + 1, wallBot - dh + 1 + y, [232, 216, 184]); px(dx0 + dw - 2, wallBot - dh + 1 + y, [232, 216, 184]); } }
+    }
+    // the roof: an A-frame of thatch in rows, darker at the eaves, a ridge cap; in the ruin only black rafters
+    // and a few hanging hanks of burnt thatch are left
+    const rTop = o.roofTop || 0, rBot = wallTop + 6, ridge = w / 2;
+    for (let y = rTop; y < rBot; y++) {
+      const half = Math.round(5 + ((y - rTop) / (rBot - rTop)) * (w / 2 - 2));
+      for (let x = Math.round(ridge - half); x < Math.round(ridge + half); x++) {
+        if (ruin) {
+          const rafter = (Math.abs(x - ridge) % 14) < 2 && H2(Math.floor(Math.abs(x - ridge) / 14), 3, seed) > ruin * 0.5;
+          const keep = H2(x >> 3, (y - rTop) >> 2, seed + 7) > 0.35 + ruin * 0.6 && y > rTop + (rBot - rTop) * 0.4;
+          if (rafter) { px(x, y, [26, 18, 16]); continue; }
+          if (!keep) continue;
+          px(x, y, charred(STRAW[2], x, y, 0.6 + ruin * 0.3)); continue;
+        }
+        const strand = (H2(x, Math.floor(y / 3), seed + 11) * 3) | 0, shade = x > ridge ? 1 : 0;
+        let col = STRAW[Math.max(0, 2 + (strand === 2 ? 1 : 0) - shade)];
+        if ((x + Math.floor(y / 2)) % 5 === 0) col = STRAW[1];
+        if ((y - rTop) % 7 === 6) col = STRAW[1];
+        if (x === Math.round(ridge - half) || x === Math.round(ridge + half) - 1) col = STRAW[0];
+        if (o.roofTint) col = [col[0] * o.roofTint[0], col[1] * o.roofTint[1], col[2] * o.roofTint[2]];
+        px(x, y, col);
+      }
+    }
+    if (!ruin) {
+      // the eaves' ragged fringe, the ridge cap with its crossed poles
+      for (let x = 2; x < w - 2; x++) { const len = 1 + ((H2(x, 5, seed) * 4) | 0); for (let y = rBot; y < rBot + len; y++) px(x, y, y === rBot + len - 1 ? STRAW[0] : STRAW[x % 3 ? 2 : 1]); }
+      for (let k = 0; k < 6; k++) { px(ridge - 3 - k, rTop - k + 2, KOA[1]); px(ridge + 2 + k, rTop - k + 2, KOA[1]); }
+    }
+    return cv;
+  }
+  // Pono's scaffolding of palm trunks: poles lashed with rope in a lattice, a tarp of kapa stretched over a
+  // corner of it, a ladder; bundles of thatch and stacked wood under it
+  function bakeScaffold(w, h, seed) {
+    const [cv, c] = K.canvas(w, h);
+    const px = (x, y, col) => { c.fillStyle = css(col); c.fillRect(Math.round(x), Math.round(y), 1, 1); };
+    const PALM = [[60, 46, 30], [112, 88, 58], [150, 120, 80], [180, 150, 104]];
+    const pole = (x0, y0, x1, y1, wd) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; for (let k = 0; k < wd; k++) px(x + k, y, PALM[k === 0 ? 0 : k === wd - 1 ? 1 : (i % 6 === 0 ? 1 : 2 + (k === 1 ? 1 : 0))]); } };
+    const base = h - 4;
+    for (const x of [8, 34, w - 38, w - 12]) pole(x, 8, x, base, 4);
+    for (const y of [12, 40]) pole(4, y, w - 4, y + 2, 3);
+    pole(10, base - 6, w / 2, 14, 3); pole(w - 10, base - 6, w / 2, 14, 3);
+    // the lashings
+    for (const x of [8, 34, w - 38, w - 12]) for (const y of [12, 41]) for (let k = 0; k < 5; k++) { px(x - 1 + k, y + 1, [214, 190, 132]); px(x + k, y + 3, [168, 140, 90]); }
+    // the tarp of kapa over the left bay, sagging, with its pattern
+    for (let x = 6; x < 40; x++) { const sag = Math.sin((x - 6) / 34 * Math.PI) * 4; for (let y = 10 + sag; y < 24 + sag; y++) { const pat = ((x + Math.floor(y)) % 6 < 2) ? [150, 60, 40] : ((x - Math.floor(y) + 60) % 8 === 0 ? [60, 30, 20] : [214, 190, 150]); px(x, y, pat); } }
+    // a ladder against the right pole
+    for (let y = 16; y < base; y++) { px(w - 26, y, PALM[1]); px(w - 20, y + 2, PALM[1]); if (y % 6 === 0) for (let x = w - 26; x <= w - 20; x++) px(x, y + 1, PALM[2]); }
+    // stacked wood and bundled thatch on the ground
+    for (let k = 0; k < 4; k++) for (let x = 12; x < 40; x++) { const y = base - 3 - k * 3; px(x, y, KOA[k % 2 ? 2 : 1]); px(x, y + 1, KOA[0]); if ((x - 12) % 9 === 0) { px(x, y, [232, 200, 150]); } }
+    for (let b = 0; b < 3; b++) for (let y = 0; y < 9; y++) for (let x = 0; x < 7; x++) { const X = w - 70 + b * 9 + x, Y = base - 9 + y; if (Math.abs(x - 3) > 3 - (y < 2 ? 2 : 0)) continue; px(X, Y, y === 4 ? [120, 80, 40] : STRAW[(x + y) % 3 + 1]); }
+    return cv;
+  }
+  const ART = {};
+  function art(key, make) { return ART[key] || (ART[key] = make()); }
+  // the chiefess's great hall: tall, wide, carved posts, a kapa banner either side of the door; its ruin
+  const hallArt = (ruin) => art("hq" + ruin, () => bakeHale({ w: 148, h: 118, wallTop: 60, roofTop: 0, ruin, seed: 41, wall: "plank", posts: [10, 40, 102, 133], doorW: 22, doorH: 32, curtain: [40, 50, 110], roofTint: [1, 0.96, 0.9] }));
+  const smallHale = (key, o) => art(key, () => bakeHale(Object.assign({ w: 104, h: 92, wallTop: 46, roofTop: 0, seed: 7 }, o)));
+
+  // ---------------------------------------------------------------- the island's things (y-sorted)
+  // buildings, the camp, the ruins' smoke; each with its collision boxes
+  let objCache = null;
+  function buildingObjects() { return objCache || (objCache = makeBuildingObjects()); }
+  function makeBuildingObjects() {
+    const out = [];
+    const hq = Gear.PLOTS.find((p) => p.id === "hq");
+    if (hq) {
+      const built = V.built("hq"), up = V.raising.hq !== undefined ? V.raising.hq : 1, img = hallArt(built && up >= 1 ? 0 : 1), x = hq.x, y = hq.y;
+      out.push({ x, y, kind: "hq", draw(ctx, ox, oy, t) {
+        ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
+        if (built && up >= 1) {
+          // the carved pou either side, kapa banners, torches
+          for (const sx of [-64, 64]) { const bx = Math.round(x + sx - ox), by = Math.round(y - 52 - oy); for (let yy = 0; yy < 50; yy++) { ctx.fillStyle = yy % 9 < 2 ? "#3a2214" : "#8a5a30"; ctx.fillRect(bx - 2, by + yy, 5, 1); } ctx.fillStyle = "#f2c040"; ctx.fillRect(bx - 1, by + 4, 3, 2); ctx.fillStyle = "#1a0e08"; ctx.fillRect(bx - 1, by + 12, 1, 1); ctx.fillRect(bx + 1, by + 12, 1, 1); flame(ctx, bx, by - 2, t, sx); }
+          for (const sx of [-26, 26]) { const bx = Math.round(x + sx - ox), by = Math.round(y - 58 - oy), sw = Math.sin(t * 1.3 + sx) * 1.5; for (let yy = 0; yy < 22; yy++) for (let xx = 0; xx < 8; xx++) { ctx.fillStyle = (xx + yy) % 6 < 2 ? "#f2c040" : yy % 7 === 0 ? "#1a1220" : "#2a3270"; ctx.fillRect(Math.round(bx - 4 + xx + sw * yy / 22), by + yy, 1, 1); } }
+        } else {
+          // smoke still rising from the ruin (fainter as time passes on), embers in the char
+          const strong = Gear.flag("introDone") ? 0.35 : 1;
+          for (let k = 0; k < 8; k++) { const u = (t * 0.18 + k / 8) % 1, r = 3 + u * 14, sx = x - 30 + (k % 3) * 28 + Math.sin(u * 5 + k) * 6 + u * 22, sy = y - 40 - u * 90; ctx.fillStyle = `rgba(60,56,62,${0.5 * (1 - u) * strong})`; ctx.beginPath(); ctx.arc(Math.round(sx - ox), Math.round(sy - oy), r, 0, TAU); ctx.fill(); }
+          for (let k = 0; k < 10; k++) if (Math.sin(t * 3 + k * 7) > 0.3) { ctx.fillStyle = k % 2 ? "#ff8a3a" : "#ffcf6a"; ctx.fillRect(Math.round(x - 60 + H2(k, 1, 3) * 120 - ox), Math.round(y - 8 - H2(k, 2, 3) * 30 - oy), 1, 1); }
+          // fallen beams across the paepae
+          ctx.fillStyle = "#1e1612"; ctx.save(); ctx.translate(Math.round(x - 30 - ox), Math.round(y - 6 - oy)); ctx.rotate(0.25); ctx.fillRect(0, 0, 46, 4); ctx.restore(); ctx.save(); ctx.translate(Math.round(x + 20 - ox), Math.round(y - 3 - oy)); ctx.rotate(-0.4); ctx.fillRect(0, 0, 38, 3); ctx.restore();
+        }
+        if (V.raising.hq !== undefined && V.raising.hq < 1) scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t);
+      } });
+      out.push({ x: x - 50, y: y - 2, box: [x - 72, y - 52, x - 13, y], draw() {} }, { x: x + 50, y: y - 2, box: [x + 13, y - 52, x + 72, y], draw() {} }, { x, y: y - 40, box: [x - 13, y - 60, x + 13, y - 34], draw() {} });
+    }
+    const yard = Gear.PLOTS.find((p) => p.id === "yard");
+    if (yard) {
+      const built = V.built("yard") && (V.raising.yard === undefined || V.raising.yard >= 1), x = yard.x, y = yard.y;
+      const img = built ? smallHale("yard", { wall: "plank", seed: 19, curtain: [170, 120, 60] }) : art("scaffold", () => bakeScaffold(110, 70, 3));
+      out.push({ x, y, kind: "yard", draw(ctx, ox, oy, t) { ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1)); if (!built) { /* a saw-horse and a half-dressed log */ ctx.fillStyle = "#6a4426"; ctx.fillRect(Math.round(x + 30 - ox), Math.round(y + 2 - oy), 22, 3); ctx.fillStyle = "#3a2214"; ctx.fillRect(Math.round(x + 32 - ox), Math.round(y + 5 - oy), 2, 4); ctx.fillRect(Math.round(x + 48 - ox), Math.round(y + 5 - oy), 2, 4); } } });
+      out.push({ x, y: y - 2, box: built ? [x - 50, y - 42, x - 10, y] : [x - 52, y - 20, x - 8, y], draw() {} });
+      if (built) out.push({ x, y: y - 2, box: [x + 10, y - 42, x + 50, y], draw() {} });
+    }
+    for (const id of ["clinic", "warrior"]) {
+      const p = Gear.PLOTS.find((q) => q.id === id); if (!p || !V.built(id)) continue;
+      const up = V.raising[id] !== undefined ? V.raising[id] : 1, x = p.x, y = p.y;
+      const img = id === "clinic" ? smallHale("clinic", { wall: "lauhala", seed: 23, curtain: [230, 230, 220], roofTint: [0.95, 1, 0.9] }) : smallHale("warrior", { wall: "plank", seed: 29, curtain: [180, 30, 30] });
+      out.push({ x, y, kind: id, draw(ctx, ox, oy, t) {
+        if (up < 1) { scaffoldOver(ctx, x, y, img.width, img.height, ox, oy, t, img, up); return; }
+        ctx.drawImage(img, Math.round(x - img.width / 2 - ox), Math.round(y - img.height - oy + 1));
+        if (id === "clinic") { // drying racks of herbs and a row of gourds
+          for (let k = 0; k < 3; k++) { const bx = Math.round(x + 34 + k * 7 - ox), by = Math.round(y - 30 - oy); ctx.fillStyle = "#6a4426"; ctx.fillRect(bx, by, 1, 30); for (let j = 0; j < 4; j++) { ctx.fillStyle = j % 2 ? "#5aa040" : "#7ac860"; ctx.fillRect(bx - 1, by + 3 + j * 6, 3, 3); } }
+          for (let k = 0; k < 4; k++) { ctx.fillStyle = "#c89a4a"; ctx.beginPath(); ctx.arc(Math.round(x - 40 + k * 7 - ox), Math.round(y - 3 - oy), 3, 0, TAU); ctx.fill(); ctx.fillStyle = "#5a3a1a"; ctx.fillRect(Math.round(x - 40 + k * 7 - ox), Math.round(y - 7 - oy), 1, 2); }
+        } else { // a weapon rack: spears and a club
+          const bx = Math.round(x + 34 - ox), by = Math.round(y - 30 - oy); ctx.fillStyle = "#3a2214"; ctx.fillRect(bx, by + 10, 18, 2); ctx.fillRect(bx, by + 24, 18, 2);
+          for (let k = 0; k < 4; k++) { ctx.fillStyle = "#8a5a30"; ctx.fillRect(bx + 2 + k * 4, by, 1, 30); ctx.fillStyle = "#d8dce8"; ctx.fillRect(bx + 1 + k * 4, by - 3, 3, 3); }
+        }
+      } });
+      out.push({ x: x - 30, y: y - 2, box: [x - 46, y - 40, x - 10, y], draw() {} }, { x: x + 30, y: y - 2, box: [x + 10, y - 40, x + 46, y], draw() {} });
+    }
+    // the fire everyone gathers at: a ring of stones, logs, flames, sparks rising, a glow on the ground
+    const C = V.CAMP;
+    out.push({ x: C.x, y: C.y, kind: "camp", draw(ctx, ox, oy, t) {
+      const X = Math.round(C.x - ox), Y = Math.round(C.y - oy);
+      ctx.fillStyle = "rgba(255,170,80,0.10)"; ctx.beginPath(); ctx.ellipse(X, Y, 34, 14, 0, 0, TAU); ctx.fill();
+      for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; ctx.fillStyle = k % 2 ? "#5a5660" : "#787480"; ctx.fillRect(Math.round(X + Math.cos(a) * 9) - 1, Math.round(Y + Math.sin(a) * 4) - 1, 3, 2); }
+      ctx.fillStyle = "#3a2214"; ctx.fillRect(X - 6, Y - 2, 12, 2); ctx.fillRect(X - 2, Y - 4, 4, 5);
+      flame(ctx, X, Y - 2, t, 0, 1.6);
+      for (let k = 0; k < 4; k++) { const u = (t * 0.7 + k / 4) % 1; ctx.fillStyle = u < 0.5 ? "#ffd27a" : "#ff8a3a"; ctx.fillRect(Math.round(X + Math.sin(u * 6 + k) * 4), Math.round(Y - 10 - u * 26), 1, 1); }
+      // logs to sit on
+      for (const [lx, ly] of [[-22, 4], [20, 6], [-4, 14]]) { ctx.fillStyle = "#5a3a20"; ctx.fillRect(X + lx - 7, Y + ly - 2, 14, 4); ctx.fillStyle = "#8a5a30"; ctx.fillRect(X + lx - 7, Y + ly - 2, 14, 1); ctx.fillStyle = "#c89a6a"; ctx.fillRect(X + lx - 7, Y + ly - 2, 2, 4); }
+    }, glow: (g, ox, oy, t) => { const f = 0.8 + 0.2 * Math.sin(t * 9) * Math.sin(t * 5.3); window.Enemies && Enemies.lib.glow(g, C.x - ox, C.y - oy - 6, 46, "255,170,80", 0.45 * f); } });
+    return out;
+  }
+  // a little fire (torch or camp): three flickering frames, sized
+  function flame(ctx, x, y, t, ph, sc) {
+    sc = sc || 1; const f = ((Math.floor(t * 8 + ph) % 3) + 3) % 3;
+    const F = [["..y..", ".yoy.", "yoooy", ".oro.", "..r.."], [".y...", ".yoy.", ".ooo.", "yoroy", "..r.."], ["...y.", ".yoy.", "yooo.", ".oro.", "..r.."]][f];
+    const P = { y: [255, 240, 150], o: [250, 150, 40], r: [210, 70, 30] };
+    for (let j = 0; j < F.length; j++) for (let i = 0; i < 5; i++) { const ch = F[j][i]; if (ch === ".") continue; ctx.fillStyle = css(P[ch]); ctx.fillRect(Math.round(x - 2 * sc + i * sc), Math.round(y - 5 * sc + j * sc), Math.ceil(sc), Math.ceil(sc)); }
+  }
+  // a building going up: the finished art revealed from the ground up behind a lattice of poles
+  function scaffoldOver(ctx, x, y, w, h, ox, oy, t, img, up) {
+    up = up === undefined ? V.raising.hq : up;
+    if (img) { const sh = Math.round(h * up); ctx.drawImage(img, 0, h - sh, w, sh, Math.round(x - w / 2 - ox), Math.round(y - sh - oy + 1), w, sh); }
+    for (let k = 0; k <= 6; k++) { ctx.fillStyle = "#8a6a40"; ctx.fillRect(Math.round(x - w / 2 + k * w / 6 - ox), Math.round(y - h - oy), 2, h); }
+    for (let k = 0; k < 4; k++) { ctx.fillStyle = "#a08050"; ctx.fillRect(Math.round(x - w / 2 - ox), Math.round(y - h + k * h / 4 - oy), w, 2); }
+  }
+
+  // ---------------------------------------------------------------- the people
+  // where each one lives (a building, once it is built), where they work, and how they spend their day
+  const HOME = { chief: "hq", builder: "yard", vendor: "stall", smith: "forge", explorer: "darkroom", medic: "clinic", warrior: "warrior" };
+  V.present = function (who) {
+    if (window.Story && Story.away && Story.away(who)) return false;
+    if (who === "chief" || who === "builder") return true;
+    if (who === "vendor") return Gear.rescued("vendor");
+    if (who === "smith") return Gear.rescued("smith");
+    if (who === "explorer") return Gear.flag("explorerFree");
+    if (who === "medic") return Gear.rescued("medic");
+    if (who === "warrior") return Gear.rescued("warrior");
+    return false;
+  };
+  // the places each one works (a spot and the way they face): at home if it is built, otherwise near the fire
+  function workSpot(who) {
+    const P = (id) => Gear.PLOTS.find((p) => p.id === id), C = V.CAMP;
+    if (who === "chief") return V.built("hq") ? { x: P("hq").x - 20, y: P("hq").y + 14, dir: "down" } : { x: P("hq").x + 6, y: P("hq").y + 18, dir: "up" };
+    if (who === "builder") { const y = P("yard"); return { x: y.x + 26, y: y.y + 12, dir: "up", act: "hammer" }; }
+    if (who === "vendor") return V.built("stall") && World.stall ? { x: World.stall.x - 46, y: World.stall.y + 4, dir: "down" } : { x: C.x + 50, y: C.y - 30, dir: "down", act: "mat" };
+    if (who === "smith") return V.built("forge") ? { x: P("forge").x + 2, y: P("forge").y + 16, dir: "down" } : { x: C.x - 46, y: C.y - 24, dir: "right", act: "anvil" };
+    if (who === "explorer") return { x: C.x + 30, y: C.y + 30, dir: "down", act: "camera" };
+    if (who === "medic") return V.built("clinic") ? { x: P("clinic").x + 24, y: P("clinic").y + 12, dir: "down", act: "herbs" } : { x: C.x - 24, y: C.y + 26, dir: "up", act: "herbs" };
+    if (who === "warrior") return V.built("warrior") ? { x: P("warrior").x - 30, y: P("warrior").y + 16, dir: "down", act: "drill" } : { x: C.x + 60, y: C.y + 10, dir: "left", act: "drill" };
+    return { x: C.x, y: C.y + 20, dir: "up" };
+  }
+  // where a shopkeeper stands while trading (the vendor's mat, the smith's anvil)
+  V.workSpot = workSpot;
+  const SEA_SPOTS = [[11.5, 14], [11, 30], [14, 39.5], [30, 40.5], [42, 41]];
+  const people = new Map();
+  function person(who) {
+    let p = people.get(who);
+    if (!p) {
+      const w = workSpot(who); p = { who, x: w.x, y: w.y, dir: w.dir, act: "work", actT: 2 + Math.random() * 6, path: null, walkPh: 0, moving: false, bubble: null, bubbleT: 0, talkTo: null, wait: 0, phase: Math.random() * 6 };
+      people.set(who, p);
+    }
+    return p;
+  }
+  V.person = (who) => people.get(who);
+  V.people = () => [...people.values()];
+  // ---- a grid of where feet can go on the island (16px cells), and paths across it (A*)
+  const CS = 16; let grid = null, GW = 0, GH = 0;
+  function buildGrid() {
+    GW = Math.ceil(World.W / CS); GH = Math.ceil(World.H / CS); grid = new Uint8Array(GW * GH);
+    const boxes = (Props.colliders || []).concat(Forge.islandColliders ? Forge.islandColliders() : []).concat(V.colliders());
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = gx * CS + CS / 2, y = gy * CS + CS / 2; let ok = !World.solidAt(x, y) && !World.solidAt(x - 5, y) && !World.solidAt(x + 5, y);
+      if (ok) for (const b of boxes) if (x + 6 > b[0] && x - 6 < b[2] && y + 2 > b[1] && y - 4 < b[3]) { ok = false; break; }
+      grid[gy * GW + gx] = ok ? 1 : 0;
+    }
+    V.gridAt = gridT;
+  }
+  V.rebuildGrid = () => { grid = null; };
+  function gridT() { return grid; }
+  function findPath(x0, y0, x1, y1) {
+    if (!grid) buildGrid();
+    const sx = Math.floor(x0 / CS), sy = Math.floor(y0 / CS), tx = Math.floor(x1 / CS), ty = Math.floor(y1 / CS);
+    if (sx === tx && sy === ty) return [[x1, y1]];
+    const N = GW * GH, came = new Int32Array(N).fill(-1), gs = new Float32Array(N).fill(1e9), open = [], start = sy * GW + sx, goal = ty * GW + tx;
+    gs[start] = 0; open.push([Math.hypot(tx - sx, ty - sy), start]);
+    let iter = 0;
+    while (open.length && iter++ < 6000) {
+      let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+      const [, cur] = open.splice(bi, 1)[0]; if (cur === goal) break;
+      const cx = cur % GW, cy = (cur / GW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+        const ni = ny * GW + nx; if (!grid[ni] && ni !== goal) continue; if (dx && dy && (!grid[cy * GW + nx] || !grid[ny * GW + cx])) continue;
+        const ng = gs[cur] + (dx && dy ? 1.414 : 1); if (ng < gs[ni]) { gs[ni] = ng; came[ni] = cur; open.push([ng + Math.hypot(tx - nx, ty - ny), ni]); }
+      }
+    }
+    if (came[goal] < 0) return null;
+    const out = [[x1, y1]]; let c = came[goal]; while (c >= 0 && c !== start) { out.unshift([(c % GW) * CS + CS / 2, ((c / GW) | 0) * CS + CS / 2]); c = came[c]; }
+    // smooth: drop points that can be seen past
+    const sm = [out[0]]; for (let i = 1; i < out.length; i++) sm.push(out[i]);
+    return sm;
+  }
+  // ---- routines: what to do next
+  function choose(p, t) {
+    const r = Math.random(), C = V.CAMP, others = [...people.values()].filter((q) => q !== p && !q.talkTo && V.present(q.who));
+    let to = null, act = "work", dur = 8 + Math.random() * 10;
+    if (r < 0.45) { const w = workSpot(p.who); to = { x: w.x, y: w.y, dir: w.dir }; act = w.act || "work"; dur = 10 + Math.random() * 14; }
+    else if (r < 0.62) { const a = Math.random() * TAU; to = { x: C.x + Math.cos(a) * 26, y: C.y + Math.sin(a) * 14 + 6, dir: "fire" }; act = "fire"; }
+    else if (r < 0.8 && others.length) { const q = others[(Math.random() * others.length) | 0]; to = { x: q.x + (Math.random() < 0.5 ? -18 : 18), y: q.y + 2, dir: "face" }; act = "chat"; p.talkTo = q.who; q.wait = 6; q.talkWith = p.who; dur = 6 + Math.random() * 5; }
+    else if (r < 0.9) { const s = SEA_SPOTS[(Math.random() * SEA_SPOTS.length) | 0]; to = { x: s[0] * T, y: s[1] * T, dir: "down" }; act = "sea"; }
+    else { const a = Math.random() * TAU, d = 40 + Math.random() * 80; to = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d * 0.7, dir: "down" }; act = "wander"; dur = 3; }
+    p.goal = to; p.next = act; p.dur = dur; p.path = findPath(p.x, p.y, to.x, to.y) || null; p.act = "walk";
+    if (!p.path) { p.act = act; p.actT = dur; p.path = null; }
+  }
+  const SPEED = 30;
+  function stepPerson(p, dt, t) {
+    if (p.bubbleT > 0) p.bubbleT -= dt;
+    if (p.frozen) { p.moving = false; return; }
+    if (p.wait > 0) { p.wait -= dt; p.moving = false; const q = people.get(p.talkWith); if (q) faceTo(p, q); return; }
+    if (p.act === "walk" && p.path) {
+      const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+      if (d < 2) { p.path.shift(); if (!p.path.length) { p.path = null; p.act = p.next; p.actT = p.dur; if (p.goal.dir === "fire") faceTo(p, V.CAMP); else if (p.goal.dir === "face") { const q = people.get(p.talkTo); if (q) { faceTo(p, q); faceTo(q, p); q.wait = p.dur; q.talkWith = p.who; } } else p.dir = p.goal.dir; } }
+      else { const sp = SPEED * dt; p.x += (dx / d) * Math.min(sp, d); p.y += (dy / d) * Math.min(sp, d); p.moving = true; p.walkPh += dt * 6; p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
+      return;
+    }
+    p.moving = false;
+    p.actT -= dt;
+    if (p.act === "chat") { if (Math.random() < dt * 0.4 && window.Story) { p.bubble = ["...", "note", "?", "!", "heart"][(Math.random() * 5) | 0]; p.bubbleT = 1.4; } }
+    if (p.actT <= 0) { if (p.act === "chat") p.talkTo = null; choose(p, t); }
+  }
+  function faceTo(p, q) { const dx = q.x - p.x, dy = q.y - p.y; p.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
+
+  // ---------------------------------------------------------------- each frame
+  let lastScene = "";
+  V.update = function (dt, t, scene) {
+    objCache = null;
+    for (const k in V.raising) { V.raising[k] += dt / 6; if (V.raising[k] >= 1) { delete V.raising[k]; V.rebuildGrid(); } }
+    if (scene !== "island") { lastScene = scene; return; }
+    if (lastScene !== "island") { // home again: everyone where they belong (no one walking in from nowhere)
+      for (const who of Object.keys(HOME)) { if (!V.present(who)) { people.delete(who); continue; } const p = person(who); if (!p.placed) { const w = workSpot(who); p.x = w.x; p.y = w.y; p.dir = w.dir; p.placed = 1; p.act = w.act || "work"; p.actT = 3 + Math.random() * 6; } }
+      lastScene = "island";
+    }
+    for (const who of Object.keys(HOME)) if (V.present(who) && !people.has(who)) { const p = person(who); p.placed = 1; }
+    for (const [who, p] of people) { if (!V.present(who)) { people.delete(who); continue; } stepPerson(p, dt, t); }
+  };
+  // ---------------------------------------------------------------- drawing
+  const DIRV = { down: "front", up: "back", left: "side", right: "side" };
+  const flipC = new Map();
+  const flip = (cv) => { let f = flipC.get(cv); if (!f) { f = K.flipped(cv); flipC.set(cv, f); } return f; };
+  function drawPerson(ctx, p, ox, oy, t) {
+    const view = DIRV[p.dir] || "front", leg = p.moving ? 1 + (Math.floor(p.walkPh) % 2) : 0;
+    let f = window.Cine ? Cine.frame(p.who, view, leg) : null; if (!f) return;
+    if (p.dir === "left") f = flip(f);
+    const X = Math.round(p.x - ox), Y = Math.round(p.y - oy);
+    Props.drawShadow(ctx, X, Y, 7, 2, 0.3);
+    // a breath at rest; a hammer's rise and fall at work
+    const busy = !p.moving && (p.act === "hammer" || p.act === "anvil") ? (Math.sin(t * 6 + p.phase) > 0.7 ? 1 : 0) : 0, breath = !p.moving && Math.sin(t * 2 + p.phase) > 0.6 ? 1 : 0;
+    ctx.drawImage(f, 0, 0, 24, 22, X - 12, Y - 31 + breath - busy, 24, 22); ctx.drawImage(f, 0, 22, 24, 10, X - 12, Y - 9, 24, 10);
+    // what they work with
+    if (!p.moving && p.act === "mat" && p.who === "vendor") { ctx.fillStyle = "#8a2a1a"; ctx.fillRect(X - 20, Y + 6, 40, 12); ctx.fillStyle = "#e8d2a0"; for (let k = 0; k < 10; k++) ctx.fillRect(X - 19 + k * 4, Y + 7, 2, 1); for (let k = 0; k < 5; k++) { const S2 = Gear.SHELLS && Object.keys(Gear.SHELLS)[k]; if (S2) ctx.drawImage(Gear.shellArt(S2), X - 20 + k * 8, Y + 4, 10, 10); } }
+    if (!p.moving && p.act === "anvil" && p.who === "smith") { ctx.fillStyle = "#3a3a44"; ctx.fillRect(X + 10, Y - 6, 12, 4); ctx.fillRect(X + 13, Y - 2, 6, 6); ctx.fillStyle = "#6a6a7a"; ctx.fillRect(X + 10, Y - 6, 12, 1); if (busy) { for (let k = 0; k < 3; k++) { ctx.fillStyle = "#ffcf6a"; ctx.fillRect(X + 14 + k * 2, Y - 9 - k, 1, 1); } } }
+    if (p.bubbleT > 0 && window.Cine) Cine.drawEmoteAt(ctx, X, Y - 38, { emote: p.bubble, emoteT: p.bubbleT }, t);
+    if (p.want && Math.sin(t * 4) > -0.3) { ctx.fillStyle = "#1a0e24"; ctx.fillRect(X - 3, Y - 47, 7, 7); ctx.fillStyle = "#ffd27a"; ctx.fillRect(X - 1, Y - 46, 3, 3); ctx.fillRect(X, Y - 42, 1, 1); }
+  }
+  V.drawables = function (scene) {
+    if (scene !== "island") return [];
+    const out = buildingObjects();
+    for (const p of people.values()) if (V.present(p.who) && !(window.Cine && Cine.actors.has(p.who))) out.push({ x: p.x, y: p.y, draw: (ctx, ox, oy, t) => drawPerson(ctx, p, ox, oy, t) });
+    return out;
+  };
+  V.glows = function (g, ox, oy, t) { for (const o of buildingObjects()) if (o.glow) o.glow(g, ox, oy, t); };
+  V.colliders = () => buildingObjects().filter((o) => o.box).map((o) => o.box);
+  // ---------------------------------------------------------------- talking
+  // the nearest villager in reach (for the E prompt)
+  V.nearest = function (x, y, r) { let best = null, bd = r || 30; for (const p of people.values()) { if (!V.present(p.who)) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } } return best; };
+  // stop and turn to you while you talk (and for a moment after)
+  V.hold = function (p, x, y) { p.frozen = true; faceTo(p, { x, y }); p.path = null; p.act = "work"; p.actT = 4; };
+  V.release = function (p) { p.frozen = false; };
+  V.reset = () => { people.clear(); grid = null; };
+})();
