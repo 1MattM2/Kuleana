@@ -61,4 +61,62 @@
     if (g) L0.glow(g, x, y - z - 30, 44, sun ? "255,200,90" : "190,230,220", 0.35);
     if (e.state === "aim" || e.state === "windWave") L0.telegraph(ctx, x, y - z - 70, t);
   };
+
+  // THE ABOMINATION (the Hall of Tikis' anomaly). TRUTH: where the third star's light pooled, the temple's things
+  //   melted together: black tar-flesh that flows like a slug's foot at its base and rises into a shape too tall to
+  //   be a person, glossy and wet (sharp violet highlights where the star-light catches it, drips falling); fused
+  //   into it, the hall's own things half-sunk: carved kiʻi faces staring, the spiral shells of kāhuli, the gears of
+  //   the clockwork; its mouths (red lips, teeth, dark throats) opening on their own; arms of too many joints
+  //   hanging to the floor (simulated), one stretching out to seize you; its head a melted kiʻi mask with the
+  //   biggest mouth. Violet light seeps from cracks in it.
+  //   CHARACTER: everything in the temple, screaming at once.
+  const TAR = [[4, 2, 8], [12, 6, 18], [22, 12, 32], [40, 24, 56], [80, 56, 120], [170, 140, 230]];
+  const LIP = [[70, 6, 16], [150, 20, 40], [210, 50, 70]], WOOD = [[40, 22, 14], [80, 46, 26], [120, 74, 42], [160, 104, 60]];
+  const SHELL = [[60, 40, 30], [130, 90, 60], [200, 160, 110], [240, 220, 180]], BRASS2 = [[60, 44, 14], [130, 100, 40], [200, 166, 80], [246, 220, 140]];
+  const MOUTHS2 = [[0, -84, 1.4, 1], [-4, -62, 1, 0], [5, -54, 1, 0], [-2, -44, 1.2, 0], [-13, -60, 0.8, 0], [13, -58, 0.8, 0], [-15, -44, 0.7, 0], [15, -42, 0.7, 0], [-5, -22, 0.8, 0], [5, -16, 0.8, 0]];
+  E.DRAW.abomination = (e, ctx, ox, oy, t, g, introY, fl) => {
+    const B = RS.buf(e, "_abo", 220, 230); B.clear(); B.fl = fl;
+    const C = B.C, base = B.H - 24, f = e.face || 1, sk = e.sink || 0, sw = Math.sin(t * 0.9) * 2 + Math.sin(e.gait || 0) * 2, drop = Math.round(sk * 110);
+    const spineX = (h) => C + Math.sin(h * 0.05 + t * 1.1) * 3 * (h / 90) + sw * (h / 90);
+    // the pool at its base: a glossy black spread, rippling outward like a slug's foot
+    for (let yy = -10; yy <= 10; yy += 0.5) for (let xx = -40; xx <= 40; xx += 0.5) { const a = Math.atan2(yy / 0.32, xx), rad = 36 + Math.sin(a * 5 + t * 2.2) * 3 + Math.sin(a * 3 - t * 1.4) * 2, q = Math.hypot(xx, yy / 0.32) / rad; if (q > 1) continue; const ring = Math.abs(((q * 4 - t * 0.8) % 1 + 1) % 1 - 0.5) < 0.06; let c = RS.shade(TAR, 0.3 - q * 0.15 + (ring ? 0.25 : 0), xx * 2, yy * 2); if (yy < -6 && q > 0.82 && q < 0.92) c = TAR[4]; B.put(C + xx, base + yy, c); }
+    // everything above the pool rises out of it (and sinks into it)
+    const body = (h) => base - h + drop;
+    const clipY = base - 2;
+    const put = (x, y, c) => { if (y > clipY) return; B.put(x, y, c); };
+    // the body: a tall column, gaunt at the chest, the hips melting into the pool; glossy with streaks of light
+    for (let h = 0; h < 92; h += 0.5) {
+      const w = h < 12 ? 13 - h * 0.25 : h < 40 ? 10 - (h - 12) * 0.05 : h < 74 ? 9 + Math.sin((h - 40) / 34 * Math.PI) * 4 : 6, cx = spineX(h), y = body(h);
+      for (let xx = -w; xx <= w; xx += 0.5) { const q = xx / w, lit = -q * f * 0.25 + 0.3; let c = RS.shade(TAR, lit, cx + xx, y); const streak = Math.abs(((cx + xx) * 0.6 + h * 0.1 - t * 0.6) % 6) < 0.4 && q * f < -0.2; if (streak) c = TAR[4]; if (Math.abs(K.noise((cx + xx) * 0.18, h * 0.12) - 0.5) < 0.025) c = Math.sin(t * 4 + h) > 0 ? [190, 150, 255] : [130, 90, 220]; put(cx + xx, y, c); }
+    }
+    // the things fused into it: kiʻi faces staring, kāhuli shells, a clockwork gear
+    const fused = [["kii", -7, 34], ["shell", 8, 26], ["gear", -6, 58], ["kii", 9, 66], ["shell", -9, 76], ["shell", 6, 46]];
+    for (const [kind, dx, h] of fused) {
+      const cx = spineX(h) + dx * f, cy = body(h);
+      if (kind === "kii") { for (let yy = -5; yy <= 5; yy++) for (let xx = -4; xx <= 4; xx++) { if (Math.abs(xx) > 4 - (yy > 3 ? 1 : 0)) continue; let c = RS.shade(WOOD, 0.55 - xx * f * 0.06 - yy * 0.02, cx + xx, cy + yy); if (yy === -2 && Math.abs(Math.abs(xx) - 2) < 1) c = [10, 6, 6]; if (yy >= 1 && yy <= 3 && Math.abs(xx) < 3) c = yy === 2 ? [10, 4, 6] : [220, 210, 190]; put(cx + xx, cy + yy, c); } }
+      else if (kind === "shell") { for (let a = 0; a < 18; a += 0.12) { const r = 1 + a * 0.28, px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r * 0.8; put(px, py, SHELL[(Math.floor(a * 1.3)) % 4]); put(px + 0.5, py, SHELL[Math.max(0, (Math.floor(a * 1.3)) % 4 - 1)]); } }
+      else { const rot = t * 0.8; for (let a = 0; a < Math.PI * 2; a += 0.05) { const tooth = Math.sin(a * 8 + rot * 8) > 0.4, r = tooth ? 6 : 5; for (let rr = 2; rr <= r; rr += 0.5) put(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, BRASS2[rr > 5 ? 3 : rr > 3.5 ? 2 : 1]); } }
+    }
+    // the mouths, opening on their own
+    for (const [k, m] of MOUTHS2.entries()) {
+      if (m[3]) continue; const o = Math.min(1, (e.open && e.open[k]) || 0), h = -m[1], cx = spineX(h) + m[0] * f, cy = body(h), w = 5 * m[2], hh = (1 + o * 5) * m[2];
+      for (let yy = -hh / 2 - 1; yy <= hh / 2 + 1; yy += 0.5) for (let xx = -w; xx <= w; xx += 0.5) { const q = (xx / w) ** 2 + (yy / (hh / 2 + 1)) ** 2; if (q > 1) continue; const inner = (xx / (w - 1)) ** 2 + (yy / Math.max(0.5, hh / 2)) ** 2 < 1; let c = inner ? [16, 2, 6] : RS.shade(LIP, 0.6 - yy * 0.1, cx + xx, cy + yy); if (inner && o > 0.2 && (Math.abs(yy + hh / 2) < 1 || Math.abs(yy - hh / 2) < 1) && Math.round(xx) % 2 === 0) c = [236, 228, 210]; put(cx + xx, cy + yy, c); }
+    }
+    // the head: a melted kiʻi mask, its mouth the biggest
+    { const h = 84, cx = spineX(h + 4), cy = body(h + 2), o = Math.min(1, (e.open && e.open[0]) || 0); for (let yy = -10; yy <= 10; yy++) for (let xx = -7; xx <= 7; xx++) { const q = (xx / 7) ** 2 + (yy / 10) ** 2; if (q > 1) continue; let c = RS.shade(WOOD, 0.5 - xx * f * 0.05 - yy * 0.02 - (yy > 6 ? 0.2 : 0), cx + xx, cy + yy); if (yy === -4 && Math.abs(Math.abs(xx) - 3) < 1.2) c = [255, 230, 120]; const my = 3, mh = 1 + o * 6; if (Math.abs(yy - my) < mh && Math.abs(xx) < 5 - Math.abs(yy - my) * 0.2) c = Math.abs(yy - my) > mh - 1 && Math.round(xx) % 2 === 0 ? [236, 228, 210] : [16, 2, 6]; if (K.noise(xx * 0.4, yy * 0.4 + 7) > 0.7) c = RS.shade(TAR, 0.35, xx, yy); put(cx + xx, cy + yy, c); } }
+    // the arms: chains of too many joints hanging to the floor (simulated); one stretched out to seize you
+    const roots = [[spineX(72) - 12, body(72)], [spineX(72) + 12, body(72)]], x = Math.round(e.x - ox), y = Math.round(e.y - oy + introY), offX = x - C, offY = y - (base - 0);
+    e._arms = RS.strands(e._arms || [], roots.map((p) => [p[0] + offX, p[1] + offY]), 12, 6.5, 1 / 60, { g: 240, drag: 3, wind: Math.sin(t) * 40 });
+    e._arms.forEach((S2, k) => {
+      const s2 = k ? 1 : -1;
+      if (e.state === "reach" && s2 === f && e.armR > 0) { const hx = Math.cos(e.aim) * e.armR, hy = -50 + Math.sin(e.aim) * e.armR * 0.8; for (let i = 1; i < S2.length; i++) { const fr = i / (S2.length - 1); S2[i].x += (S2[0].x + hx * fr + Math.sin(t * 20 + i) * 2 - S2[i].x) * 0.5; S2[i].y += (S2[0].y + (hy + 50) * fr - 20 * Math.sin(fr * Math.PI) - S2[i].y) * 0.5; } }
+      for (let i = 0; i + 1 < S2.length; i++) { const a = [S2[i].x - offX, S2[i].y - offY], b2 = [S2[i + 1].x - offX, S2[i + 1].y - offY]; RS.seg(B, a, b2, 2.4 - i * 0.12, 2.2 - i * 0.12, TAR, 0.2, { rim: false }); if (i % 3 === 2) B.put(b2[0], b2[1], TAR[4]); }
+      const tip = S2[S2.length - 1]; for (let c3 = -1; c3 <= 1; c3++) RS.seg(B, [tip.x - offX, tip.y - offY], [tip.x - offX + c3 * 3, tip.y - offY + 5], 1, 0.3, TAR, 0.3, { rim: false });
+    });
+    ctx.fillStyle = "rgba(6,2,10,0.5)"; ctx.beginPath(); ctx.ellipse(x, y, 40, 11, 0, 0, TAU); ctx.fill();
+    B.draw(ctx, x, y - B.H / 2 + 24);
+    if (Math.random() < 0.5) Combat.addPart({ x: e.x + (Math.random() - 0.5) * 30, y: e.y - 20 - Math.random() * 60 + drop, vx: 0, vy: 30, g: 260, life: 0.5, col: "#1a0c28", size: 1, kind: "spark" });
+    if (g) L0.glow(g, x, y - 50 + drop, 70, "150,90,255", 0.28);
+    if (["chorusW", "reachW", "floorW"].includes(e.state)) L0.telegraph(ctx, x, y - 120, t);
+  };
 })();
