@@ -170,6 +170,7 @@
   function hudAt(g) {
     if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || (window.UI && UI.open) || (window.Cine && Cine.active)) return null;
     if (itemsHud && !player.dead) { const sl = itemsHud.slots.find((q) => g.x >= q.x - 3 && g.x < q.x + q.w + 3 && g.y >= q.y - 3 && g.y < q.y + q.h + 9); if (sl) return sl.act; }
+    if (scene === "island" && World.minimap) { const M = mmRect(); if (g.x >= M.x - 3 && g.x < M.x + M.w + 3 && g.y >= M.y - 3 && g.y < M.y + M.h + 3) return { pin: { x: K.clamp(g.x - M.x, 0, M.w) * 2 * World.MS, y: K.clamp(g.y - M.y, 0, M.h) * 2 * World.MS } }; }
     const B = barRect();
     if (g.y >= B.y - 2 && g.y < B.y + SLOT + 4 && g.x >= B.x && g.x < B.x + B.w) { const k = Math.floor((g.x - B.x - 2) / SLOT); const id = barSlots()[Math.max(0, Math.min(B.n - 1, k))]; if (id) return { weapon: id }; }
     return null;
@@ -177,6 +178,7 @@
   function hudTap(h) {
     if (h === "heal") useHeal();
     else if (h === "talisman") { if (!dialog && fade.dir === 0) useTalisman(); }
+    else if (h && h.pin) { if (mapPin && Math.hypot(h.pin.x - mapPin.x, h.pin.y - mapPin.y) < 5 * 2 * World.MS) setPin(null); else setPin(h.pin); }
     else if (h && h.weapon) { const i = Combat.indexOf(h.weapon); if (i !== Combat.cur) Combat.select(i); }
   }
   // (the thumbstick doesn't start under a finger that's pressing the HUD)
@@ -283,6 +285,7 @@
       case "shell": gotShell(m.k); break;
       case "blast": if (Net.isHost()) { const q = mates.get(m.id !== undefined ? m.id : from); if (q) Combat.blast(q, m.x, m.y, m.r, m.o, true); } break;
       case "tp": player.x = m.x; player.y = m.y; if (blocked(player.x, player.y)) unstick(); break;
+      case "pin": if (Net.isHost()) Net.send(m, id); setPin(m.clr ? null : { x: m.x, y: m.y }, true); break;
       case "banner": banner = { title: m.title, sub: m.sub || "", t0: time }; break;
       case "revive":   // a partner held you up for long enough: back on your feet with half your hearts
         if (player.dead && player.downed) { player.dead = false; player.downed = false; player.hp = Math.ceil(player.maxHp / 2); player.inv = 2; banner = { title: "REVIVED", sub: (m.by || "A partner") + " got you back up", t0: time }; Ambience.sfx && Ambience.sfx("berry"); }
@@ -1704,11 +1707,43 @@
       for (let k = 0; k < tier; k++) { ctx.fillStyle = col; ctx.fillRect(x + w + 3 + k * 4, y, 2, 3); }
     }
   }
+  // the minimap's place on screen (top right on a phone, bottom right otherwise)
+  function mmRect() { const mm = World.minimap, w = Math.round(mm.width / 2), h = Math.round(mm.height / 2); return { x: VW - w - 8, y: TOUCH ? 46 : VH - h - 8, w, h }; }
+  // A pin dropped on the minimap (tap or click it; tap the pin again to lift it): a marker in the world where
+  // it stands, an arrow at the screen's edge while it's off screen, and it's gone once you get there.
+  // Partners in co-op share it.
+  let mapPin = null;
+  function setPin(p, fromNet) {
+    mapPin = p; if (p) { Ambience.sfx && Ambience.sfx("pickup"); banner = { title: "PIN DROPPED", sub: "Follow the arrow. Tap the pin on the map again to lift it", t0: time }; }
+    if (!fromNet && window.Net && Net.active()) Net.send(p ? { t: "pin", x: p.x, y: p.y } : { t: "pin", clr: 1 });
+  }
+  function drawMapPin(ctx, mx, my, t) {
+    if (!mapPin) return;
+    if (Math.hypot(player.x - mapPin.x, player.y - mapPin.y) < 30) { mapPin = null; Ambience.sfx && Ambience.sfx("equip"); return; }
+    const bob = Math.round(Math.sin(t * 5) * 1.5);
+    const pinAt = (x, y, big) => {   // a red map pin: a round head on a short dark stem
+      const r = big ? 3 : 1;
+      ctx.fillStyle = "#140c16"; ctx.fillRect(x - r - 1, y - r * 2 - 4 - 1, r * 2 + 3, r * 2 + 3); ctx.fillRect(x, y - 4, 1, 4);
+      ctx.fillStyle = "#e8403a"; ctx.fillRect(x - r, y - r * 2 - 4, r * 2 + 1, r * 2 + 1); ctx.fillStyle = "#ffb0a0"; ctx.fillRect(x - r, y - r * 2 - 4, 1, 1);
+      ctx.fillStyle = "#e8e0d0"; ctx.fillRect(x, y - 3, 1, 3);
+    };
+    pinAt(mx + Math.round(mapPin.x / World.MS / 2), my + Math.round(mapPin.y / World.MS / 2), false);
+    const sx = Math.round(mapPin.x - cam.fx), sy = Math.round(mapPin.y - cam.fy);
+    if (sx > 6 && sx < VW - 6 && sy > 14 && sy < VH - 6) {
+      ctx.globalAlpha = 0.35; ctx.fillStyle = "#140c16"; ctx.fillRect(sx - 3, sy - 1, 7, 2); ctx.globalAlpha = 1;
+      pinAt(sx, sy + bob - 2, true);
+      return;
+    }
+    const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx), m = 14, tx = K.clamp(sx, m, VW - m), ty = K.clamp(sy, m + 8, VH - m);
+    ctx.save(); ctx.translate(Math.round(tx), Math.round(ty)); ctx.rotate(a);
+    ctx.fillStyle = "#140c16"; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -6); ctx.lineTo(-4, 6); ctx.fill();
+    ctx.fillStyle = Math.floor(t * 3) % 2 ? "#ff6a5a" : "#e8403a"; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -4); ctx.lineTo(-3, 4); ctx.fill(); ctx.restore();
+    pinAt(Math.round(tx - Math.cos(a) * 10), Math.round(ty - Math.sin(a) * 10) + 5, false);
+  }
   function drawHUD(ctx, t) {
     drawHearts(ctx);
     // minimap
-    const mm = World.minimap, mw = Math.round(mm.width / 2), mh = Math.round(mm.height / 2);
-    const mx = VW - mw - 8, my = TOUCH ? 46 : VH - mh - 8;
+    const mm = World.minimap, { x: mx, y: my, w: mw, h: mh } = mmRect();
     ctx.fillStyle = "#1a1220"; ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
     ctx.fillStyle = "#c08a3e"; ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
     ctx.fillStyle = "#1a1220"; ctx.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
@@ -1721,6 +1756,7 @@
       ctx.fillStyle = "#e04040";
       ctx.fillRect(mx + Math.round(player.x / World.MS / 2), my + Math.round(player.y / World.MS / 2), 1, 1);
     }
+    drawMapPin(ctx, mx, my, t);
     // corner rivets
     ctx.fillStyle = "#ffd27a";
     for (const [cx, cy] of [[mx - 2, my - 2], [mx + mw + 1, my - 2], [mx - 2, my + mh + 1], [mx + mw + 1, my + mh + 1]]) ctx.fillRect(cx, cy, 1, 1);
