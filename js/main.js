@@ -407,26 +407,18 @@
   const globe = { open: false, zone: 0, sel: 0, rot: 0, pins: [], tex: null, can: null };
   function openGlobe() {
     if (window.Secret) Secret.reveal();
-    // open on the furthest zone you've reached
-    globe.zone = Math.max(0, Level.ZONES.reduce((b, z, i) => (z.levels.some((n) => Level.unlocked.has(n)) ? i : b), 0));
-    globe.open = true; const z = Level.ZONES[globe.zone], un = z.levels.filter((n) => Level.unlocked.has(n));
-    globe.sel = Math.max(0, z.levels.indexOf(un[un.length - 1] || z.levels[0])); globe.t0 = time;
-    Ambience.sfx && Ambience.sfx("portal");
+    globe.open = true; globe.t0 = time; WorldMap.show(time);
   }
   function globeKey(code) {
-    const z = Level.ZONES[globe.zone], n = Math.max(1, z.levels.length);
-    if (code === "Escape" || code === "KeyQ") globe.open = false;
-    else if (code === "ArrowLeft" || code === "KeyA" || code === "ArrowUp" || code === "KeyW") globe.sel = (globe.sel + n - 1) % n;
-    else if (code === "ArrowRight" || code === "KeyD" || code === "ArrowDown" || code === "KeyS" || code === "KeyR") globe.sel = (globe.sel + 1) % n;
-    else if (code === "KeyE" || code === "Enter" || code === "KeyJ" || code === "Space") travel();
-    else if (code === "Tab") { globe.zone = (globe.zone + 1) % Level.ZONES.length; globe.sel = 0; }
+    const r = WorldMap.key(code);
+    if (!WorldMap.open) globe.open = false;
+    if (r && r.travel) travel(r.travel);
   }
-  function travel() {
-    const z = Level.ZONES[globe.zone], name = z.levels[globe.sel];
+  function travel(name) {
     if (!name || !Level.unlocked.has(name)) { Ambience.sfx && Ambience.sfx("guard"); return; }
-    globe.open = false; Level.dest = name;
-    // a real choice to make (more than five weapons, more than one suit, or items to pack)? prepare first
-    if (Combat.unlocked.size > Combat.LOADOUT_MAX || Gear.state().armors.length >= 2 || Gear.units() >= 2) { openLoadout(name); return; }
+    globe.open = false; WorldMap.close(); Level.dest = name;
+    // a real choice to make (more than five weapons, more than one suit, items to pack, a companion)? prepare first
+    if (Combat.unlocked.size > Combat.LOADOUT_MAX || Gear.state().armors.length >= 2 || Gear.units() >= 2 || (window.Companions && Companions.available().length)) { openLoadout(name); return; }
     Gear.packTidy(true);
     Ambience.sfx && Ambience.sfx("portal"); openGate(name);
   }
@@ -795,87 +787,8 @@
   }
   let hudTmpC = null, hudTmpX = null;
   const hudTmp = () => { if (!hudTmpC) [hudTmpC, hudTmpX] = K.canvas(16, 16); hudTmpX.clearRect(0, 0, 16, 16); return hudTmpX; };
-  function globeTap(e) {
-    const gx = (e.clientX * (screen.width / innerWidth)) / SCALE, gy = (e.clientY * (screen.height / innerHeight)) / SCALE;
-    for (const p of globe.pins) if (Math.abs(gx - p.x) < p.w && Math.abs(gy - p.y) < p.h) { if (p.close) { globe.open = false; return; } if (globe.sel === p.i) travel(); else globe.sel = p.i; return; }
-  }
-  function globeTexture() {
-    if (globe.tex) return globe.tex;
-    const TW = 256, TH = 128, d = new Uint8ClampedArray(TW * TH * 3), Z = Level.ZONES;
-    for (let v = 0; v < TH; v++) for (let u = 0; u < TW; u++) {
-      const lon = (u / TW) * Math.PI * 2, lat = (0.5 - v / TH) * Math.PI, px = Math.cos(lat) * Math.sin(lon), py = Math.sin(lat), pz = Math.cos(lat) * Math.cos(lon);
-      let h = K.fbm(px * 1.6 + 5, py * 1.6 + pz * 0.7, 4) * 0.55 + K.fbm(pz * 1.6 + 9, py * 1.6 - px * 0.7, 4) * 0.45 - 0.08;
-      let col, volc = 0;
-      for (const [zi, z] of Z.entries()) { const zx = Math.cos(z.lat) * Math.sin(z.lon), zy = Math.sin(z.lat), zz = Math.cos(z.lat) * Math.cos(z.lon), dd = Math.acos(Math.max(-1, Math.min(1, px * zx + py * zy + pz * zz))); if (dd < 0.32) h = Math.max(h, 0.62 - dd * 0.4 + (K.noise(u * 0.2, v * 0.2) - 0.5) * 0.1); if (zi === 0 && dd < 0.12) volc = 1 - dd / 0.12; }
-      if (h < 0.5) { const sh = Math.max(0, (h - 0.38) / 0.12); col = [18 + sh * 30, 52 + sh * 80, 102 + sh * 60]; }
-      else if (h < 0.53) col = [226, 198, 136];
-      else if (h < 0.62) col = [72, 150, 70];
-      else if (h < 0.7) col = [42, 104, 52];
-      else col = [104, 96, 92];
-      if (volc > 0.45) col = volc > 0.85 ? [255, 150, 60] : volc > 0.7 ? [70, 40, 46] : [48, 36, 44];
-      if (Math.abs(lat) > 1.25) col = [230, 236, 244];
-      d.set(col, (v * TW + u) * 3);
-    }
-    globe.tex = { d, TW, TH }; return globe.tex;
-  }
-  function drawGlobe(t) {
-    const u = SCALE, TX = globeTexture(), Z = Level.ZONES, z = Z[globe.zone];
-    const pw = Math.min(VW - 16, 380), ph = Math.min(VH - 16, 210), px0 = Math.round((VW - pw) / 2), py0 = Math.round((VH - ph) / 2);
-    const R0 = Math.min(70, Math.floor(ph / 2) - 18), gcx = px0 + 18 + R0, gcy = py0 + ph / 2 + 4;
-    if (!globe.can || globe.can.width !== pw) [globe.can, globe.cx] = K.canvas(pw, ph);
-    const gx = globe.cx, img = gx.createImageData(pw, ph), o = img.data;
-    // panel: dark koa with a gold rim
-    for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const i = (y * pw + x) * 4, edge = x < 2 || y < 2 || x >= pw - 2 || y >= ph - 2, rim = x < 3 || y < 3 || x >= pw - 3 || y >= ph - 3; const c = edge ? [26, 18, 32] : rim ? [192, 138, 62] : [34, 24, 38]; o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; o[i + 3] = 240; }
-    // the globe turns toward the chosen land
-    const pinsAt = (k, n) => ({ lon: z.lon + (k - (n - 1) / 2) * 0.14, lat: z.lat + (k % 2 ? 0.07 : -0.05) });
-    const target = z.levels.length ? pinsAt(globe.sel, z.levels.length).lon : z.lon;
-    globe.rot += Math.atan2(Math.sin(target - globe.rot), Math.cos(target - globe.rot)) * 0.08 + 0.0006;
-    const lx = -0.5, ly = -0.55, lz = 0.67, lc = gcx - px0, lcy = gcy - py0;
-    for (let y = -R0 - 3; y <= R0 + 3; y++) for (let x = -R0 - 3; x <= R0 + 3; x++) {
-      const r = Math.hypot(x + 0.5, y + 0.5) / R0, i = ((lcy + y) * pw + lc + x) * 4;
-      if (r > 1) { if (r < 1.06) { const a = (1.06 - r) / 0.06; o[i] = o[i] * (1 - a) + 90 * a; o[i + 1] = o[i + 1] * (1 - a) + 200 * a; o[i + 2] = o[i + 2] * (1 - a) + 230 * a; } continue; }
-      const nx = (x + 0.5) / R0, ny = (y + 0.5) / R0, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-      const lat = Math.asin(-ny), lon = Math.atan2(nx, nz) + globe.rot, tu = ((((lon / (Math.PI * 2)) % 1) + 1) % 1) * TX.TW | 0, tv = Math.min(TX.TH - 1, ((0.5 - lat / Math.PI) * TX.TH) | 0), j = (tv * TX.TW + tu) * 3;
-      const lit = Math.max(0, nx * lx + ny * ly + nz * lz), band = lit + PAL.bayer(x, y) * 0.12, sh = band > 0.55 ? 1.05 : band > 0.3 ? 0.85 : band > 0.1 ? 0.6 : 0.38;
-      let c0 = TX.d[j] * sh, c1 = TX.d[j + 1] * sh, c2 = TX.d[j + 2] * sh;
-      if (TX.d[j] === 255 && Math.sin(t * 4) > 0) { c0 = 255; c1 = 200; c2 = 120; }       // the volcano's glow
-      if (r > 0.9) { const a = (r - 0.9) / 0.1 * 0.5; c0 += (90 - c0) * a; c1 += (200 - c1) * a; c2 += (230 - c2) * a; }
-      o[i] = c0; o[i + 1] = c1; o[i + 2] = c2; o[i + 3] = 255;
-    }
-    gx.putImageData(img, 0, 0);
-    // pins for the levels of this zone (on the side facing you)
-    globe.pins = [];
-    z.levels.forEach((name, k) => {
-      const p = pinsAt(k, z.levels.length), rel = p.lon - globe.rot;
-      if (Math.cos(rel) * Math.cos(p.lat) < 0.05) return;
-      const x = Math.round(lc + R0 * Math.cos(p.lat) * Math.sin(rel)), y = Math.round(lcy - R0 * Math.sin(p.lat)), on = Level.unlocked.has(name), sel = k === globe.sel;
-      gx.fillStyle = "#140c16"; gx.fillRect(x - 3, y - 9, 7, 9); gx.fillStyle = on ? (sel && Math.sin(t * 8) > 0 ? "#ffffff" : "#ffd27a") : "#6a5a6a"; gx.fillRect(x - 2, y - 8, 5, 5); gx.fillRect(x, y - 3, 1, 3);
-      globe.pins.push({ x: px0 + x, y: py0 + y - 5, w: 8, h: 8, i: k });
-    });
-    sctx.imageSmoothingEnabled = false;
-    sctx.drawImage(globe.can, px0 * u, py0 * u, pw * u, ph * u);
-    // the list of lands
-    const lx0 = gcx + R0 + 16, tw = px0 + pw - lx0 - 8;
-    sctx.textAlign = "left"; sctx.textBaseline = "top";
-    sctx.font = `${10 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#ffe08a"; sctx.fillText(`ZONE ${globe.zone + 1}`, lx0 * u, (py0 + 10) * u);
-    sctx.font = `${7 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#fff6dc"; sctx.fillText(z.name, lx0 * u, (py0 + 24) * u);
-    z.levels.forEach((name, k) => {
-      const y = py0 + 42 + k * 30, on = Level.unlocked.has(name), sel = k === globe.sel, D = Level.DEFS[name];
-      sctx.fillStyle = sel ? "rgba(255,210,122,0.18)" : "rgba(0,0,0,0.2)"; sctx.fillRect((lx0 - 4) * u, (y - 3) * u, tw * u, 26 * u);
-      if (sel) { sctx.fillStyle = "#ffd27a"; sctx.fillRect((lx0 - 4) * u, (y - 3) * u, 2 * u, 26 * u); }
-      sctx.font = `${8 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = on ? (sel ? "#ffffff" : "#fff6dc") : "#7a6a78";
-      sctx.fillText(`${k + 1}  ${on ? D.title : "? ? ?"}`, lx0 * u, y * u);
-      sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = on ? "#c8b890" : "#5a4a58";
-      sctx.fillText(on ? D.sub : "Clear the land before it to reveal it", (lx0 + 9) * u, (y + 11) * u);
-      globe.pins.push({ x: lx0 - 4 + tw / 2, y: y + 10, w: tw / 2, h: 13, i: k });
-    });
-    if (!z.levels.length) { sctx.font = `${7 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#7a6a78"; sctx.fillText("Not yet... the sun has not reached it.", lx0 * u, (py0 + 44) * u); }
-    sctx.font = `${6 * u}px 'Pixelify Sans', monospace`; sctx.fillStyle = "#c8b890";
-    sctx.fillText(TOUCH ? "Tap a land to choose, tap again to travel" : "W/S choose   E travel   Tab other zones   Esc close", (px0 + 10) * u, (py0 + ph - 12) * u);
-    // a close box for touch
-    sctx.fillStyle = "#c08a3e"; sctx.fillRect((px0 + pw - 16) * u, (py0 + 5) * u, 11 * u, 11 * u); sctx.fillStyle = "#1a1220"; sctx.font = `${8 * u}px 'Pixelify Sans', monospace`; sctx.fillText("x", (px0 + pw - 13) * u, (py0 + 5) * u);
-    globe.pins.push({ x: px0 + pw - 10, y: py0 + 10, w: 8, h: 8, close: true });
-  }
+  function globeTap(e) { const r = WorldMap.tap(e.clientX / SCALE, e.clientY / SCALE); if (!WorldMap.open) globe.open = false; if (r && r.travel) travel(r.travel); }
+  function drawGlobe(t) { WorldMap.draw(sctx, VW, VH, SCALE, t); }
 
   // Catching your breath: out of the fight (nothing has hurt you for six seconds, no creature near you is on
   // the hunt, no arena is sealed) you mend half a heart every 1.5s. A fight is still won or lost on its own,
@@ -2230,7 +2143,7 @@
     openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest),
     grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
-    fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n),
+    fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n), openGlobe: () => openGlobe(),
   };
   let DEFAULT_WEAPONS = [], playT = 0, saveT = 0, slot = 0;
   const placeName = () => scene === "level" ? (Level.cur.name === "sanctum" ? "Sun Gate Sanctum" : Level.cur.def.title.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())) : scene === "cave" ? "Ana ʻŌlino, the Sea Cave" : scene === "dojo" ? "Hale Koa" : "The Sunward Shore";
