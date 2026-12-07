@@ -65,6 +65,33 @@
     }
   }
 
+  // ---- letting go of finished sounds
+  // Every sound is a little chain of nodes (sources, filters, envelopes, a panner) plugged into a shared bus.
+  // When its sources finish, Chrome drops the chain by itself; Safari (WebKit) leaves it plugged in, and the
+  // bus goes on pulling every chain it has ever been given, each render quantum, for good. The audio work
+  // then grows the whole time you play (measured: 7% of the audio thread at the start of a fight, 24% six
+  // minutes on, still climbing) until Safari's audio thread, which has only 2.7ms per quantum, can't keep up
+  // and the sound breaks up and cuts in and out, worst in the busiest moments. So the game unplugs each sound
+  // itself: the nodes built together (one sound, or one frame's worth) form a group, and once every source in
+  // it has ended (and a moment more for the tails) the whole group is disconnected.
+  let keep = 0, pend = null;
+  const Rel = (Amb._rel = { groups: 0, open: 0, freed: 0 });   // (for measuring)
+  function track(n) {
+    if (keep) return;
+    if (!pend) { pend = { nodes: [], srcs: 0, ended: 0, done: false }; Rel.groups++; Rel.open++; const g = pend; queueMicrotask(() => { if (pend === g) pend = null; settle(g, 0); }); }
+    const g = pend; g.nodes.push(n);
+    if (n.start) { g.srcs++; n.addEventListener("ended", () => { g.ended++; settle(g, 1500); }, { once: true }); }
+  }
+  function settle(g, wait) {
+    if (g.done || pend === g) return;
+    if (g.srcs && g.ended < g.srcs) { if (!g.cap) g.cap = setTimeout(() => free(g), 90000); return; }   // (a source never started: let go after a while anyway)
+    g.done = true; setTimeout(() => free(g), g.srcs ? wait : 8000);
+  }
+  function free(g) {
+    if (g.freed) return; g.freed = true; clearTimeout(g.cap); Rel.open--; Rel.freed += g.nodes.length;
+    for (const n of g.nodes) { try { n.disconnect(); } catch (e) {} }
+    g.nodes.length = 0;
+  }
   Amb.start = function () {
     if (Amb.started) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -74,11 +101,13 @@
     const touch = window.TouchPad && TouchPad.enabled;
     try { ac = new AC({ latencyHint: touch ? "playback" : 0.16 }); } catch (e) { ac = new AC(); }   // a deeper buffer rides out stalls
     Amb.started = true;
-    // every node a sound builds is counted (see the budget in Amb.sfx)
-    for (const m of ["createGain", "createBiquadFilter", "createBufferSource", "createOscillator", "createStereoPanner", "createWaveShaper", "createDelay"]) { const f = ac[m] && ac[m].bind(ac); if (f) ac[m] = (...a) => { Amb._made(); return f(...a); }; }
+    // every node a sound builds is counted (see the budget in Amb.sfx), and let go of once it has played
+    for (const m of ["createGain", "createBiquadFilter", "createBufferSource", "createOscillator", "createStereoPanner", "createWaveShaper", "createDelay"]) { const f = ac[m] && ac[m].bind(ac); if (f) ac[m] = (...a) => { Amb._made(); const n = f(...a); track(n); return n; }; }
+    keep++;          // (all that Amb.start builds is the standing graph: the ambience beds and the reverb; it stays)
     master = gain(0);
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 4; lim.ratio.value = 6; lim.attack.value = 0.003; lim.release.value = 0.12;   // (gentler: a hard, slow limiter ducked everything after a big hit)
     master.connect(lim); lim.connect(ac.destination);
+    Amb._lim = lim;   // (for measuring)
     set(master.gain, Amb.muted ? 0 : 0.7 * Amb.volume, 0.08);
     // small outdoor "space" for the birds
     const amv = verb(1.5, 3200); wet = gain(0.25); wet.connect(amv.inp); amv.out.connect(master);
@@ -119,6 +148,7 @@
     const hf = filt("lowpass", 240, 0.7); humG.connect(hf); hf.connect(master); hf.connect(wet);
     for (const [g, outs] of [[windG, [master]], [rustleG, [master]], [surfG, [master]], [washG, [master]], [riverG, [master]], [bugG, [master]], [droneG, [master, wet]], [lapG, [master, wet]], [cicG, [master]], [rumbleG, [master, wet]], [humG, [hf]]]) layer(g, outs);
     nextBird = ac.currentTime + 1.5;
+    keep--;
     loadLeaves(); loadThunder();
   };
   Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" || sc === "volcano_tubes" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
@@ -186,10 +216,13 @@
   let sfxBus, comp, sfxWet, skySend, white = null, pinkB = null, brownB = null, crunchCurve = null;
   function bus() {
     if (sfxBus) return sfxBus;
+    keep++; try { return buildBus(); } finally { keep--; }
+  }
+  function buildBus() {
     comp = ac.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.18;
     const makeup = ac.createGain(); makeup.gain.value = 1.1;
-    sfxBus = ac.createGain(); sfxBus.connect(comp); comp.connect(makeup); makeup.connect(master);
+    sfxBus = ac.createGain(); sfxBus.connect(comp); comp.connect(makeup); makeup.connect(master); Amb._comp = comp;
     const ir0 = (secs, decay) => { const b = ac.createBuffer(2, ac.sampleRate * secs, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { lp = lp * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = lp * Math.pow(1 - i / d.length, decay); } } return b; };
     void ir0;
     // one shared room for the blows, and a longer, airier space for the sky (celestial) sends
@@ -530,11 +563,12 @@
   const lastKind = {}, live = [];
   let made = 0, liveNodes = 0;
   const BUDGET = 760, KEEP = { hurt: 1, hit: 1, crit: 1, boom: 1, heal: 1, pickup: 1 };
+  const ST = (Amb._stats = { calls: 0, dup: 0, budget: 0, pre: 0, live: 0, liveKinds: {}, dropKinds: {}, evicted: 0, renders: 0, renderMs: 0 });   // (for measuring)
   const allow = (kind, cheap) => {
-    const now = ac.currentTime;
-    if (lastKind[kind] !== undefined && now - lastKind[kind] < 0.03) return false;
+    const now = ac.currentTime; ST.calls++;
+    if (lastKind[kind] !== undefined && now - lastKind[kind] < 0.03) { ST.dup++; return false; }
     while (live.length && live[0][0] < now) liveNodes -= live.shift()[1];
-    if (liveNodes > (KEEP[kind] || cheap ? BUDGET * 1.5 : BUDGET)) return false;     // a pre-rendered sound costs next to nothing
+    if (liveNodes > (KEEP[kind] || cheap ? BUDGET * 1.5 : BUDGET)) { ST.budget++; ST.dropKinds[kind] = (ST.dropKinds[kind] || 0) + 1; return false; }     // a pre-rendered sound costs next to nothing
     lastKind[kind] = now; return true;
   };
   Amb.load = () => liveNodes;
@@ -575,7 +609,7 @@
   function evict() {
     if (preBytes <= PRE_MAX) return;
     const now = ac.currentTime, list = [...PRE.values()].filter((P) => P.vars.length && now - P.used > 20).sort((a, b) => a.used - b.used);
-    for (const P of list) { for (const v of P.vars) preBytes -= v.bytes; P.vars = []; if (preBytes <= PRE_MAX * 0.8) break; }
+    for (const P of list) { for (const v of P.vars) preBytes -= v.bytes; P.vars = []; ST.evicted++; if (preBytes <= PRE_MAX * 0.8) break; }
   }
   function renderSfx(kind, el, secs) {
     const sr = ac.sampleRate, oc = new OAC(4, Math.ceil(sr * secs), sr), dst = oc.destination;
@@ -625,10 +659,12 @@
     // scheduled a little ahead, so a sound built during a busy frame still starts whole (its attack not
     // already in the past by the time the audio thread sees it)
     const t = ac.currentTime + 0.025, m0 = made;
+    if (ready) ST.pre++; else { ST.live++; ST.liveKinds[kind] = (ST.liveKinds[kind] || 0) + 1; }
     try { if (ready) playPre(P, t); else play(kind, t, rnd(0.92, 1.08), el); } finally { const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); } }
   };
   // (for checking a sound by ear and by number: renders one take offline and reports its loudness)
   Amb._probe = function (kind) { if (!ac) return Promise.resolve(null); bus(); return renderSfx(kind, "steel", 4).then((r) => { if (!r || r === "long") return r; let pk = 0, ss = 0, n = 0; for (const b of [r.dry]) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; ss += v * v; n++; } } return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / n).toFixed(4), dur: +r.dry.duration.toFixed(2) }; }); };
+  Amb._preFails = () => [...PRE.values()].filter((P) => P.fails || (!P.vars.length && !P.busy)).map((P) => P.key + ":" + P.fails);   // (for measuring)
   Amb._pre = () => ({ kinds: [...PRE.values()].filter((P) => P.vars.length).length, bytes: preBytes, queue: preQ.length });
   function play(kind, t, r, el) {
     switch (kind) {
