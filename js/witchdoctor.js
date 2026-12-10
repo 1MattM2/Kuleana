@@ -119,11 +119,11 @@
       if (Cine.CAST && !Cine.CAST.anaana) Cine.CAST.anaana = { name: "ʻAnāʻanā", col: "#a888ff" };
       const L = Level.cur, wd = L && L.enemies.find((q) => q.type === "anaana" && !q.dead); const wx = wd ? wd.x : 25 * T, wy = wd ? wd.y : 66 * T;
       await c.bars(true); await c.pan(wx, wy - 30, 1);
-      await c.say("anaana", "No... no, the altar... I can make another. Give me time. Master, I kept your heart burning all these years!", { shout: true });
+      await c.say("anaana", "No... no, the altar... I can make another, give me time. Master, I kept your heart burning all these years!", { shout: true });
       c.sfx("thunder"); c.shake(0.6);
       const ku = c.actor("ku", { id: "ku", x: wx, y: wy - 20, h: 150, alpha: 0, form: 0.1, draw: (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha }) });
       for (let k = 0; k <= 20; k++) { ku.alpha = k / 20 * 0.85; await c.wait(0.05); }
-      await c.say("ku", "You kept it burning for yourself, little priest. You fed on what should have fed me.");
+      await c.say("ku", "You kept it burning for yourself, little priest. You ate what was meant for me.");
       await c.say("anaana", "I... I only...");
       await c.say("ku", "Come here.");
       c.sfx("fire"); c.flash("120,20,60", 0.7);

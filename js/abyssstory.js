@@ -132,29 +132,29 @@
     const fx = 9 * T, fy = 7 * T; c.hero(6.5 * T, 6.5 * T, "front"); await c.bars(true); await c.fade(1, 0); await c.pan(fx, fy, 0);
     for (const w of PEOPLE) c.actor(w, { who: w, x: LANDING[w][0] * T, y: LANDING[w][1] * T, dir: "front" });
     await c.fade(0, 2);
-    await c.say("narrator", "At the bottom of the fall there is a fire, and around it, alive, everyone.");
+    await c.say("narrator", "At the bottom of the fall there's a fire. Around it, alive, all of them.");
     c.emote("medic", "tear", 2); await c.say("medic", "You came down. Of course you came down.");
-    await c.say("vendor", "Down here a whole day, and the only one who comes looking is the one who was off fighting the mountain.");
-    c.emote("vendor", "anger", 1.6); await c.say("vendor", "Tell them, Pono. Tell them who opened the gate.");
+    await c.say("vendor", "A whole day down here, and the only one who comes looking is the one who was off fighting a mountain.");
+    c.emote("vendor", "anger", 1.6); await c.say("vendor", "Go on, Pono. Tell them who opened the gate.");
     c.emote("builder", "...", 2); await c.say("builder", "...It was me.");
-    await c.say("builder", "A man came to the jungle's edge at night. Hooded. He said he could help me mend what was broken. The gate. The hall. Everything we lost.");
-    await c.say("builder", "All he wanted was to be let through the keeper's ward once. One night. I thought... what's one night, against all of it?");
-    await c.say("builder", "He had a fishhook at his throat. I should have known it from the stories.");
-    await c.say("smith", "We all wanted it mended, Pono. You were just the one he asked.");
+    await c.say("builder", "A man came to the edge of the jungle one night. Hood up. Said he could help me fix what was broken. The gate. The hall. Everything.");
+    await c.say("builder", "All he wanted was through the keeper's ward. Once. One night. And I thought, what's one night?");
+    await c.say("builder", "He wore a fishhook at his throat. I've heard the stories my whole life. I should have known.");
+    await c.say("smith", "We all wanted it fixed, Pono. He just asked you first.");
     await c.say("vendor", "Don't. Don't make it easy for him.");
-    await c.say("chief", "Enough. Both of you. Sit.");
-    await c.say("chief", "There is something every chief of Kuleana is told, and never tells. I'll tell it now, because it's ours to carry now.");
-    await c.say("chief", "The first people who came to this island found this place already here. A seal of the old ones, deep in the earth, and something bound under it, burning.");
-    await c.say("chief", "They built the village on top of it. On purpose. A keeper at the gate, and a people living over the seal, so that someone would always be here to remember what it held.");
-    await c.say("chief", "That is what kuleana means. Not a place. A responsibility. We were the lid.");
-    await c.say("chief", "And when Kahu Lā gave himself to the fire, the lid broke.");
+    await c.say("chief", "Enough. Both of you. Sit down.");
+    await c.say("chief", "Every chief of Kuleana is told one thing that never gets repeated. I'm going to repeat it.");
+    await c.say("chief", "When the first people landed on this island, this was already here. A seal the old ones made, deep in the ground, and something under it, burning.");
+    await c.say("chief", "They built the village right on top of it. On purpose. A keeper at the gate, and people living over the seal, so somebody would always remember what was underneath.");
+    await c.say("chief", "That's what kuleana means. Not the island. The job. We were the lid.");
+    await c.say("chief", "And when Kahu Lā went into the fire, the lid cracked.");
     c.emote("hero", "!", 1.2); await c.wait(0.8);
-    await c.say("warrior", "Then we go and put it back. Kawika, you've got eyes. Come with me. We scout ahead and call back what we find.");
-    await c.say("explorer", "My plates are wet and my camera's in pieces. Fine. Let's go.");
+    await c.say("warrior", "Then we go put it back. Kawika, you've got eyes. With me. We scout ahead and shout back what we find.");
+    await c.say("explorer", "My plates are soaked and my camera's in pieces. Sure. Let's go.");
     c.do(() => set("scoutsOut"));
     await c.walk("warrior", 16 * T, 10 * T, 70); c.walk("explorer", 16 * T, 8 * T, 70); await c.wait(0.6);
     c.remove("warrior"); c.remove("explorer");
-    await c.say("chief", "The rest of us stay by the fire. Go carefully, little one. Watch the dark.");
+    await c.say("chief", "The rest of us keep the fire going. Go carefully, little one. Watch the dark.");
     for (const w of PEOPLE) c.remove(w);
     await c.release(0.8); await c.bars(false);
   };
@@ -167,15 +167,15 @@
     if (f && !f.gone) { await c.say("narrator", "You turn to say something to " + (NAMES[f.who] || "your friend") + ". The corridor behind you is empty."); c.do(() => { f.gone = true; f.dead = true; }); c.emote("hero", "?", 1.4); await c.wait(1); }
     const maui = c.actor("maui", { id: "maui", x: cx + 4, y: cy - 30, h: 64, alpha: 0, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }), glow: 0 });
     for (let k = 0; k <= 20; k++) { maui.alpha = k / 20; await c.wait(0.05); }
-    await c.say("maui", "There you are. Do you like my house? It's older than yours.");
-    await c.say("maui", "No hood this time. You've earned my face.");
+    await c.say("maui", "There you are. Like my house? It's older than yours.");
+    await c.say("maui", "No hood this time. You've earned the face.");
     c.emote("hero", "!", 1.2);
-    await c.say("maui", "Yes, the hook gives it away. Pono worked it out too late, poor man. He wanted so badly to fix things.");
-    await c.say("maui", "I fished your islands out of the sea. I snared the sun so your grandmothers' kapa could dry. And your people stopped singing my name.");
-    await c.say("maui", "Kū remembers names. Kū promised me the old order: gods honoured, mortals afraid. All I had to do was gather him his pieces.");
-    await c.say("maui", "And your people? They'll make a fine audience. I've given them the best seats.");
+    await c.say("maui", "Yes, the hook. Pono worked it out too late, poor man. He wanted so badly to fix things.");
+    await c.say("maui", "I pulled your islands up out of the sea. I snared the sun so your grandmothers' kapa would dry. And then your people stopped singing my name.");
+    await c.say("maui", "Kū remembers names. He promised me the old way back. Gods honoured, people afraid. All I had to do was find him his pieces.");
+    await c.say("maui", "And your people? They're my audience. I've given them the best seats.");
     c.do(() => { maui.glow = 1; }); c.sfx("chant");
-    await c.say("maui", "There's a mirror at the end of this maze. Go and meet yourself.");
+    await c.say("maui", "There's a mirror at the end of this maze. Go and say hello to yourself.");
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; await c.wait(0.04); }
     c.remove("maui"); await c.release(0.6); await c.bars(false);
   };
@@ -250,9 +250,9 @@
   } };
   S.trapOffer = async (c) => {
     const ox2 = 40.5 * T, oy2 = 53.6 * T; await c.bars(true); await c.pan(ox2, oy2 - 20, 1);
-    await c.say("oldman", "Ah. Another one, walking down into the dark with the whole world on their back.");
-    await c.say("oldman", "Look at you. And what's that on your back? Weapons made of the sky itself. Starlight in your hands, down here in the dark.");
-    await c.say("oldman", "They're too bright for a place like this, child. They draw things. Let an old man carry them a while. I'll keep them safe. I promise.");
+    await c.say("oldman", "Ah. Another one. Walking down into the dark with the whole world on their back.");
+    await c.say("oldman", "Look at you. And what's that you're carrying? Weapons made out of the sky. Starlight, all the way down here.");
+    await c.say("oldman", "Too bright for a place like this, child. Bright things get noticed. Let an old man hold them a while. I'll look after them. I promise.");
     await c.release(0.6); await c.bars(false);
   };
   S.trapStop = async (c) => {
@@ -263,14 +263,14 @@
     await c.say("oldman", "No, no. Don't walk away from me.", { shout: true });
     c.do(() => { const P = G().player, a = Math.atan2(oy2 - P.y, ox2 - P.x); P.x = ox2 - Math.cos(a) * 40; P.y = oy2 - Math.sin(a) * 30; });
     await c.pan(ox2, oy2 - 20, 0.6);
-    await c.say("oldman", "You already knew, didn't you. The moment you saw me. An old man alone at the bottom of the world, smiling.");
-    await c.say("oldman", "You knew, and you thought knowing would be enough.");
-    await c.say("oldman", "It never is.");
+    await c.say("oldman", "You knew, didn't you. The minute you saw me. An old man on his own at the bottom of the world, smiling.");
+    await c.say("oldman", "You knew, and you still came closer.");
+    await c.say("oldman", "They always come closer.");
     await S.trapTake(c, true);
   };
   S.trapTake = async (c, chained) => {
     const ox2 = 40.5 * T, oy2 = 53.6 * T;
-    if (!chained) { await c.bars(true); await c.pan(ox2, oy2 - 20, 0.6); await c.say("oldman", "Good. Good. There... isn't that lighter?"); }
+    if (!chained) { await c.bars(true); await c.pan(ox2, oy2 - 20, 0.6); await c.say("oldman", "Good. Good. There. Isn't that lighter?"); }
     // the spell: everything you carry pulled out of your hands and into his
     c.sfx("chant"); c.shake(0.4);
     const pull = c.fx((ctx, ox, oy, t, gl, age) => { const P = G().player; for (let k = 0; k < 8; k++) { const u = Math.min(1, Math.max(0, age * 0.8 - k * 0.08)); if (u <= 0 || u >= 1) continue; const x = P.x + (ox2 - P.x) * u, y = P.y - 14 + (oy2 - 20 - P.y + 14) * u - Math.sin(u * Math.PI) * 30; ctx.fillStyle = ["#c8c0b0", "#f2b45e", "#ff8a3a", "#5ab8ff", "#a8c4ff", "#ff5a6a", "#d8c49a", "#7ad860"][k]; ctx.fillRect(Math.round(x - ox) - 3, Math.round(y - oy) - 1, 7, 2); } });
@@ -278,16 +278,16 @@
     // he straightens; the old man's shape runs off him like water, and it's Māui
     c.flash("90,232,255", 0.8); c.shake(0.6);
     const maui = c.actor("maui", { id: "maui", x: ox2, y: oy2, h: 64, alpha: 1, glow: 1, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }) });
-    await c.say("maui", "Thank you. Truly. You can't imagine how tiresome it is to take things from someone who's holding on.");
-    await c.say("maui", "Oh, keep the rest. Your little spears, your cloth, your charms and berries. I want a show, not a slaughter.");
+    await c.say("maui", "Thank you. Really. You've no idea how tedious it is, taking things from people who hold on.");
+    await c.say("maui", "Oh, keep the rest. The little spears, the cloth, the charms and berries. I want a show, not a slaughter.");
     if ((ex().stolen && ex().stolen.weapons.length) || true) {
       const star = c.fx((ctx, ox, oy, t, gl, age) => { const X = ox2 - ox + 14, Y = oy2 - oy - 44; if (age < 1.2) { for (let k = 0; k < 20; k++) { ctx.fillStyle = "#a8c4ff"; ctx.fillRect(Math.round(X - 10 + k), Math.round(Y + Math.sin(k + t * 4)), 1, 2); } } else for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + t; ctx.fillStyle = "#e8f0ff"; ctx.fillRect(Math.round(X + Math.cos(a) * 8) - 1, Math.round(Y + Math.sin(a) * 5) - 2, 3, 4); } });
-      await c.say("maui", "But these. Made of the sky's own shards. Let's see what's inside them.");
+      await c.say("maui", "But these. Made from the sky's own shards. Let's see what's in them.");
       c.sfx("glassBreak"); c.flash("200,220,255", 0.6); await c.wait(1.4);
-      await c.say("maui", "Shards, and pieces of shards. Not the one he's looking for. Still. Let's scatter them about. It'll give you something to play for.");
+      await c.say("maui", "Shards, and bits of shards. Not the one he wants. Still. I'll scatter them around. Gives you something to play for.");
       star();
     }
-    await c.say("maui", "Go on through. Your people are waiting. Everyone is so looking forward to this.");
+    await c.say("maui", "Go on through. Your people are waiting. Everyone's so excited.");
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; await c.wait(0.04); }
     c.remove("maui"); await c.release(0.6); await c.bars(false);
     c.do(() => G().banner("YOUR SKY-WEAPONS ARE BROKEN", "He left you the rest. He wants a show"));
@@ -297,16 +297,16 @@
     const maui = c.actor("maui", { id: "maui", x: 40 * T, y: 9 * T, h: 64, alpha: 1, glow: 0.5, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: 1, scale: 1.2 }) });
     await c.pan(10 * T, 26 * T, 1.4);
     c.emote("chief", "!", 1.2); c.emote("medic", "tear", 1.6);
-    await c.say("narrator", "In a nook in the arena wall, by a little fire, all of them. Makani, Kamaka, Lehua, Pono, the chiefess. Kawika and Kekoa, bruised. Alive.");
-    await c.say("smith", "Kid! He broke your sky-weapons, didn't he. Every piece of sky that falls out there, bring it to me. Three pieces and I'll hammer one back together.");
+    await c.say("narrator", "In a nook in the arena wall, around a small fire, all of them. Makani, Kamaka, Lehua, Pono, the chiefess. Kawika and Kekoa, bruised. Alive.");
+    await c.say("smith", "Kid! He broke your sky weapons, didn't he. Any piece of sky that falls out there, bring it to me. Three pieces and I'll beat one back together.");
     c.emote("warrior", "anger", 1.2);
     await c.say("warrior", "And we're not sitting in a hole watching. Kawika. Pono. Up.");
-    await c.say("builder", "I let him in. The least I can do is help throw him out.");
-    await c.say("explorer", "My camera's in pieces, but the flash still works. That'll do.");
+    await c.say("builder", "I let him in. I can help throw him out.");
+    await c.say("explorer", "Camera's wrecked, but the flash still works. That'll do.");
     await c.say("medic", "Go. I'll throw you what I've got from here. Don't make me come out there.");
     await c.pan(40 * T, 12 * T, 1.2);
-    await c.say("maui", "Oh, they want to play too! Wonderful. The more on the sand, the better the show.", { shout: true });
-    await c.say("maui", "Welcome, welcome, to the Arena of the Gods! Wave after wave of the worst things I could find under this island. Begin!", { shout: true });
+    await c.say("maui", "Oh, they want to play too! Wonderful. More on the sand, better the show.", { shout: true });
+    await c.say("maui", "Welcome, welcome, to the Arena of the Gods! Wave after wave of the worst things I could dig up under this island. Begin!", { shout: true });
     c.do(() => { maui.glow = 1; }); c.sfx("warcry");
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; await c.wait(0.03); }
     c.remove("maui"); await c.release(0.6); await c.bars(false);
@@ -326,11 +326,11 @@
   };
   S.rift = async (c) => {
     const cx = 40 * T, cy = 24 * T; await c.bars(true); await c.pan(cx, cy - 20, 1);
-    await c.say("maui", "Still standing? Then let's raise the stakes. Up there, where your chiefess sang the stars down, three guardians kept the fallen sky.");
+    await c.say("maui", "Still standing? Fine. Let's raise the stakes. Up where your chiefess sang the stars down, three guardians kept the fallen sky.");
     c.sfx("portal"); c.shake(0.6);
     const rift = c.fx((ctx, ox, oy, t, gl, age) => { const X = cx - ox, Y = cy - oy - 40, R = Math.min(1, age / 1.5) * 50; for (let k = 0; k < 200; k++) { const a = k / 200 * TAU, r = R * (0.3 + 0.7 * ((k * 37) % 100) / 100), sw = a + t * 2 + r * 0.05; ctx.fillStyle = k % 5 ? "#3a2a7a" : "#e8dcff"; ctx.fillRect(Math.round(X + Math.cos(sw) * r), Math.round(Y + Math.sin(sw) * r * 0.5), 2, 1); } ctx.fillStyle = "#06040e"; ctx.beginPath(); ctx.ellipse(Math.round(X), Math.round(Y), R * 0.35, R * 0.18, 0, 0, TAU); ctx.fill(); });
     await c.wait(1.6);
-    await c.say("maui", "The Titan of the orrery. The Nebula Nautilus. The thing with many mouths from the hall of tikis. Come down, all of you. Together.");
+    await c.say("maui", "The Titan of the orrery. The Nebula Nautilus. The many-mouthed thing from the hall of tikis. Come down, all of you. Together.");
     c.flash("200,180,255", 1); c.shake(1); await c.wait(1);
     rift(); await c.release(0.6); await c.bars(false);
   };
@@ -342,22 +342,22 @@
   S.plasmaForge = async (c) => {
     const sx = NOOK.smith[0] * T, sy = NOOK.smith[1] * T; c.hero(sx + 30, sy + 6, "side"); await c.bars(true); await c.pan(sx, sy - 20, 1);
     const sparks = () => c.fx((ctx, ox, oy) => { for (let k = 0; k < 12; k++) { const a = Math.random() * TAU; ctx.fillStyle = k % 2 ? "#ffffff" : "#c8d4ff"; ctx.fillRect(Math.round(sx - ox + Math.cos(a) * 10 * Math.random()), Math.round(sy - oy - 12 + Math.sin(a) * 8 * Math.random()), 1, 1); } });
-    await c.say("smith", "Six shards of night. Put them on the stone. All of them.");
+    await c.say("smith", "Six shards of night. Put them on the stone. All six.");
     const left = stillBroken();
     if (left.length) {
-      await c.say("smith", "But first, what's yours. A smith finishes the old work before he starts anything new.");
+      await c.say("smith", "But yours first. You finish the old job before you start a new one.");
       for (const w of left) { const W2 = Combat.weapons[Combat.indexOf(w)], st = sparks(); for (let k = 0; k < 3; k++) { c.sfx("anvil"); c.flash("220,210,255", 0.25); await c.wait(0.4); } st(); c.do(() => giveOne(w)); await c.say("smith", (W2 ? W2.name : w) + ". Whole again."); }
     }
-    await c.say("smith", "Every smith on this island learns one thing their master won't let them make. Mine was a hammer. A plasma hammer. She said it'd break things that should stay whole.");
+    await c.say("smith", "Every smith on this island has one thing their teacher won't let them make. Mine was a hammer. A plasma hammer. She said it would break things that were meant to stay whole.");
     await c.say("smith", "Well. Something needs breaking.");
     c.sfx("anvil"); c.shake(0.3);
     const forge = sparks();
     for (let k = 0; k < 5; k++) { c.sfx("anvil"); c.flash("220,230,255", 0.3); await c.wait(0.5); }
     forge();
     c.do(() => { const s2 = Gear.state(); s2.shards.celestial = Math.max(0, (s2.shards.celestial || 0) - 6); for (const b of Level.cur.pickups) if (b.six) b.got = true; giveOne("hamaa"); if (!s2.armors.includes("cloth_plasma")) s2.armors.push("cloth_plasma"); ex().stolen = null; set("hammerMade"); Gear.changed(); G().refreshGear && G().refreshGear(); });
-    await c.say("smith", "Hāmaʻa Lā. And Lehua's been weaving the whole time: white cloth, the same light in it. Put it on.");
-    await c.say("medic", "We'll stay here and keep the fire. Come and see me before you go; I've saved what I could.");
-    await c.say("chief", "The seal at the north end. Only that hammer will open it. Go.");
+    await c.say("smith", "Hāmaʻa Lā. And Lehua's been weaving this whole time. White cloth, the same light in it. Put it on.");
+    await c.say("medic", "We'll stay and keep the fire. Come see me before you go. I've saved what I could.");
+    await c.say("chief", "The seal at the north end. Only that hammer opens it. Go.");
     await c.release(0.6); await c.bars(false);
     c.do(() => G().banner("HĀMAʻA LĀ AND THE KEA CLOTH", "The seal waits, north. Strike it with the hammer"));
   };
@@ -385,7 +385,7 @@
     const cx = 32 * T, cy = 76 * T; await c.bars(true); await c.pan(cx, cy - 20, 1.2);
     const maui = c.actor("maui", { id: "maui", x: cx, y: cy - 8, h: 64, alpha: 1, glow: 0.6, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: 1, scale: 1.2 }) });
     await c.say("maui", "You broke my seal with a hammer. A hammer! Do you know how long that took to carve?");
-    await c.say("maui", "He's just through there, you know. Kū. Waiting for the last of his pieces. I'd hate for you to interrupt.");
+    await c.say("maui", "He's right through there, you know. Kū. Waiting on his last pieces. I'd hate for you to interrupt.");
     await c.say("maui", "So. No more tricks. Just me, in my own skin.", { shout: true });
     c.sfx("warcry"); c.do(() => { maui.glow = 1; }); await c.wait(0.4);
     c.remove("maui"); await c.release(0.4); await c.bars(false);
@@ -394,7 +394,7 @@
     const cx = 32 * T, cy = 76 * T; await c.bars(true); await c.pan(cx, cy - 20, 0.8);
     const maui = c.actor("maui", { id: "maui", x: cx, y: cy, h: 64, alpha: 1, glow: 0.3, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: 1 }) });
     await c.say("maui", "Ha... haha. Not bad, little mortal. Not bad at all.");
-    await c.say("maui", "But a trickster always keeps one way out.");
+    await c.say("maui", "But a trickster always leaves himself a way out.");
     c.sfx("portal"); c.flash("90,232,255", 0.8);
     for (let k = 0; k <= 16; k++) { maui.alpha = 1 - k / 16; maui.y -= 2; await c.wait(0.04); }
     c.remove("maui");
@@ -405,11 +405,11 @@
     const cx = 32 * T, cy = 12 * T; await c.bars(true); await c.pan(cx, cy, 1.6);
     const ku = c.actor("ku", { id: "ku", x: cx, y: cy - 6, h: 150, alpha: 1, form: 0.4, draw: (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y, t, { form: a.form, alpha: a.alpha }) });
     const maui = c.actor("maui", { id: "maui", x: cx + 60, y: cy + 50, h: 64, alpha: 1, glow: 0, draw: (ctx, x, y, t, a) => Gods.drawMaui(ctx, x, y, t, { glow: a.glow, alpha: a.alpha, face: -1 }) });
-    await c.say("maui", "Great one! The mortal is here, but look, I brought you the three shards from its weapon, and...");
+    await c.say("maui", "Great one! The mortal's here, but look, I brought you three shards from its weapon, and...");
     await c.say("ku", "Three shards of the sky. I know.");
-    await c.say("ku", "Did you think I didn't know where the ninth was, trickster? It never left. The chiefess's chant pulled the star down. The guardians kept its pieces. And you broke them out of the sky for me, and fed them to this one's hammer.");
+    await c.say("ku", "Did you think I didn't know where the ninth was? Her chant pulled the star down. The guardians held its pieces. You broke them loose and fed them to this one's hammer.");
     c.emote("hero", "!", 1.4);
-    await c.say("ku", "Everything I needed, gathered by the two of you. One thinking he was clever. One thinking she was brave.");
+    await c.say("ku", "Everything I needed, carried here by the two of you. The clever one and the brave one.");
     await c.say("maui", "...Then you never needed me at all.");
     await c.say("ku", "I needed you exactly as much as I needed the keeper. Something with old blood, for the fire.");
     c.sfx("fire"); c.shake(0.8); c.flash("255,140,60", 0.8);
@@ -417,7 +417,7 @@
     await c.say("maui", "No... wait. Wait!", { shout: true });
     for (let k = 0; k <= 20; k++) { maui.alpha = 1 - k / 20; ku.form = 0.4 + k * 0.015; await c.wait(0.06); }
     burn(); c.remove("maui");
-    await c.say("ku", "Now. The one who carries. Come and let me finish.");
+    await c.say("ku", "Now. The one who carries. Come here and let me finish.");
     c.remove("ku"); await c.release(0.6); await c.bars(false);
   };
   Story.ON_CLEAR.hall = "ending";
@@ -425,9 +425,9 @@
     const cx = 32 * T, cy = 12 * T; await c.bars(true); await c.pan(cx, cy, 1);
     const ku = c.actor("ku", { id: "ku", x: cx, y: cy + 10, h: 150, alpha: 1, form: 1, sc: 1.1, draw: (ctx, x, y, t, a) => Gods.drawKu(ctx, x, y + (1.1 - a.sc) * 60, t, { form: a.form, alpha: a.alpha, scale: a.sc, spearA: 0.9 }) });
     for (let k = 0; k < 20; k++) { ku.sc = 1.1 - k * 0.012; ku.form = 1 - k * 0.03; await c.wait(0.05); }
-    await c.say("narrator", "Kū falls to his knees on the glyph stones. The fire goes out of the seams of him one by one.");
-    await c.say("ku", "You can't kill war, little one. Only bind it.");
-    await c.say("narrator", "Then bind it. You bring the hammer down on the old ones' stone, and the seal remembers its shape.");
+    await c.say("narrator", "Kū drops to his knees on the glyph stones. The fire goes out of his seams, one by one.");
+    await c.say("ku", "You can't kill war, little one. You can only tie it down.");
+    await c.say("narrator", "So tie it down. You bring the hammer down on the old ones' stone, and the seal remembers its shape.");
     c.sfx("plasmaNova"); c.flash("255,255,255", 1); c.shake(1);
     for (let k = 0; k <= 20; k++) { ku.alpha = 1 - k / 20; ku.form = Math.max(0, ku.form - 0.03); await c.wait(0.06); }
     c.remove("ku"); await c.fade(1, 1.6, "255,255,255");
@@ -436,14 +436,14 @@
     await c.goTo("island"); await c.wait(1.4);
     const P0 = G().player; await c.pan(18 * T, 22 * T, 0);
     await c.fade(0, 2.4, "255,255,255");
-    await c.say("narrator", "The gorge is gone. Where it was, the earth has closed over, green, a spring running out of it.");
-    await c.say("narrator", "And walking up from the spring, as if from a long way off: Kahu Lā, leaning on a new staff. And beside him a young man with a fishhook tattooed at his throat, who will not lift his eyes.");
+    await c.say("narrator", "The gorge is gone. The ground has closed over it, green, with a spring running out of it.");
+    await c.say("narrator", "Walking up from the spring, slowly, as if from a long way off: Kahu Lā, leaning on a new staff. Beside him is a young man with a fishhook tattooed at his throat, who won't look up.");
     c.actor("keeper", { who: "keeper", x: 18 * T, y: 24 * T, dir: "front" });
-    await c.say("keeper", "Well. I seem to have been sent back. The fire didn't want an old man after all.");
-    await c.say("keeper", "This one walked out of it next to me. No hook. No magic. Just a man.");
-    await c.say("narrator", "The young man kneels in front of Pono, and asks his forgiveness, and then in front of everyone, and asks theirs.");
-    await c.say("chief", "We'll rebuild. All of it. And this time everyone will know what we're built on, and why.");
-    await c.say("chief", "Kuleana. Responsibility. We carry it together.");
+    await c.say("keeper", "Well. Apparently I've been sent back. The fire didn't want an old man after all.");
+    await c.say("keeper", "This one walked out of it beside me. No hook. No magic. Just a man.");
+    await c.say("narrator", "The young man kneels in front of Pono and asks him to forgive him. Then he turns to the rest of them and asks again.");
+    await c.say("chief", "We'll rebuild. All of it. And this time everyone will know what's under us, and why we stay.");
+    await c.say("chief", "Come on. There's a lot to carry.");
     await c.card("KULEANA", "Thank you for playing", 4);
     c.remove("keeper"); await c.release(0.6); await c.bars(false);
   };

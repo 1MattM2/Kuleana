@@ -58,7 +58,7 @@
     await c.pan(WD.x, WD.y - 40, 2.2);
     c.sfx("chant");
     await c.wait(1.4);
-    await c.say("narrator", "Under the sun stone, at the heart of the temple, the sorcerer kneels before a golden altar. He is praying. The fire on the altar answers him in violet.");
+    await c.say("narrator", "Under the sun stone, in the heart of the temple, the sorcerer kneels at a golden altar, praying. The fire on the altar answers him in violet.");
     await c.wait(0.8);
     await c.heroWalk(WD.x + 30, WD.y + 52, 34);
     c.hero(WD.x + 30, WD.y + 52, "up");
@@ -68,25 +68,25 @@
     c.do(() => { wd.face = 1; });
     await c.say("anaana", "Ah. The one who carries.");
     await c.wait(0.6);
-    await c.say("anaana", "You've come such a long way to interrupt an old man at his prayers.");
+    await c.say("anaana", "All this way, to interrupt an old man at his prayers.");
     await c.pan(WD.x + 10, WD.y - 20, 1.4);
-    await c.say("anaana", "The chant-stones. Your people in their cages. The shards your trader carried home in his pockets. Did you never wonder who wanted them? And why?");
+    await c.say("anaana", "The chant-stones. Your people in their cages. The shards your trader brought home in his pockets. You never wondered who wanted them?");
     await c.wait(0.6);
-    await c.say("anaana", "There is a god under your island. Kū, who was broken into nine pieces and buried by the old ones, so that the war in him would sleep.");
-    await c.say("anaana", "I have kept his heart warm in this temple for forty years. Every raid, every death on these islands, is a prayer to him. I only... say them for him.");
+    await c.say("anaana", "There's a god under your island. Kū. The old ones cut him into nine pieces and buried him, so the war in him would sleep.");
+    await c.say("anaana", "I've kept his heart warm in this temple for forty years. Every raid, every death out there, is a prayer to him. I only say them for him.");
     c.do(() => { wd.st = "pray"; }); c.sfx("chant"); c.shake(0.2);
     await c.wait(1);
     await c.pan(GOLD.x, GOLD.y - 34, 1.2);
-    await c.say("narrator", "The violet fire leans toward you, like a dog that has caught a scent.");
+    await c.say("narrator", "The violet fire leans toward you, like a dog that's caught a scent.");
     await c.pan(WD.x, WD.y - 30, 1);
-    await c.say("anaana", "This prayer is for Kuleana. When it is finished, everyone who stands in this hall will fall. And then your island, the way a wave falls.", { whisper: true });
+    await c.say("anaana", "This one is for Kuleana. When it's finished, everyone in this hall falls down. Then your island. Like a wave.", { whisper: true });
     c.emote("hero", "!", 1.4);
     await c.wait(1.2);
     c.do(() => { wd.st = ""; });
-    await c.say("anaana", "Strike me, if you like. I cannot die while the altar burns.");
+    await c.say("anaana", "Hit me, if you like. I can't die while the altar burns.");
     await c.wait(0.4);
     c.do(() => { wd.st = "summon"; }); c.shake(0.9); c.flash("160,120,255", 0.6); c.sfx("warcry");
-    await c.say("anaana", "Come, then! Show my master what you are!", { shout: true });
+    await c.say("anaana", "Come on, then! Show my master what you are!", { shout: true });
     await c.wait(0.4);
     c.remove("anaana"); c.remove("goldAltar");
     await c.release(0.8); await c.bars(false);
@@ -106,12 +106,12 @@
     await c.bars(true);
     await c.pan(GOLD.x, GOLD.y - 20, 1.6);
     await c.wait(1);
-    await c.say("narrator", "The golden altar splits down its middle, and the gold sloughs off it like old skin. Underneath it is only painted wood.");
+    await c.say("narrator", "The golden altar splits down the middle, and the gold peels off it like old skin. Underneath, it's painted wood.");
     await c.wait(0.8);
     await c.pan(wx, wy - 30, 1.2);
     c.emote("anaana", "...", 1.6); await c.wait(1.4);
     await c.say("anaana", "Ha. Ha ha. Gold.");
-    await c.say("anaana", "You broke gold. Did you think I'd set my master's heart where any fool with a club could reach it?");
+    await c.say("anaana", "You broke the gold one. You thought I'd keep my master's heart where any fool with a club could reach it?");
     await c.wait(0.6);
     // the floor at the foot of the hall heaves: the true altar
     c.sfx("stone"); c.shake(0.9);
@@ -120,18 +120,18 @@
     for (let k = 0; k <= 30; k++) { tru.rise = k / 30; if (k % 6 === 0) { c.shake(0.3); for (let j = 0; j < 6; j++) Combat.addPart({ x: TRUE.x + (Math.random() - 0.5) * 40, y: TRUE.y, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 70, g: 260, life: 0.8, col: j % 2 ? "#3a2028" : "#6a5a5a", size: 1, kind: "debris" }); } await c.wait(0.07); }
     c.flash("200,30,50", 0.5);
     await c.wait(0.8);
-    await c.say("narrator", "At the foot of the hall the flagstones heave apart, and something black rises through them: an altar, wet and red, burning with a fire the colour of an old wound.");
+    await c.say("narrator", "At the foot of the hall the flagstones heave apart, and something black pushes up between them. An altar, wet and red, burning the colour of an old wound.");
     await c.wait(0.6);
     await c.pan((wx + TRUE.x) / 2, (wy + TRUE.y) / 2 - 30, 1.2);
-    await c.say("anaana", "No more waiting on the prayer. I've waited forty years. I'll call him up myself.");
+    await c.say("anaana", "No more waiting on the prayer. Forty years. I'll call him up myself.");
     c.do(() => { wd.st = ""; });
     await c.walk("anaana", TRUE.x, TRUE.y - 26, 60);
     c.do(() => { wd.face = 1; wd.st = "pray"; }); c.sfx("chant");
     await c.pan(TRUE.x, TRUE.y - 50, 1);
     await c.wait(1.2);
     c.do(() => { wd.st = "summon"; }); c.shake(0.4);
-    await c.say("anaana", "Kū! Lord of the red mouth! Your servant has kept your fire!", { shout: true });
-    await c.say("anaana", "Come up! Come up and take this island!", { shout: true });
+    await c.say("anaana", "Kū! Red mouth! Your servant kept your fire!", { shout: true });
+    await c.say("anaana", "Come up! Come up and take the island!", { shout: true });
     // the fire stands up
     c.sfx("thunder"); c.shake(1); c.flash("255,80,60", 0.7);
     const pillar = c.fx((ctx, ox, oy, t, gl, age) => { const h = Math.min(170, age * 120), x = TRUE.x - ox, y = TRUE.y - 22 - oy; for (let yy = 0; yy < h; yy++) { const w = 14 * (1 - yy / 200) + Math.sin(yy * 0.3 + t * 10) * 2; ctx.fillStyle = yy % 4 === 0 ? "#ffb08a" : yy % 3 ? "#c01a2a" : "#5a0a14"; ctx.fillRect(Math.round(x - w / 2 + Math.sin(yy * 0.15 + t * 6) * 3), Math.round(y - yy), Math.max(1, Math.round(w)), 1); } if (gl && Level.glowAt) Level.glowAt(gl, x, y - h / 2, 90, "255,60,50", 0.6); });
@@ -143,9 +143,9 @@
     await c.say("narrator", "The fire stands up. It has shoulders. It has a face.");
     await c.wait(1);
     c.do(() => { wd.st = ""; });
-    await c.say("anaana", "Master... master, you came. Forty years, I kept it warm for you...");
+    await c.say("anaana", "Master... you came. Forty years I kept it warm for you...");
     await c.wait(0.8);
-    await c.say("ku", "You kept it warm for yourself, little priest. You fed on what should have fed me.");
+    await c.say("ku", "You kept it warm for yourself, little priest. You ate what was meant for me.");
     await c.say("anaana", "I... I only...");
     await c.wait(1);
     await c.say("ku", "Come here.");
@@ -159,13 +159,13 @@
     c.emote("hero", "!", 1.4); await c.wait(1);
     await c.say("ku", "And you. The one who carries.");
     await c.wait(0.8);
-    await c.say("ku", "You will bring me the rest of me. You won't mean to. But you will.");
+    await c.say("ku", "You'll bring me the rest of me. You won't mean to. You will anyway.");
     await c.say("ku", "Not yet.");
     await c.pan(TRUE.x, TRUE.y - 70, 1.2);
     for (let k = 0; k <= 30; k++) { ku.alpha = 0.9 * (1 - k / 30); tru.rise = 1 - k / 30 * 0.6; await c.wait(0.06); }
     c.remove("ku"); c.remove("trueAltar"); c.remove("goldWreck");
     await c.wait(0.8);
-    await c.say("narrator", "The fire goes out. The hall is silent, but for the sun stone overhead, ticking as it cools.");
+    await c.say("narrator", "The fire goes out. The hall is quiet, except for the sun stone overhead, ticking as it cools.");
     await c.release(1.2); await c.bars(false);
   };
 })();
