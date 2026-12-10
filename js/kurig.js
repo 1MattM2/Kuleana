@@ -116,6 +116,7 @@
     ctx.globalAlpha = 1; return pts;
   }
   E.KU_BOLT = bolt;
+  E.RIG = { segT, ik, outline, bolt, plot, cell: (x, y, sz) => { cell(x, y, sz); return [F1, F2, CID]; } };   // shared with the other god rigs
 
   // ---- poses: targets per state, eased by springs
   const BASE = { cx: 6, cy: 74, th: -0.55, lean: 0, crouch: 0, lift: 0, up: 0, roar: 0, glyph: 0.45, flare: 0, hold: 1, reach: 0 };
