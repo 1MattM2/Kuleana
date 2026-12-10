@@ -1,7 +1,7 @@
 # The Creature Pass
 
 The repeatable process every new or reworked creature, boss and attack goes through before it ships. `STYLE.md`
-says *what* the game looks like; this says *how to get there* and *how to prove it*. Follow the steps in order.
+and `docs/ART_BIBLE.md` (Parts 9-11: creature look, motion, attacks, anti-references) say *what* the game looks like; this says *how to get there* and *how to prove it*. Follow the steps in order.
 Each step ends in a gate: a short list of questions. Any "no" sends you back to that step, not forward.
 
 The benchmarks to beat are the pieces that already read as professional:

@@ -1,6 +1,6 @@
 # Kuleana Style Guide
 
-This is the standard every new area, creature, effect and sound must meet. The step-by-step process for creatures,
+This is the standard every new area, creature, effect and sound must meet. **Start with `docs/ART_BIBLE.md`:** it describes every category (people, buildings, rooms, tiles, water, walls, backgrounds, props, creatures, attacks) from the player's favourite pieces, with sizes, steps and what to avoid. The step-by-step process for creatures,
 bosses and attack effects (with its review gates and the AI-look checklist) is `docs/CREATURE_PROCESS.md`. It's distilled from the pieces that set the
 bar: the **sea-cave pool and its whale shark**, the **Hale Koa dojo**, the **weapon effects**, and the **island flora**.
 

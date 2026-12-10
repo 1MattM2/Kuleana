@@ -7,7 +7,7 @@ description: Kuleana's quality process for designing or reworking any creature, 
 
 Follow `docs/CREATURE_PROCESS.md` step by step for the creature named in the arguments. Do not skip a gate.
 
-1. Read `docs/CREATURE_PROCESS.md` and `STYLE.md`.
+1. Read `docs/ART_BIBLE.md` (Parts 0, 9, 10, 11), `docs/CREATURE_PROCESS.md` and `STYLE.md`.
 2. Look at the benchmarks it lists (`js/cave.js` swimmers, `E.FX.scald` in `js/enemies3.js`, `js/bloodbat.js`,
    `js/combat.js` weapon effects). Render the current creature with `pw/sheet.js` (in the session scratchpad) and
    look at it before changing anything.
