@@ -20,7 +20,9 @@
   const hitAny = (...a) => E.lib4.hitAny(...a);
   const V = () => PAL.R.bio_violet, css = PAL.css;
   // smoke and black feathers bursting off him (gone, and back)
-  const smoke = (x, y, n) => { if (window.VFX) { VFX.billow(x, y - 22, n, "smoke", { r: 12, sp: 46, rise: 16, size: 5, grow: 7, life: 1, a: 0.9 }); VFX.billow(x, y - 30, Math.ceil(n / 3), "hex", { r: 8, sp: 30, rise: 24, size: 3, grow: 5, life: 0.8 }); for (let k = 0; k < Math.ceil(n * 0.6); k++) Combat.addPart({ kind: "feather", x: x + rnd(-8, 8), y: y - rnd(18, 44), vx: rnd(-60, 60), vy: rnd(-70, -10), g: 40, drag: 2.5, life: rnd(1, 1.8), size: 1, spin: rnd(0, 6) }); } };
+  // gone, and back: a burst of black feathers off his crown and cloak, and thin dark smoke curling up and thinning
+  // (small puffs that rise and spread, never big flat blobs)
+  const smoke = (x, y, n) => { if (!window.VFX) return; VFX.billow(x, y - 16, Math.ceil(n * 0.8), "shade", { r: 16, sp: 40, rise: 34, size: 1.5, grow: 3.5, life: 0.8, a: 0.7 }); VFX.billow(x, y - 44, Math.ceil(n / 3), "smoke", { r: 8, sp: 18, rise: 44, size: 1, grow: 2.2, life: 1, a: 0.55 }); if (E.WD_FEATHERS) E.WD_FEATHERS(x, y, Math.ceil(n * 0.9)); };
   const okSpot = (x, y) => !Level.solidAt(x, y) && Level.walkable(x, y) && !Level.solidAt(x - 8, y) && !Level.solidAt(x + 8, y) && !Level.solidAt(x, y - 8) && !Level.solidAt(x, y + 8);
   ST.anaana = { hp: 1300, r: 9, mat: "flesh", kb: 0, boss: true, big: 18, name: "ʻANĀʻANĀ, SORCERER OF THE HEART", colors: [css(PAL.R.bio_violet[4]), css(PAL.R.bone[4]), css(PAL.R.obsidian[1])] };
   ST.anaanashade = { hp: 40, r: 9, mat: "flesh", kb: 120, barY: 60, colors: [css(PAL.R.bio_violet[4]), css(PAL.R.obsidian[2]), css(PAL.R.bio_violet[6])] };
@@ -367,7 +369,7 @@
       const u = Math.min(1, r.t / r.dur), X = r.x - ox, Y = r.y - oy, sd = (r.x * 5 + r.y * 3) % 11;
       VX.cracks(ctx, X, Y, Math.min(46, r.R * 0.5), Math.min(1, r.t / (r.dur + 0.8)), ["#120a16", "#2a1e30", "#3e3046", "#6e5c74"], sd, 8, [200, 150, 255]);
       VX.shock(ctx, X, Y, r.R, u, ["#2a1e30", "#5a2a8e", "#a874e6", "#f6eaff"], sd, 0.62);
-      if (!r.dust) { r.dust = 1; VX.billow(r.x, r.y, r.harmless ? 4 : 10, "dust", { r: 14, sp: 60, rise: 6, size: 4, grow: 8, life: 0.9, a: 0.7 }); VX.billow(r.x, r.y - 4, 6, "hex", { r: 6, sp: 30, rise: 30, size: 3, grow: 5, life: 0.7 }); }
+      if (!r.dust) { r.dust = 1; VX.billow(r.x, r.y, r.harmless ? 5 : 12, "dust", { r: 16, sp: 80, rise: 4, size: 2, grow: 4, life: 0.7, a: 0.6 }); for (let k = 0; k < (r.harmless ? 4 : 12); k++) { const a = Math.random() * TAU, sp = 60 + Math.random() * 90; Combat.addPart({ kind: "debris", x: r.x, y: r.y - 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - 70, g: 320, life: 0.5 + Math.random() * 0.3, col: k % 3 ? "#4a3428" : "#8a6a4e", size: 1 + (k % 2) }); } }
       if (u < 0.35) { const v = u / 0.35; ctx.globalAlpha = 1 - v; ctx.fillStyle = HX[5]; ctx.fillRect(Math.round(X - 6 * (1 - v)), Math.round(Y - 1), Math.round(12 * (1 - v)) + 1, 2); ctx.fillRect(Math.round(X - 1), Math.round(Y - 4 * (1 - v)), 2, Math.round(8 * (1 - v)) + 1); ctx.globalAlpha = 1; }
     },
     glow(g, r, ox, oy) { const u = r.t / r.dur; E.lib.glow(g, r.x - ox, r.y - oy, 40 + u * 40, "170,110,240", 0.35 * (1 - u)); },
@@ -423,8 +425,13 @@
       }
       // the burst: tongues of violet fire roaring up out of the sigil, a ring of force at its foot, smoke
       const v = (r.t - (r.dur - 0.22)) / 0.22;
-      if (!r.burst) { r.burst = 1; VX.billow(r.x, r.y - 10, 8, "hex", { r: r.R * 0.6, sp: 40, rise: 50, size: 4, grow: 7, life: 0.9 }); VX.billow(r.x, r.y, 5, "smoke", { r: r.R * 0.7, sp: 30, rise: 20, size: 4, grow: 6, life: 1.1, a: 0.7 }); }
-      VX.flame(ctx, X, Y + 2, r.R * 1.5, 52 * (1 - v * 0.4), HX, t, sd, 7);
+      if (!r.burst) { r.burst = 1; VX.billow(r.x, r.y - 10, 5, "shade", { r: r.R * 0.5, sp: 36, rise: 46, size: 2, grow: 5, life: 0.8, a: 0.8 }); VX.billow(r.x, r.y - 26, 3, "hex", { r: r.R * 0.3, sp: 20, rise: 60, size: 1, grow: 3, life: 0.6 }); if (E.WD_FEATHERS) E.WD_FEATHERS(r.x, r.y + 10, 3); VX.billow(r.x, r.y, 5, "smoke", { r: r.R * 0.7, sp: 30, rise: 20, size: 4, grow: 6, life: 1.1, a: 0.7 }); }
+      // a dark sheath behind, a column of violet tongues with white-hot roots, and a ring of small tongues licking up
+      // round the sigil's rim: layered, tapering, never a flat wall
+      const SH = ["#08040c", "#160a22", "#2a1440", "#3c1c5a", "#4a2470", "#5a2a8e"], hh = 52 * (1 - v * 0.5);
+      VX.flame(ctx, X, Y + 3, r.R * 1.1, hh * 1.08, SH, t, sd + 1, 5);
+      VX.flame(ctx, X, Y + 2, r.R * 0.8, hh, HX, t, sd, 4);
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * TAU + sd, rx = X + Math.cos(a) * r.R * 0.85, ry = Y + Math.sin(a) * r.R * 0.52; VX.flame(ctx, rx, ry + 1, 4, (10 + (k % 3) * 4) * (1 - v), ry < Y ? SH : HX, t, sd + k * 3, 1); }
       VX.shock(ctx, X, Y, r.R * 1.3, v, ["#1a0c26", "#5a2a8e", "#c8a2f2", "#ffffff"], sd, 0.62);
     },
     glow(g, r, ox, oy) { const u = r.t / (r.dur - 0.22); E.lib.glow(g, r.x - ox, r.y - oy - (u > 1 ? 20 : 0), u > 1 ? 50 : 26, "170,110,240", u > 1 ? 0.55 : 0.2 * u); },

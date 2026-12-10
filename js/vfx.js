@@ -145,7 +145,7 @@
   // ---- a shockwave: a ragged band rolling out over the ground, bright at its leading edge, dark and dusty
   // behind, thinning as it goes. Rp: [dark, mid, light, flash]
   V.shock = (ctx, x, y, R, u, Rp, seed, sq) => {
-    sq = sq || 0.62; const rad = R * (1 - Math.pow(1 - u, 2.2)), th = 2 + 7 * (1 - u), n = Math.max(24, Math.round(rad * 2.2));
+    sq = sq || 0.62; const rad = R * (1 - Math.pow(1 - u, 2.2)), th = 2 + 7 * (1 - u), n = Math.max(24, Math.round(rad * 3.6));   // dense enough that a wide ring never breaks into dots
     if (rad < 2) return;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * TAU, rag = (H(k, 1, seed) - 0.5) * 3 + Math.sin(a * 5 + seed) * 1.5, ca = Math.cos(a), sa = Math.sin(a);

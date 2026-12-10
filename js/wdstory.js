@@ -9,7 +9,7 @@
   const isHeart = (L) => L && L.name === "heart";
   const altarArena = (L) => L && L.arenas.find((q) => q.altar);
   // him, drawn by his own painter (js/witchdoctor.js) as an actor of the scene
-  const wdDraw = (ctx, x, y, t, a) => { ctx.save(); ctx.globalAlpha = a.alpha === undefined ? 1 : a.alpha; E.drawWD({ x, y, state: a.st || "", st: a.stt || 0, face: a.face || 1, z: a.z || 0 }, ctx, 0, 0, t, null, 0, false); ctx.restore(); };
+  const wdDraw = (ctx, x, y, t, a) => { ctx.save(); ctx.globalAlpha = a.alpha === undefined ? 1 : a.alpha; const w = a._wdE || (a._wdE = {}); Object.assign(w, { x, y, state: a.st || "", st: a.stt || 0, face: a.face || 1, z: a.z || 0 }); E.drawWD(w, ctx, 0, 0, t, null, 0, false); ctx.restore(); };
   // an altar, gold or the true one, as the scene's prop (its fire alive)
   function altarDraw(ctx, x, y, t, real, rise, broken) {
     const cols = real ? ["#1a1014", "#3a2028", "#5a3038", "#8a1a2a"] : ["#5a3a10", "#a8782a", "#e8b04a", "#fff0b0"], R = 20;
