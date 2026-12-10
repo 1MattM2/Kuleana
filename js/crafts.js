@@ -36,12 +36,13 @@
   Gear.SHOP.push({ id: "draught", kind: "heal", name: "Māmaki draught", desc: "Lehua's brew: mends a heart every breath or so, for a while. Carry up to 3.", cap: 3, cost: { auger: 2, miter: 1 } });
   const shopList0 = Gear.shopList; Gear.shopList = () => { const L = shopList0(); return Gear.flag("brewed_draught") ? L.concat(Gear.SHOP.filter((it) => it.id === "draught")) : L; };
   // ---------------------------------------------------------------- Lehua's brewing
-  const BREWS = [
+  const BREWS = (Cr.BREWS = [
     { id: "tonic", n: 2, name: "ʻŌhelo tonic ×2", desc: "Two tonics for less than Makani asks for one and a half.", cost: { shells: { clam: 2, limpet: 1 } } },
     { id: "salve", n: 2, name: "Noni salve ×2", desc: "Two salves, a life shard steeped in them.", cost: { shells: { cone: 1 }, shards: { life: 1 } } },
     { id: "draught", n: 2, name: "Māmaki draught ×2", desc: "Mends a heart every breath or so, for a while. Once she's brewed it, Makani stocks it.", cost: { shells: { auger: 1 }, shards: { water: 1 } } },
-  ];
+  ]);
   const capOf = (id) => (id === "tonic" ? 5 : 3);
+  const fishOk = (b) => !b.fish || (window.Dock && Dock.hasFish(b.fish));
   function canPay(c) { const s = S(); return Object.entries(c.shells || {}).every(([k, n]) => s.shells[k] >= n) && Object.entries(c.shards || {}).every(([k, n]) => s.shards[k] >= n); }
   function pay(c) { const s = S(); for (const [k, n] of Object.entries(c.shells || {})) s.shells[k] -= n; for (const [k, n] of Object.entries(c.shards || {})) s.shards[k] -= n; }
   function medicUI() {
@@ -49,8 +50,9 @@
       title: "LEHUA'S BREWS", sub: "Shells and shards in; something to keep you alive out",
       tabs: [{ name: "Brew", rows: () => BREWS.map((b) => {
         const have = S().items[b.id] || 0, full = have >= capOf(b.id);
-        return { name: b.name, desc: b.desc, short: `You carry ${have}/${capOf(b.id)}`, icon: (s, x, y, u) => s.drawImage(ItemArt.item(b.id, 16), x, y, u, u), cost: UI.costOf(null, b.cost.shells, b.cost.shards ? Object.keys(b.cost.shards) : null), status: full ? "FULL" : canPay(b.cost) ? "" : "NEED MORE", dim: full || !canPay(b.cost),
-          act: () => { if (full) return "You can't carry more."; if (!canPay(b.cost) && !Gear.infinite) return "Not enough to brew it."; if (!Gear.infinite) pay(b.cost); S().items[b.id] = Math.min(capOf(b.id), have + b.n); Gear.setFlag("brewed_" + b.id); Gear.changed(); Ambience.sfx && Ambience.sfx("berry"); return "Brewed."; } };
+        const ok = canPay(b.cost) && fishOk(b), fc = b.fish ? Object.entries(b.fish).map(([k, n]) => ({ kind: "fish", k, n, have: Gear.infinite ? 99 : Dock.state().fish[k] || 0 })) : [];
+        return { name: b.name, desc: b.desc, short: `You carry ${have}/${capOf(b.id)}`, icon: (s, x, y, u) => s.drawImage(ItemArt.item(b.id, 16), x, y, u, u), cost: fc.concat(UI.costOf(null, b.cost.shells, b.cost.shards ? Object.keys(b.cost.shards) : null)), status: full ? "FULL" : ok ? "" : "NEED MORE", dim: full || !ok,
+          act: () => { if (full) return "You can't carry more."; if (!ok && !Gear.infinite) return "Not enough to brew it."; if (!Gear.infinite) { pay(b.cost); if (b.fish) Dock.payFish(b.fish); } S().items[b.id] = Math.min(capOf(b.id), have + b.n); Gear.setFlag("brewed_" + b.id); Gear.changed(); Ambience.sfx && Ambience.sfx("berry"); return "Brewed."; } };
       }) }],
       note: "Companions she has patched up rest a level or two before they go out again.",
     });
@@ -116,23 +118,25 @@
     for (let y = 0; y < h; y++) { const w = 10 * (1 - y / (h + 6)); ctx.fillStyle = y > h - 3 ? "#8a8290" : (y + r.s) % 7 === 0 ? "#1a161c" : "#3a3440"; ctx.fillRect(Math.round(X - w / 2), Y - y, Math.ceil(w), 1); ctx.fillStyle = "#5a5260"; ctx.fillRect(Math.round(X - w / 2), Y - y, 1, 1); }
   } };
   // ---------------------------------------------------------------- Kawika's expeditions
-  const EXPED = {
+  const EXPED = (Cr.EXPED = {
     explore: { name: "Explore", left: 2, cost: { clam: 2, limpet: 1 }, desc: "Out past where anyone goes. Back after you've come home from the lands twice, with shells and, sometimes, a shard." },
     harvest: { name: "Harvest", left: 1, cost: { clam: 2 }, desc: "To the old forests and the lava fields. Back after your next return, with koa, obsidian and rope for Pono." },
-  };
+  });
+  Cr.COLLECT = {};
   const ex = () => Gear.ext();
   function explorerUI() {
     const X = ex().exped;
     if (X && X.left <= 0) return collect();
     UI.show({
       title: "KAWIKA'S EXPEDITIONS", sub: X ? `Out ${EXPED[X.kind].name.toLowerCase()}ing: back after ${X.left} more return${X.left > 1 ? "s" : ""}` : "Send him out while you're away",
-      tabs: [{ name: "Go out", empty: "He's already out.", rows: () => (ex().exped ? [] : Object.entries(EXPED).map(([k, e]) => ({ name: e.name, desc: e.desc, short: e.desc, icon: icon("mat", k === "harvest" ? "koa" : "rope"), cost: UI.costOf(null, e.cost), dim: !Object.entries(e.cost).every(([s, n]) => S().shells[s] >= n),
+      tabs: [{ name: "Go out", empty: "He's already out.", rows: () => (ex().exped ? [] : Object.entries(EXPED).filter(([k, e]) => !e.need || e.need()).map(([k, e]) => ({ name: e.name, desc: e.desc, short: e.desc, icon: icon("mat", k === "harvest" ? "koa" : k === "beach" ? "thatch" : "rope"), cost: UI.costOf(null, e.cost), dim: !Object.entries(e.cost).every(([s, n]) => S().shells[s] >= n),
         act: () => { if (!Gear.infinite) { if (!Object.entries(e.cost).every(([s, n]) => S().shells[s] >= n)) return "Not enough for supplies."; for (const [s, n] of Object.entries(e.cost)) S().shells[s] -= n; } ex().exped = { kind: k, left: e.left }; Gear.changed(); UI.close(); G().say("Kawika", ["Right. I'll be back before you miss me. Probably."]); } }))) }],
     });
   }
   function collect() {
     const X = ex().exped, got = []; ex().exped = null;
-    if (X.kind === "harvest") { const m = { koa: 2, obsidian: 1 + (Math.random() < 0.5 ? 1 : 0), rope: 3 }; for (const [k, n] of Object.entries(m)) { Gear.addMat(k, n); got.push(`${n} ${Village.MATS[k].name}`); } }
+    if (Cr.COLLECT[X.kind]) Cr.COLLECT[X.kind](got);
+    else if (X.kind === "harvest") { const m = { koa: 2, obsidian: 1 + (Math.random() < 0.5 ? 1 : 0), rope: 3 }; for (const [k, n] of Object.entries(m)) { Gear.addMat(k, n); got.push(`${n} ${Village.MATS[k].name}`); } }
     else { for (let i = 0; i < 4; i++) { const k = Gear.randomShell(0); Gear.addShell(k); } for (let i = 0; i < 2; i++) Gear.addShell(Gear.randomShell(1)); got.push("a sack of shells"); if (Math.random() < 0.6) { const els = Object.keys(S().shards).filter((el) => el !== "plasma" && el !== "celestial"); const el = els[(Math.random() * els.length) | 0]; Gear.addShard(el); got.push("a " + Gear.ELEMENTS[el].name.toLowerCase() + " shard"); } }
     Gear.changed(); G().say("Kawika", ["Back! And not empty-handed: " + got.join(", ") + ".", "I took some pictures too. They're drying in the cave."]);
   }

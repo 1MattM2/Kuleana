@@ -352,7 +352,7 @@
 
   // ---------------------------------------------------------------- the people
   // where each one lives (a building, once it is built), where they work, and how they spend their day
-  const HOME = { chief: "hq", builder: "yard", vendor: "stall", smith: "forge", explorer: "darkroom", medic: "clinic", warrior: "warrior" };
+  const HOME = { chief: "hq", builder: "yard", vendor: "stall", smith: "forge", explorer: "darkroom", medic: "clinic", warrior: "warrior", fisher: "dock" };
   V.present = function (who) {
     if (window.Story && Story.away && Story.away(who)) return false;
     if (who === "chief" || who === "builder") return true;
@@ -361,6 +361,7 @@
     if (who === "explorer") return Gear.flag("explorerFree");
     if (who === "medic") return Gear.rescued("medic");
     if (who === "warrior") return Gear.rescued("warrior");
+    if (who === "fisher") return Gear.flag("fisherFree") && !!(window.Dock && Dock.built());
     return false;
   };
   // ---- at home: everyone with a house of their own goes in for a while when you come back from a land
@@ -370,7 +371,7 @@
     const id = HOME[who]; if (!id) return false;
     if (id === "forge") return Gear.built("forge");
     if (id === "darkroom") return Gear.ext().built.includes("darkroom");
-    if (id === "stall") return false;                                    // Makani's is an open stall: he keeps it
+    if (id === "stall" || id === "dock") return false;                   // Makani's is an open stall, Nalu lives on his pier
     return !!(window.Hale && Hale.has(id)) && V.built(id) && V.raising[id] === undefined && !fallen();
   };
   V.homeReady = homeReady;
@@ -395,6 +396,7 @@
     if (who === "explorer") return { x: C.x + 30, y: C.y + 30, dir: "down", act: "camera" };
     if (who === "medic") return V.built("clinic") ? { x: P("clinic").x + 24, y: P("clinic").y + 12, dir: "down", act: "herbs" } : { x: C.x - 24, y: C.y + 26, dir: "up", act: "herbs" };
     if (who === "warrior") return V.built("warrior") ? { x: P("warrior").x - 30, y: P("warrior").y + 16, dir: "down", act: "drill" } : { x: C.x + 60, y: C.y + 10, dir: "left", act: "drill" };
+    if (who === "fisher" && window.Dock) return { x: Dock.PIER.x - 6, y: Dock.PIER.y0 + 22, dir: "down", act: "net" };
     return { x: C.x, y: C.y + 20, dir: "up" };
   }
   // where a shopkeeper stands while trading (the vendor's mat, the smith's anvil)
@@ -522,6 +524,8 @@
     // what they work with
     if (!p.moving && p.act === "mat" && p.who === "vendor") { ctx.fillStyle = "#8a2a1a"; ctx.fillRect(X - 20, Y + 6, 40, 12); ctx.fillStyle = "#e8d2a0"; for (let k = 0; k < 10; k++) ctx.fillRect(X - 19 + k * 4, Y + 7, 2, 1); for (let k = 0; k < 5; k++) { const S2 = Gear.SHELLS && Object.keys(Gear.SHELLS)[k]; if (S2) ctx.drawImage(Gear.shellArt(S2), X - 20 + k * 8, Y + 4, 10, 10); } }
     if (!p.moving && p.act === "anvil" && p.who === "smith") { ctx.fillStyle = "#3a3a44"; ctx.fillRect(X + 10, Y - 6, 12, 4); ctx.fillRect(X + 13, Y - 2, 6, 6); ctx.fillStyle = "#6a6a7a"; ctx.fillRect(X + 10, Y - 6, 12, 1); if (busy) { for (let k = 0; k < 3; k++) { ctx.fillStyle = "#ffcf6a"; ctx.fillRect(X + 14 + k * 2, Y - 9 - k, 1, 1); } } }
+    // Nalu mending a net across his knees: the mesh draped in front of him, the needle going in and out
+    if (!p.moving && p.act === "net" && p.who === "fisher") { for (let yy = 0; yy < 9; yy++) for (let xx = -11; xx <= 11; xx++) { if ((xx + yy) % 3 && (xx - yy + 99) % 3) continue; ctx.fillStyle = yy < 1 ? "#d8c890" : "rgba(214,200,150,0.85)"; ctx.fillRect(X + xx, Y - 14 + yy + Math.round(Math.abs(xx) * 0.15), 1, 1); } const nk = Math.sin(t * 3 + p.phase); ctx.fillStyle = "#e8dcc0"; ctx.fillRect(X + Math.round(nk * 5), Y - 13 - (nk > 0.6 ? 2 : 0), 1, 3); for (const fx of [-9, 0, 9]) { ctx.fillStyle = "#c86a3a"; ctx.fillRect(X + fx, Y - 15, 2, 1); } }
     if (p.bubbleT > 0 && window.Cine) Cine.drawEmoteAt(ctx, X, Y - 38, { emote: p.bubble, emoteT: p.bubbleT }, t);
     if (p.want && Math.sin(t * 4) > -0.3) { ctx.fillStyle = "#1a0e24"; ctx.fillRect(X - 3, Y - 47, 7, 7); ctx.fillStyle = "#ffd27a"; ctx.fillRect(X - 1, Y - 46, 3, 3); ctx.fillRect(X, Y - 42, 1, 1); }
   }

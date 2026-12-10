@@ -260,12 +260,63 @@ KM_WORK[20] = "....okkcvugUugUuuvkko..."
 KM_WORK[21] = "....oykkkuuuuuuukkkyo..."
 KM_WORK[22] = ".....okkkkuuuuukkkko...."
 
+# ======================================================================== Nalu
+# the fisherman (comes to the rebuilt canoe landing): an old man, lean and dark from the sun, short white hair and a
+# clipped white beard, a blue-and-white palaka shirt (the plantation check) with the sleeves short, a bone makau
+# (fishhook) on a cord at his throat, a rope belt, khaki trousers rolled to the shin, bare feet
+NA = dict(BASE, **{
+    'h': [214, 212, 206], 'H': [244, 242, 236], 'x': [150, 146, 142], 'j': [226, 224, 218],
+    's': [146, 92, 58], 'S': [108, 66, 42], 'k': [178, 120, 80],
+    'P': [40, 66, 124], 'p': [26, 42, 86], 'w': [222, 228, 236], 'q': [150, 164, 190],
+    'y': [240, 230, 204], 'c': [70, 48, 34], 'r': [168, 136, 88],
+    'a': [196, 176, 128], 'A': [150, 132, 92], 'b': [220, 206, 166], 'd': [120, 74, 50],
+})
+def R(left, body): return '.' * left + body + '.' * (24 - left - len(body))
+def palaka(rows):
+    # the check: white threads every third pixel across, every other down, on a deep blue; darker toward his right
+    out = []
+    for y, r in enumerate(rows):
+        t = ''
+        for x, ch in enumerate(r):
+            if ch != 'Q': t += ch; continue
+            white = (x % 2 == 0) if y % 3 == 0 else (x % 3 == 0)
+            t += ('q' if x >= 15 else 'w') if white else ('p' if x >= 15 else 'P')
+        out.append(t)
+    return out
+NA_FRONT = palaka([
+    R(0, ''), R(0, ''), R(10, 'oooo'), R(8, 'oohHHhoo'), R(7, 'ohHHHhhhho'), R(6, 'ohHhhhhhhhho'),
+    R(6, 'ohxkkkkkkxho'), R(6, 'oxkkkkkkkkxo'), R(6, 'oskHHkkHHkSo'), R(6, 'oskekkkkekSo'), R(6, 'oskkkkkkkkSo'),
+    R(6, 'oSkkkSSkkkSo'), R(6, 'ojjjjmmjjjjo'), R(7, 'ojjjjjjjjo'), R(8, 'ojjjjjjo'), R(9, 'oojjoo'), R(9, 'oSkkSo'),
+    R(6, 'ooQQQskQQQoo'), R(5, 'oQQQQsyskQQQQo'), R(4, 'oQQQQQQcyQQQQQQo'), R(4, 'oQQQQQQQyQQQQQQo'),
+    R(4, 'osQQQQQQQQQQQQso'), R(4, 'okQQQQQQQQQQQQko'), R(4, 'okQQQQQQQQQQQQko'), R(4, 'osSoQQQQQQQQoSso'),
+    R(7, 'orrrrrrrro'), R(7, 'oaaaAAaaao'), R(7, 'oaaAooAaao'),
+])
+NA_BACK = palaka([
+    R(0, ''), R(0, ''), R(10, 'oooo'), R(8, 'oohHHhoo'), R(7, 'ohHHHhhhho'), R(6, 'ohHhhhhhhhho'),
+    R(6, 'ohhhhhhhhhxo'), R(6, 'ohhhhhhhhhxo'), R(6, 'ohhhhhhhhxxo'), R(6, 'ohhhhhhhhhxo'), R(6, 'oxhhhhhhhhxo'),
+    R(6, 'oSxhhhhhhxSo'), R(6, 'ojSxxxxxxSjo'), R(7, 'ojSSSSSSjo'), R(8, 'ooSSSSoo'), R(9, 'oSSSSo'), R(9, 'oSkkSo'),
+    R(6, 'ooQQQQQQQQoo'), R(5, 'oQQQQQQQQQQQQo'), R(4, 'oQQQQQQQQQQQQQQo'), R(4, 'oQQQQQQQQQQQQQQo'),
+    R(4, 'osQQQQQQQQQQQQso'), R(4, 'okQQQQQQQQQQQQko'), R(4, 'okQQQQQQQQQQQQko'), R(4, 'osSoQQQQQQQQoSso'),
+    R(7, 'orrrrrrrro'), R(7, 'oaaaAAaaao'), R(7, 'oaaAooAaao'),
+])
+NA_SIDE = palaka([
+    R(0, ''), R(0, ''), R(10, 'oooo'), R(8, 'oohHHhoo'), R(7, 'ohHHHhhhho'), R(6, 'ohHhhhhhhhho'),
+    R(6, 'ohhhhhxkkkko'), R(6, 'ohhhhxkkkkko'), R(6, 'ohhhhxkHHkko'), R(6, 'ohhhhSkkkeko'), R(6, 'ohhhhSkkkkkko'),
+    R(6, 'oxhhhSkkkkSo'), R(6, 'oxhhjjjjmjjo'), R(7, 'oxhjjjjjjjo'), R(8, 'oojjjjjjo'), R(9, 'oSjjjoo'), R(9, 'oSkkSo'),
+    R(8, 'oQQskQQo'), R(7, 'oQQQQsyQQo'), R(7, 'oQQQQQcyQo'), R(7, 'oQQQQQQQQo'),
+    R(7, 'oQsQQQQQQo'), R(7, 'oQkQQQQQQo'), R(7, 'oQkQQQQQQo'), R(7, 'oQSsQQQQQo'),
+    R(8, 'orrrrrro'), R(8, 'oaaaAaao'), R(8, 'oaaAaaAo'),
+])
+# trousers rolled to the shin: the cuff, then bare legs and feet
+NA_LEGS = [[f[0].replace('S', 'b').replace('s', 'b')] + f[1:] for f in KW_LEGS]
+NA_SLEGS = [[f[0].replace('S', 'b').replace('s', 'b')] + f[1:] for f in KW_SLEGS]
+
 BAD = []
 def check(name, rows, n):
     for i, r in enumerate(rows):
         if len(r) != 24: BAD.append((name, i, len(r), r))
     if len(rows) != n: BAD.append((name, 'rows', len(rows)))
-for nm, rows in [('KW_FRONT', KW_FRONT), ('KW_BACK', KW_BACK), ('KW_SIDE', KW_SIDE), ('KW_SHOOT', KW_SHOOT), ('KM_FRONT', KM_FRONT), ('KM_BACK', KM_BACK), ('KM_SIDE', KM_SIDE), ('KM_WORK', KM_WORK)]:
+for nm, rows in [('KW_FRONT', KW_FRONT), ('KW_BACK', KW_BACK), ('KW_SIDE', KW_SIDE), ('KW_SHOOT', KW_SHOOT), ('KM_FRONT', KM_FRONT), ('KM_BACK', KM_BACK), ('KM_SIDE', KM_SIDE), ('KM_WORK', KM_WORK), ('NA_FRONT', NA_FRONT), ('NA_BACK', NA_BACK), ('NA_SIDE', NA_SIDE)]:
     check(nm, rows, 28)
 for nm, L in [('KW_LEGS', KW_LEGS), ('KW_SLEGS', KW_SLEGS), ('KM_LEGS', KM_LEGS)]:
     for k, f in enumerate(L): check(nm + str(k), f, 4)
@@ -287,8 +338,9 @@ FRAME_JS = r"""// a frame: who, a view (front/back/side, or a pose), a leg frame
 OUT = {
     'kawika': dict(pal=KW, front=KW_FRONT, back=KW_BACK, side=KW_SIDE, shoot=KW_SHOOT, legs=KW_LEGS, slegs=KW_SLEGS),
     'kaimi': dict(pal=KM, front=KM_FRONT, back=KM_BACK, side=KM_SIDE, work=KM_WORK, legs=KM_LEGS, slegs=KM_SLEGS),
+    'nalu': dict(pal=NA, front=NA_FRONT, back=NA_BACK, side=NA_SIDE, legs=NA_LEGS, slegs=NA_SLEGS),
 }
-js = ['// Hand-pixelled NPCs (Kawika the photographer, Kaʻimi the keeper of the machine), made by tools/npcgen.py.',
+js = ['// Hand-pixelled NPCs (Kawika the photographer, Kaʻimi the keeper of the machine, Nalu the fisherman), made by tools/npcgen.py.',
       '// 24x32 frames in the hero\'s style: body rows 0..27, legs rows 28..31.',
       'window.NPCART = ' + json.dumps(OUT, separators=(',', ':')) + ';',
       FRAME_JS]
@@ -298,9 +350,9 @@ if '--preview' in sys.argv:
     from PIL import Image
     out = sys.argv[sys.argv.index('--preview') + 1]
     frames = []
-    for who in ('kawika', 'kaimi'):
+    for who in ('kawika', 'kaimi', 'nalu'):
         d = OUT[who]
-        for view in ('front', 'back', 'side', 'shoot' if who == 'kawika' else 'work'):
+        for view in ('front', 'back', 'side') + (('shoot',) if who == 'kawika' else ('work',) if who == 'kaimi' else ()):
             legs = d['slegs'] if view in ('side', 'shoot') else d['legs']
             for li in range(3 if view in ('front', 'side') else 1):
                 frames.append((d['pal'], d[view] + legs[li]))

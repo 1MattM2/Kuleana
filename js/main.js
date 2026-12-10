@@ -113,6 +113,7 @@
     if (window.Menu && Menu.open) { if (!e.repeat) Menu.key(e); for (const k in keys) keys[k] = false; return; }
     if (window.Cine && Cine.active) { if (e.code === "Escape") Cine.skipHeld = true; else if (!e.repeat && (e.code === "KeyE" || e.code === "Enter" || e.code === "Space" || e.code === "KeyJ")) Cine.press(); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (window.UI && UI.open) { if (!e.repeat) UI.key(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
+    if (window.Fishing && Fishing.active && !dialog) { Fishing.key(e.code, true, e.repeat); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (pick.open) { if (!e.repeat) pickKey(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (invUI.open) { if (!e.repeat && (e.code === "Escape" || e.code === "KeyI")) invUI.open = false; for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (e.code === "KeyI" && !e.repeat && !dialog && !globe.open && !loadoutUI.open && !shopUI.open && !forgeUI.open) { invUI.open = true; return; }
@@ -159,7 +160,7 @@
     const k = kw.last; if (!k || !keys[k] || !kw.gap) return;
     if (performance.now() - kw.at[k] > Math.max(900, kw.gap * 2.2)) { keys[k] = false; kw.last = null; }
   }
-  addEventListener("keyup", (e) => { if (e.code === "Escape" && window.Cine) Cine.skipHeld = false; keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
+  addEventListener("keyup", (e) => { if (window.Fishing && Fishing.active) Fishing.key(e.code, false); if (e.code === "Escape" && window.Cine) Cine.skipHeld = false; keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) releaseAll(); }, true);
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
@@ -415,7 +416,7 @@
     const Tm = Gear.TALISMANS[k], E = Gear.ELEMENTS[Tm.el], wi = Tm.fn ? -2 : Combat.indexOf(Tm.weapon);
     const a = player.dir === "left" ? Math.PI : player.dir === "up" ? -Math.PI / 2 : player.dir === "down" ? Math.PI / 2 : 0;
     // Kekoa's war chants: attacks of their own (js/crafts.js)
-    if (Tm.fn) { if (scene !== "level" || !Gear.spend(k)) return; Crafts.WAR[Tm.fn](player, a); banner = { title: Tm.name.toUpperCase(), sub: "Kekoa's war chant", t0: time }; Combat.flash = 0.5; Combat.flashCol = E.glow; Combat.shake = 0.8; Ambience.sfx && Ambience.sfx("warcry"); return; }
+    if (Tm.fn) { if (scene !== "level" || !Gear.spend(k)) return; Crafts.WAR[Tm.fn](player, a); banner = { title: Tm.name.toUpperCase(), sub: Tm.sub || "Kekoa's war chant", t0: time }; Combat.flash = 0.5; Combat.flashCol = E.glow; Combat.shake = 0.8; Ambience.sfx && Ambience.sfx("warcry"); return; }
     if (wi < 0 || !Gear.spend(k)) return;
     Combat.unleash(player, wi, a, Tm.r, 1.6, true);
     if (window.Net && Net.active()) Net.send({ t: "atk", id: mySlot(), w: wi, m: -1, a: Math.round(a * 1000) / 1000, b: [Tm.r, 1.6] });
@@ -582,6 +583,7 @@
     for (const id of Gear.PERISH()) { const n = Gear.count(id); if (!n) continue; if (nI && nI % iPer === 0) { ix = rx; y += 18; } itemIcon(hudTmp(), id, 0, 0); sctx.drawImage(hudTmpC, 0, 0, 16, 16, ix * u, y * u, 16 * u, 16 * u); T2(String(n), ix + 17, y + 6, 6, "#fff6dc"); card(ix, y, 16, 16, "item", id); ix += 27; nI++; }
     if (!nI) T2("none", rx, y + 4, 6, "#5a4a58");
     T2(`packed for battle: ${Gear.pack().map(itemName).join(", ") || "nothing"}`, rx, y + 20, 5, "#c8b890");
+    if (window.Dock) Dock.drawInv(sctx, rx, y + 32, colW, u, T2);
     T2(TOUCH ? "Tap to close" : "I or Esc to close", VW / 2, py0 + ph - 10, 5, "#a89880", "center");
     sctx.textAlign = "left";
   }
@@ -745,7 +747,7 @@
     return [weapons, armors, items, Gear.pack()];
   };
   function openLoadout(dest) { loadoutUI.open = true; loadoutUI.dest = dest; loadoutUI.sec = 0; loadoutUI.sel = [0, 0, 0, 0]; loadoutUI.msg = ""; Gear.packTidy(true); Ambience.sfx && Ambience.sfx("equip"); }
-  const itemName = (id) => (id === "tonic" ? "ʻŌhelo tonic" : id === "salve" ? "Noni salve" : id === "draught" ? "Māmaki draught" : Gear.TALISMANS[id].name);
+  const itemName = (id) => (Gear.ITEM_NAMES[id] || (Gear.TALISMANS[id] ? Gear.TALISMANS[id].name : id));
   function prepAct(sec, i) {
     const L = prepLists();
     if (sec === 0) toggleEquip(L[0][i]);
@@ -1011,7 +1013,7 @@
       player.moving = true;
       return;
     }
-    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || pick.open || (window.UI && UI.open) || (window.Cine && Cine.active && Cine.freeze) || fade.dir === 1) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
+    if (dialog || globe.open || loadoutUI.open || forgeUI.open || shopUI.open || invUI.open || pick.open || (window.UI && UI.open) || (window.Fishing && Fishing.active) || (window.Cine && Cine.active && Cine.freeze) || fade.dir === 1) { player.moving = false; player.frame = Combat.busy ? 2 : 0; return; }
     // mid-swing you can still walk, at half speed, still facing your blow
     const swinging = Combat.busy;
     let ix = 0, iy = 0;
@@ -1057,7 +1059,7 @@
       if (Level.cur && Level.cur.def.magma) return v >= 11 && v <= 13 ? "lava" : v === 15 ? "crust" : "cinder";
       return v === 9 || v === 10 ? "wood" : v === 3 ? "grass" : v === 4 ? "sand" : v === 2 ? "dirt" : v >= 11 && v <= 13 ? "water" : v >= 5 ? "tile" : "dirt";
     }
-    if (World.bridges.some((b) => x > b.x0 && x < b.x1 && Math.abs(y - b.y) < 18)) return "wood";
+    if (World.bridges.some((b) => x > b.x0 && x < b.x1 && Math.abs(y - b.y) < 18) || (window.Dock && Dock.onPier(x, y))) return "wood";
     const t = World.terrAt(x, y);
     return t === World.SAND ? "sand" : t === World.PATH || t === World.PLAZA ? "tile" : t === World.WATER ? "water" : "grass";
   }
@@ -1260,7 +1262,8 @@
     if (window.Story && Story.islandTick(player)) { pressedE = false; return; }
     // the villagers: talk to whoever is nearest (they stop, turn to you, and speak)
     const vp = window.Village && Village.nearest(player.x, player.y, 30);
-    const plot = !vp && Forge.plotAt(player.x, player.y);
+    const dk = !vp && window.Dock && Dock.interact(player, pressedE); if (dk === true) { pressedE = false; return; }
+    const plot = !vp && !dk && Forge.plotAt(player.x, player.y);
     for (const sh of beach) if (!sh.got && Math.hypot(sh.x - player.x, sh.y - player.y) < 16) { sh.got = true; gotShell(sh.k); Gear.state().beach = beach.filter((b) => !b.got).map((b) => ({ x: b.x, y: b.y, k: b.k })); }
     const nearHut = !ruined && Math.hypot(player.x - HD.x, player.y - HD.y) < 30;
     const M = World.caveMouth;
@@ -1271,6 +1274,7 @@
     const nearDoor = Math.hypot(door.x - player.x, door.y - 10 - player.y) < 40;
     const spot = window.Story && Story.spotAt(player.x, player.y);
     if (vp) prompt = { x: vp.x, y: vp.y - 36 };
+    else if (dk) prompt = dk;
     else if (spot) prompt = { x: spot.x, y: spot.y - 40 };
     else if (plot) prompt = { x: plot.x, y: plot.y - 44 };
     else if (nearDoor) prompt = { x: door.x, y: door.y - 52 };
@@ -1582,7 +1586,7 @@
 
   const E_KEY = ["oooooo", "owwwwo", "owoooo", "owwwoo", "owoooo", "owwwwo", "oooooo"];
   function drawPrompt(ctx, ox, oy, t) {
-    if (!prompt || dialog || (window.Cine && Cine.active)) return;
+    if (!prompt || dialog || (window.Cine && Cine.active) || (window.Fishing && Fishing.active)) return;
     const x = Math.round(prompt.x - ox) - 5, y = Math.round(prompt.y - oy + Math.sin(t * 4) * 1.5);
     ctx.fillStyle = "#1c1420"; ctx.fillRect(x - 2, y - 2, 14, 13);
     ctx.fillStyle = "#f4e4c0"; ctx.fillRect(x - 1, y - 1, 12, 11);
@@ -1661,7 +1665,7 @@
   }
   function itemIcon(ctx, id, x, y) {
     ctx.fillStyle = "#140c16"; ctx.fillRect(x, y, 16, 16); ctx.fillStyle = "#3a2a3e"; ctx.fillRect(x + 1, y + 1, 14, 14);
-    if (id === "tonic" || id === "salve" || id === "draught" || Gear.TALISMANS[id]) { ctx.drawImage(ItemArt.item(id, 16), x, y); if (Gear.TALISMANS[id]) { ctx.fillStyle = Gear.ELEMENTS[Gear.TALISMANS[id].el].col; ctx.fillRect(x + 1, y + 14, 14, 1); } }
+    if (Gear.HEALS.includes(id) || Gear.TALISMANS[id]) { ctx.drawImage(ItemArt.item(id, 16), x, y); if (Gear.TALISMANS[id]) { ctx.fillStyle = Gear.ELEMENTS[Gear.TALISMANS[id].el].col; ctx.fillRect(x + 1, y + 14, 14, 1); } }
   }
   function drawItems(ctx) {
     // the battle pack, top right: the heal (H) and the talisman (T) you're carrying; in a level each is
@@ -2126,6 +2130,7 @@
     if (compUI.open) drawCompGear(t);
     drawCards();
     if (pick.open) drawPicker(t);
+    if (window.Fishing && Fishing.active && scene === "island") Fishing.hud(sctx, VW, VH, SCALE, t, cam);
     if (window.UI && UI.open) UI.draw(sctx, VW, VH, SCALE, t);
     if (window.Cine) Cine.drawOverlay(sctx, VW, VH, SCALE, t);
     if (fade.a > 0) { sctx.fillStyle = `rgba(2,3,8,${Math.min(1, fade.a)})`; sctx.fillRect(0, 0, screen.width, screen.height); }
@@ -2297,6 +2302,7 @@
     const gdt = flowT > 0 ? dt * 0.35 : dt;           // perfect-dodge slow motion
     if (window.Cine) Cine.update(dt);
     if (window.Village) Village.update(dt, time, scene);
+    if (window.Fishing && Fishing.active) Fishing.update(dt, time, player, scene);
     if (window.Cine && Cine.active && Cine.freeze) { if (window.Companions) Companions.idle(dt, time, scene); }   // a cutscene: the world holds still while it plays
     else if (Combat.hitstop > 0) Combat.hitstop -= dt;     // impact frame: the world holds still for a beat
     else {
@@ -2348,6 +2354,7 @@
     cam.fy = K.clamp(player.y - 12 - VH / 2 - cam.lift, 0, Math.max(0, SH - VH - 1));
     // a lookout: the camera eased out over the view
     const co = scene === "level" && Level.cur && Level.cur.camOff; if (co) { cam.fx = K.clamp(cam.fx + co.x, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(cam.fy + co.y, 0, Math.max(0, SH - VH - 1)); }
+    const fcam = scene === "island" && window.Fishing && Fishing.camera && Fishing.camera(); if (fcam) { cam.fx = K.clamp(fcam.x - VW / 2, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(fcam.y - VH / 2, 0, Math.max(0, SH - VH - 1)); }
     const ccam = window.Cine && Cine.camera(); if (ccam) { cam.fx = K.clamp(ccam.x - VW / 2, 0, Math.max(0, SW - VW - 1)); cam.fy = K.clamp(ccam.y - VH / 2, 0, Math.max(0, SH - VH - 1)); }
     const shk = Combat.shake * Combat.shake * 5;
     if (shk > 0.05) { cam.fx += (K.noise(time * 37, 1) - 0.5) * 2 * shk; cam.fy += (K.noise(time * 37, 9) - 0.5) * 2 * shk; cam.fx = Math.max(0, cam.fx); cam.fy = Math.max(0, cam.fy); }

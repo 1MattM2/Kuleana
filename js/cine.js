@@ -39,6 +39,7 @@
     explorer: { name: "Kawika", art: "n", npc: "kawika", col: "#b8d870" },
     medic: { name: "Lehua", art: "v", col: "#9ae07a" },
     warrior: { name: "Kekoa", art: "v", col: "#ff6a5a" },
+    fisher: { name: "Nalu", art: "n", npc: "nalu", col: "#8ad8e8" },
     sorcerer: { name: "ʻAnāʻanā", col: "#c86aff" },
     ku: { name: "Kū", col: "#ff5a3a" },
     maui: { name: "Māui", col: "#5ae8ff" },

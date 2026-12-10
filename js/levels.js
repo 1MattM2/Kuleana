@@ -1268,9 +1268,9 @@
       if (b.vy !== undefined) { b.vy += 220 * dt; b.y += b.vy * dt; if (b.vy > 0 && t - b.t0 > 0.3) { delete b.vy; onGround(b); } }
       // picked up from a generous reach, and drawn the last few pixels toward the hero
       for (const q of heroes) { const dd = Math.hypot(q.x - b.x, q.y - 8 - b.y); if (!b.got && !b.reward && !q.dead && dd < 40 && dd > 1 && b.vy === undefined) { const k = Math.min(1, dt * 6); b.x += (q.x - b.x) * k; b.y += (q.y - 8 - b.y) * k; } }
-      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.run) { Level.onRunShell && Level.onRunShell(b, q); api.sfx("pickup"); } else if (b.shell) api.shell(b.shell, q); else if (b.item) { Level.onItem ? Level.onItem(b.item, q, b) : 0; api.sfx("pickup"); } else { api.heal(2, q); api.sfx("berry"); } }
+      for (const q of heroes) if (!b.got && !q.dead && (!b.reward || (b.vy === undefined && t - b.t0 > 1)) && Math.hypot(q.x - b.x, q.y - 8 - b.y) < 26) { b.got = true; if (b.reward) { Level.onReward && Level.onReward(b.reward); api.sfx("pickup"); } else if (b.el) api.shard(b.el, q); else if (b.run) { Level.onRunShell && Level.onRunShell(b, q); api.sfx("pickup"); } else if (b.shell) api.shell(b.shell, q); else if (b.egg) { Level.onEgg && Level.onEgg(b.egg, q, b); api.sfx("pickup"); } else if (b.item) { Level.onItem ? Level.onItem(b.item, q, b) : 0; api.sfx("pickup"); } else { api.heal(2, q); api.sfx("berry"); } }
     }
-    L.pickups = L.pickups.filter((b) => !b.got && (b.beach || b.reward || b.keep || t - b.t0 < (b.el || b.shell || b.item ? 90 : 40)));
+    L.pickups = L.pickups.filter((b) => !b.got && (b.beach || b.reward || b.keep || t - b.t0 < (b.el || b.shell || b.item || b.egg ? 90 : 40)));
   };
   function rewards(heroes, P0, L, t) {
     const Pc = heroes.find((q) => !q.dead) || P0, nb = 3 + 2 * (heroes.length - 1);
@@ -1492,7 +1492,7 @@
     eachBridge(ox, oy, LW, LH, (v, X, Y, tx, ty) => { const tm = L.tm, a = v === BH ? tm.at(tx, ty - 1) !== v : tm.at(tx - 1, ty) !== v, b = v === BH ? tm.at(tx, ty + 1) !== v : tm.at(tx + 1, ty) !== v; ctx.drawImage(bridgeTile(v, (tx * 7 + ty * 3) % 3, a, b), X, Y); });
     for (const v of L.vines) if (v.x > ox - 10 && v.x < ox + LW + 10 && v.y > oy - 60 && v.y < oy + LH + 10) Ruins.drawVine(ctx, v.x - ox, v.y - oy, v.len, t, v.ph);
     for (const b of L.pickups) if (b.reward) drawReward(ctx, b, b.x - ox, b.y - oy, t);
-    for (const b of L.pickups) { if (b.reward) continue; const bob = b.vy === undefined ? Math.round(Math.sin(t * 3 + b.x) * 1.5) : 0; if (b.el) drawShard(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.item) drawTalisman(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.shell) { ctx.drawImage(Gear.shellArt(b.shell), Math.round(b.x - 8 - ox), Math.round(b.y - 12 - oy + bob)); if (Math.sin(t * 3 + b.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(b.x + 3 - ox), Math.round(b.y - 11 - oy + bob), 1, 1); } } else ctx.drawImage(Ruins.berry, Math.round(b.x - 4 - ox), Math.round(b.y - 6 - oy + bob)); }
+    for (const b of L.pickups) { if (b.reward) continue; const bob = b.vy === undefined ? Math.round(Math.sin(t * 3 + b.x) * 1.5) : 0; if (b.el) drawShard(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.egg) { if (Level.drawEgg) Level.drawEgg(ctx, b, b.x - ox, b.y - oy + bob, t); } else if (b.item) drawTalisman(ctx, b, b.x - ox, b.y - oy + bob, t); else if (b.shell) { ctx.drawImage(Gear.shellArt(b.shell), Math.round(b.x - 8 - ox), Math.round(b.y - 12 - oy + bob)); if (Math.sin(t * 3 + b.x) > 0.85) { ctx.fillStyle = "#ffffff"; ctx.fillRect(Math.round(b.x + 3 - ox), Math.round(b.y - 11 - oy + bob), 1, 1); } } else ctx.drawImage(Ruins.berry, Math.round(b.x - 4 - ox), Math.round(b.y - 6 - oy + bob)); }
   };
   // an elemental shard: a faceted crystal in its element's colour, turning and glinting
   // a reward floating over the ground in a column of sunlight: the weapon itself, the armour on a little
