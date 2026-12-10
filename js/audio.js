@@ -27,10 +27,18 @@
   function filt(type, f, q) { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q || 0.7; return b; }
   // Ambience levels are steered every frame; scheduling an automation event on ~15 params 60 times a
   // second floods the audio thread's event lists. Only schedule when the target really moves.
+  // What each param was last steered to is kept HERE, not as a property on the AudioParam: WebKit (Safari)
+  // hands out a fresh AudioParam wrapper whenever its garbage collector has dropped the old one, so anything
+  // stored on `windG.gain` vanished every few seconds; every ambience layer then looked unwanted at once and
+  // was unplugged (sleepLayers) for a quarter of a second: the waves and the wind cutting out. The map also
+  // holds each param strongly, so its wrapper (and its identity) lives as long as the game does. Only the
+  // standing graph's params are steered with set(), so the map stays small.
+  const PST = new Map();
+  const pst = (p) => { let q = PST.get(p); if (!q) PST.set(p, (q = { tgt: undefined, at: -1, on: -1e9 })); return q; };
   const set = (p, v, tc) => {
-    const now = ac.currentTime, last = p._tgt;
-    if (last !== undefined && Math.abs(v - last) <= Math.max(0.0015, Math.abs(last) * 0.03) && now - p._at < 0.5) return;
-    p._tgt = v; p._at = now; if (v > 0) p._on = now;
+    const now = ac.currentTime, q = pst(p), last = q.tgt;
+    if (last !== undefined && Math.abs(v - last) <= Math.max(0.0015, Math.abs(last) * 0.03) && now - q.at < 0.5) return;
+    q.tgt = v; q.at = now; if (v > 0) q.on = now;
     p.setTargetAtTime(v, now, tc || 0.25);
   };
   // A cheap algorithmic reverb (parallel feedback-delay combs behind two allpass diffusers), all of it
@@ -54,14 +62,14 @@
   // thread stops computing them (a gain of 0 still costs the whole chain behind it); they plug back in the
   // moment they're wanted.
   const layers = [];
-  const layer = (g, outs) => { layers.push({ g, outs, on: true }); return g; };
+  const layer = (g, outs) => { layers.push({ g, outs, on: true, q: pst(g.gain) }); return g; };
   let sleepT = 0;
   function sleepLayers() {
     const now = ac.currentTime; if (now < sleepT) return; sleepT = now + 0.25;
     for (const L of layers) {
-      const p = L.g.gain, want = (p._tgt || 0) > 0;
+      const q = L.q, want = (q.tgt || 0) > 0;
       if (want && !L.on) { for (const o of L.outs) L.g.connect(o); L.on = true; }
-      else if (!want && L.on && now - (p._on || 0) > 4) { L.g.disconnect(); L.on = false; }
+      else if (!want && L.on && q.tgt !== undefined && now - q.on > 4) { L.g.disconnect(); L.on = false; }
     }
   }
 
@@ -572,6 +580,8 @@
     lastKind[kind] = now; return true;
   };
   Amb.load = () => liveNodes;
+  Amb._beds = () => [windG, rustleG, surfG, washG, riverG, bugG];   // (for measuring)
+  Amb._layersOn = () => layers.map((L) => (L.on ? 1 : 0));
   Amb._made = () => { made++; };
   // ---- sounds rendered ahead of time
   // A sound built live is 25-160 nodes the audio thread must run for every copy of it, which in a busy fight
