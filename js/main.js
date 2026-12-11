@@ -111,6 +111,7 @@
     if (window.Title && Title.open) return;
     if (e.target && e.target.tagName === "INPUT") return;          // typing a join code
     if (window.Menu && Menu.open) { if (!e.repeat) Menu.key(e); for (const k in keys) keys[k] = false; return; }
+    if (window.SR && SR.active) { window.Ambience && Ambience.start(); SR.key(e.code, true, e.repeat, e); return; }   // the Sea Roads mode takes every key (js/sr_main.js)
     if (window.Cine && Cine.active) { if (e.code === "Escape") Cine.skipHeld = true; else if (!e.repeat && (e.code === "KeyE" || e.code === "Enter" || e.code === "Space" || e.code === "KeyJ")) Cine.press(); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (window.UI && UI.open) { if (!e.repeat) UI.key(e.code); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
     if (window.Fishing && Fishing.active && !dialog) { Fishing.key(e.code, true, e.repeat); for (const k in keys) keys[k] = false; e.preventDefault(); return; }
@@ -160,7 +161,7 @@
     const k = kw.last; if (!k || !keys[k] || !kw.gap) return;
     if (performance.now() - kw.at[k] > Math.max(900, kw.gap * 2.2)) { keys[k] = false; kw.last = null; }
   }
-  addEventListener("keyup", (e) => { if (window.Fishing && Fishing.active) Fishing.key(e.code, false); if (e.code === "Escape" && window.Cine) Cine.skipHeld = false; keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
+  addEventListener("keyup", (e) => { if (window.SR && SR.active) { SR.key(e.code, false, false, e); return; } if (window.Fishing && Fishing.active) Fishing.key(e.code, false); if (e.code === "Escape" && window.Cine) Cine.skipHeld = false; keys[e.code] = false; if (kw.last === e.code) kw.last = null; if (e.key === "Meta" || e.key === "Control" || e.key === "Alt" || e.metaKey) releaseAll(); });
   addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey) releaseAll(); }, true);
   document.addEventListener("visibilitychange", releaseAll);
   addEventListener("pagehide", releaseAll);
@@ -186,6 +187,7 @@
   if (window.TouchPad) TouchPad.hitHud = (e) => !(window.Title && Title.open) && !(window.Menu && Menu.open) && !!hudAt(toG(e));
   addEventListener("pointerdown", (e) => {
     if (window.Title && Title.open) return; window.Ambience && Ambience.start(); if (window.Menu && Menu.open) return;
+    if (window.SR && SR.active) { SR.pointer("down", e); return; }
     if (window.Cine && Cine.active) { if (!Cine.press()) Cine.skipHeld = true; return; }
     if (window.UI && UI.open) { UI.tap(e); return; } if (pick.open) { pickTap(e); return; } if (invUI.open) { invUI.open = false; return; }
     if (shopUI.open) { shopTap(e); return; } if (forgeUI.open) { forgeTap(e); return; } if (compUI.open) { compTap(e); return; } if (loadoutUI.open) { loadoutTap(e); return; } if (globe.open) { globeTap(e); return; }
@@ -201,7 +203,7 @@
     if (e.button === 0 && !dialog && fade.dir === 0) Combat.attack(); if (e.button === 2 && !dialog && fade.dir === 0) startRoll();
   });
   addEventListener("contextmenu", (e) => e.preventDefault());
-  addEventListener("wheel", (e) => Combat.cycle(e.deltaY > 0 ? 1 : -1), { passive: true });
+  addEventListener("wheel", (e) => { if (window.SR && SR.active) { SR.wheel(e); return; } Combat.cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   addEventListener("blur", () => releaseAll());
 
   // ------------------------------------------------------------------ player
@@ -291,6 +293,9 @@
       case "revive":   // a partner held you up for long enough: back on your feet with half your hearts
         if (player.dead && player.downed) { player.dead = false; player.downed = false; player.hp = Math.ceil(player.maxHp / 2); player.inv = 2; banner = { title: "REVIVED", sub: (m.by || "A partner") + " got you back up", t0: time }; Ambience.sfx && Ambience.sfx("berry"); }
         break;
+      case "srHello":      // a Sea Roads host (js/sr_main.js): leave first (leaving sets its own banner), then say why
+        if (Net.isGuest()) { Net.leave(true); banner = { title: "CO-OP", sub: "That game is out on the Sea Roads: the modes don't match", t0: time }; }
+        break;
       // joining a host's test world: you get everything too (your own save is kept first, and nothing after is saved)
       case "sync": if (m.test && !testWorld && Net.isGuest()) { Game.save(); beginTestWorld(); banner = { title: "THE TEST WORLD", sub: "Your host's sandbox: everything is yours too. Nothing here is kept.", t0: time + 0.6 }; }
         if (m.world && Net.isGuest()) Gear.coopWorld = m.world;   // the host's village and Hale Koa: open to you while you play together
@@ -337,16 +342,20 @@
     sfxQ.length = Math.min(sfxQ.length, 16);
   }
   if (window.Net) {
-    Net.onData = onNet;
+    // while the Sea Roads mode is up, co-op messages and events go to it (js/sr_main.js) instead
+    const srOn = () => !!(window.SR && SR.active);
+    Net.onData = (m, from) => (srOn() ? SR.onNet(m, from) : onNet(m, from));
     Net.onConnect = (slot) => {
+      if (srOn()) { SR.onConnect(slot); return; }
       if (window.Title && Title.open) Title.quickStart();
       if (Net.isHost()) {
         banner = { title: "CO-OP", sub: `A partner has joined (${Net.count()} heroes)`, t0: time };
         Net.sendTo(slot, { t: "scene", to: sceneName(), n: Net.count() }); Net.sendTo(slot, { t: "sync", world: worldSync(), test: testWorld ? 1 : 0, portal: Level.portalUnlocked ? 1 : 0, heel: Level.heelTaken ? 1 : 0, un: [...Level.unlocked] });
       } else banner = { title: "CO-OP", sub: "You joined the party", t0: time };
     };
-    Net.onRoster = (slots) => { for (const s of [...mates.keys()]) if (!slots.includes(s)) mates.delete(s); };
+    Net.onRoster = (slots) => { if (srOn()) { SR.onRoster(slots); return; } for (const s of [...mates.keys()]) if (!slots.includes(s)) mates.delete(s); };
     Net.onDisconnect = (was, slot) => {
+      if (srOn()) { SR.onDisconnect(was, slot); return; }
       banner = { title: "CO-OP", sub: was === "host" && slot >= 0 ? "A partner has left" : "Co-op has ended", t0: time };
       if (was === "host" && slot >= 0) { mates.delete(slot); return; }
       mates.clear(); Gear.coopWorld = null;
@@ -2290,6 +2299,7 @@
     keyWatch();
     last = now;
     if (window.Title && Title.open) { renderTitleSea(now / 1000); requestAnimationFrame(frame); return; }   // the title screen is up: the world waits
+    if (window.SR && SR.active) { try { SR.frame(dt, now); } catch (e) { console.error(e); } K.perf.tick(performance.now() - work0); requestAnimationFrame(frame); return; }   // the Sea Roads mode runs instead (the island waits)
     time += dt; playT += dt;
     Gear.battle = scene === "level" && !!Level.cur && Level.cur.name !== "sanctum";
     const gst = Gear.stats();
@@ -2441,6 +2451,9 @@
     keys, refreshGear: () => applyGear(), openShop: () => openShop(), openForge: () => openForgeUI(), openGlobe: () => openGlobe(), openLoadout: (dest) => openLoadout(dest), openCompGear: (who, onGo) => openCompGear(who, onGo),
     grant: (id) => grant(id), save: () => Game.save(), test: () => testWorld, levelApi: () => levelApi, pressedE: () => pressedE,
     mates: () => matesHere(), hurt: (d, x, y, src) => hurtPlayer(d, x, y, src), blocked: (x, y) => blocked(x, y),
+    // the screen, for a mode that draws for itself (the Sea Roads): the canvas, its context, the whole-number scale, the
+    // view in game pixels, device pixels per CSS pixel, and whether this is a touch screen
+    srView: () => ({ screen, sctx, SCALE, VW, VH, dpr: screen.width / Math.max(1, lastVW || innerWidth), TOUCH }),
     fadeBusy: () => fade.dir !== 0, setPrompt: (x, y) => { prompt = { x, y }; }, openGate: (n) => openGate(n), openGlobe: () => openGlobe(),
   };
   let DEFAULT_WEAPONS = [], playT = 0, saveT = 0, slot = 0;
@@ -2450,7 +2463,7 @@
       return { v: 1, t: Date.now(), play: playT, where: scene === "level" && !Level.cur.def.dojo ? Level.cur.name : "island", x: Math.round(scene === "island" ? player.x : World.START.x), y: Math.round(scene === "island" ? player.y : World.START.y),
         unlocked: [...Level.unlocked], cleared: Level.cleared.size, clearedList: [...Level.cleared], heel: !!Level.heelTaken, portal: !!Level.portalUnlocked, weapons: [...Combat.unlocked], loadout: [...Combat.loadout], cur: Combat.cur, gear: Gear.snapshot(), place: placeName() };
     },
-    save() { if (!slot || !window.Title || fade.dir !== 0 || testWorld) return; Title.store.set(slot, Game.snapshot()); saveT = time; },
+    save() { if ((window.SR && SR.active) || !slot || !window.Title || fade.dir !== 0 || testWorld) return; Title.store.set(slot, Game.snapshot()); saveT = time; },
     begin(n, d, opts) {
       slot = n; playT = d ? d.play || 0 : 0; saveT = time;
       Level.unlocked = new Set(d ? d.unlocked : ["highlands"]); Level.cleared = new Set(d ? d.clearedList || [] : []); if (Level.unlocked.has("halls")) Level.unlocked.add("heart");   // (Section 3's third land was the Halls of the Brood: now the Turning Heart)

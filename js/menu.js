@@ -79,8 +79,8 @@
       else if (a === "host") Net.host();
       else if (a === "join") Net.join(el.querySelector(".mn-code").value);
       else if (a === "leave") Net.leave();
-      else if (a === "save") { window.Game && Game.save(); t.textContent = "Saved"; setTimeout(() => (t.textContent = "Save game"), 1200); }
-      else if (a === "quit") { M.toggle(false); window.Game && Game.quit(); }
+      else if (a === "save") { if (window.SR && SR.active) SR.save(); else window.Game && Game.save(); t.textContent = "Saved"; setTimeout(() => (t.textContent = "Save game"), 1200); }
+      else if (a === "quit") { M.toggle(false); if (window.SR && SR.active) SR.exit(); else window.Game && Game.quit(); }
       else if (a === "mute") { window.Ambience && Ambience.toggleMute(); M.refresh(); }
     });
     el.querySelector('[data-a="vol"]').addEventListener("input", (e) => { const v = +e.target.value; window.Ambience && Ambience.setVolume(v / 100); el.querySelector(".mn-volv").textContent = v + "%"; });

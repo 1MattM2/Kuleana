@@ -7,16 +7,25 @@
 // transforms (the compositor), so it keeps moving even while the main thread builds the world.
 //
 // Saves live in this browser (localStorage, "kuleana.slot.1..3"). Game.snapshot()/Game.apply() in
-// main.js decide what goes in a save.
+// main.js decide what goes in a save. The Sea Roads (js/sr_main.js) is a second mode with its own three slots
+// ("kuleana.sea.1..3", through Title.storeFor); it is entered from its own title item, never through Game.
 (function () {
   const Title = (window.Title = { open: true, ready: false, slot: 0 });
-  const SLOTS = 3, KEY = (n) => "kuleana.slot." + n;
-  const store = {
-    get(n) { try { const v = localStorage.getItem(KEY(n)); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
-    set(n, d) { try { localStorage.setItem(KEY(n), JSON.stringify(d)); return true; } catch (e) { return false; } },
-    del(n) { try { localStorage.removeItem(KEY(n)); } catch (e) {} },
+  const SLOTS = 3;
+  // a set of save slots under one localStorage prefix ("kuleana.slot." for the island, "kuleana.sea." for the Sea Roads)
+  Title.storeFor = (prefix) => {
+    const KEY = (n) => prefix + n;
+    return {
+      prefix,
+      get(n) { try { const v = localStorage.getItem(KEY(n)); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+      set(n, d) { try { localStorage.setItem(KEY(n), JSON.stringify(d)); return true; } catch (e) { return false; } },
+      del(n) { try { localStorage.removeItem(KEY(n)); } catch (e) {} },
+    };
   };
-  Title.store = store;
+  const store = Title.storeFor("kuleana.slot.");
+  const seaStore = Title.storeFor("kuleana.sea.");
+  Title.store = store; Title.seaStore = seaStore;
+  const cur = () => (Title.purpose === "sea" ? seaStore : store);   // the slots on screen
 
   // ---------------------------------------------------------------- the page
   const PX = innerHeight < 560 ? 2 : innerHeight < 820 ? 3 : 4;   // one art pixel on screen (smaller on short screens)
@@ -47,6 +56,7 @@
   #title .slots{display:none;flex-direction:column;gap:10px;width:100%}
   #title.slotsOpen .slots{display:flex} #title.slotsOpen .menu{display:none}
   #title .slotsHead{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:#f2cfa0;margin-bottom:2px}
+  #title .slotsSub{margin-top:5px;font-size:11px;letter-spacing:.18em;text-transform:none;font-style:italic;color:#cfe9ee;opacity:.8}
   #title .slot{display:flex;align-items:center;gap:14px;text-align:left;background:#04182acc;border:1px solid #f2cfa033;color:#f6ead2;padding:12px 16px;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
   #title .slot.on{border-color:#ffd27a;background:#0a2a40e6}
   #title .slot .n{font-family:'Marcellus SC',Georgia,serif;font-size:26px;color:#ffd27a;width:22px;text-align:center}
@@ -90,6 +100,7 @@
       { k: "new", label: "New Game" },
       { k: "load", label: "Load Game", off: !has },
       { k: "test", label: "Test World" },
+      { k: "sea", label: "Sea Roads", off: !window.SR },
       { k: "settings", label: "Settings" },
     ];
     const m = el.querySelector(".menu"); m.innerHTML = "";
@@ -99,20 +110,25 @@
   }
   function buildSlots(purpose) {
     mode = "slots"; Title.purpose = purpose; el.classList.add("slotsOpen"); pending = null; el.querySelector(".confirm").style.display = "none";
-    el.querySelector(".slotsHead").textContent = purpose === "new" ? "Begin a new voyage in" : "Continue a voyage";
+    const sea = purpose === "sea", S = cur();
+    el.classList.toggle("sea", sea);
+    el.querySelector(".slotsHead").innerHTML = sea ? `Nā Ala Kai &middot; The Sea Roads<div class="slotsSub">Set after the main story</div>` : purpose === "new" ? "Begin a new voyage in" : "Continue a voyage";
     const list = el.querySelector(".list"); list.innerHTML = "";
     for (let n = 1; n <= SLOTS; n++) {
-      const d = store.get(n), b = document.createElement("div");
+      const d = S.get(n), b = document.createElement("div");
       b.className = "slot"; b.dataset.n = n;
-      b.innerHTML = `<div class="n">${n}</div><div class="t"><div class="a">${d ? d.place || "The Sunward Shore" : "Empty slot"}</div><div class="b">${d ? `${d.cleared || 0} of 3 lands cleared &middot; ${fmtTime(d.play)} &middot; ${fmtDate(d.t)}` : purpose === "new" ? "Start here" : "&mdash;"}</div></div>${d ? '<button class="x" data-del="1">Erase</button>' : ""}`;
+      const line = sea ? (d ? `Day ${(d.day || 0) + 1} &middot; ${fmtTime(d.play)} &middot; ${fmtDate(d.t)}` : "Set sail here")
+        : d ? `${d.cleared || 0} of 3 lands cleared &middot; ${fmtTime(d.play)} &middot; ${fmtDate(d.t)}` : purpose === "new" ? "Start here" : "&mdash;";
+      b.innerHTML = `<div class="n">${n}</div><div class="t"><div class="a">${d ? d.place || (sea ? "Kuleana Waters" : "The Sunward Shore") : "Empty slot"}</div><div class="b">${line}</div></div>${d ? '<button class="x" data-del="1">Erase</button>' : ""}`;
       b.onmouseenter = () => { slotSel = n - 1; paint(); };
       b.onclick = (e) => {
-        if (e.target.dataset.del) { if (pending && pending.n === n && pending.what === "erase") { store.del(n); buildSlots(Title.purpose); } else ask(n, "erase"); return; }
+        if (e.target.dataset.del) { if (pending && pending.n === n && pending.what === "erase") { S.del(n); buildSlots(Title.purpose); } else ask(n, "erase"); return; }
         slotSel = n - 1; pickSlot();
       };
       list.appendChild(b);
     }
-    slotSel = Math.max(0, purpose === "load" ? latest() - 1 : [1, 2, 3].findIndex((n) => !store.get(n)));
+    let lt = 0, lb = 0; if (sea) for (let n = 1; n <= SLOTS; n++) { const d = S.get(n); if (d && d.t > lb) { lb = d.t; lt = n; } }
+    slotSel = Math.max(0, sea ? (lt ? lt - 1 : 0) : purpose === "load" ? latest() - 1 : [1, 2, 3].findIndex((n) => !store.get(n)));
     paint();
   }
   function ask(n, what) {
@@ -121,6 +137,7 @@
     c.textContent = what === "erase" ? `Erase voyage ${n}? Press again to confirm.` : `Slot ${n} holds a voyage. Press again to overwrite it.`;
   }
   function pickSlot() {
+    if (Title.purpose === "sea") { const n = slotSel + 1; startSea(n, seaStore.get(n)); return; }   // a filled slot continues; an empty one sets sail
     const n = slotSel + 1, d = store.get(n);
     if (Title.purpose === "load") { if (d) start(n, d); return; }
     if (d && !(pending && pending.n === n && pending.what === "over")) { ask(n, "over"); return; }
@@ -133,9 +150,10 @@
     else if (it.k === "new") buildSlots("new");
     else if (it.k === "load") buildSlots("load");
     else if (it.k === "test") start(0, null, { test: true });
+    else if (it.k === "sea") buildSlots("sea");
     else if (it.k === "settings") window.Menu && Menu.toggle(true, "controls");
   }
-  function back() { mode = "menu"; el.classList.remove("slotsOpen"); buildMenu(); }
+  function back() { mode = "menu"; el.classList.remove("slotsOpen"); el.classList.remove("sea"); buildMenu(); }
   function paint() {
     el.querySelectorAll(".menu .item").forEach((b, i) => b.classList.toggle("on", i === sel && mode === "menu"));
     el.querySelectorAll(".slot").forEach((b, i) => b.classList.toggle("on", i === slotSel));
@@ -148,10 +166,19 @@
     Title.open = false; el.classList.add("gone");
     setTimeout(() => { el.style.display = "none"; }, 1000);
   }
+  // the Sea Roads: its own mode with its own loop (js/sr_main.js). The island world stays built underneath, untouched.
+  function startSea(n, data) {
+    if (!window.SR) return;
+    window.Ambience && Ambience.start && Ambience.start();
+    Title.open = false; Title.slot = 0; el.classList.add("gone");
+    setTimeout(() => { if (!Title.open) el.style.display = "none"; }, 1000);
+    SR.enter(n, data);
+  }
+  Title.startSea = (n) => { if (Title.open && Title.isReady) startSea(n, seaStore.get(n)); };
   // joining a friend's game from the title: start straight into their world (an unsaved guest session)
   Title.quickStart = () => { if (Title.open && Title.isReady) start(0, null); };
   Title.testStart = () => { if (Title.open && Title.isReady) start(0, null, { test: true }); };
-  Title.show = () => { Title.open = true; el.style.display = "block"; requestAnimationFrame(() => el.classList.remove("gone")); mode = "menu"; el.classList.remove("slotsOpen"); buildMenu(); };
+  Title.show = () => { Title.open = true; el.style.display = "block"; requestAnimationFrame(() => el.classList.remove("gone")); mode = "menu"; el.classList.remove("slotsOpen"); el.classList.remove("sea"); buildMenu(); };
   Title.live = () => el.classList.add("live");
   Title.ready = () => { Title.isReady = true; Title.progress(1, "Ready"); setTimeout(() => { el.classList.add("ready"); buildMenu(); }, 250); };
 
@@ -168,7 +195,7 @@
       if (e.code === "ArrowDown" || e.code === "KeyS") { slotSel = (slotSel + 1) % SLOTS; pending = null; el.querySelector(".confirm").style.display = "none"; paint(); }
       else if (e.code === "ArrowUp" || e.code === "KeyW") { slotSel = (slotSel + SLOTS - 1) % SLOTS; pending = null; el.querySelector(".confirm").style.display = "none"; paint(); }
       else if (e.code === "Enter" || e.code === "Space" || e.code === "KeyE") pickSlot();
-      else if (e.code === "Delete" || e.code === "Backspace") { const n = slotSel + 1; if (!store.get(n)) return; if (pending && pending.n === n && pending.what === "erase") { store.del(n); buildSlots(Title.purpose); } else ask(n, "erase"); }
+      else if (e.code === "Delete" || e.code === "Backspace") { const n = slotSel + 1, S = cur(); if (!S.get(n)) return; if (pending && pending.n === n && pending.what === "erase") { S.del(n); buildSlots(Title.purpose); } else ask(n, "erase"); }
       else if (e.code === "Escape") back();
     }
   }, true);

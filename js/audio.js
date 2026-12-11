@@ -774,6 +774,32 @@
       // the forge: the anvil's ring under Kamaka's hammer (soft, it repeats), and the hiss of a quench
       case "clank":     impact(t, 0.35); steel(t, 1580 * r, 0.16, 0.12); steel(t + 0.004, 2390 * r, 0.1, 0.06); break;
       case "steam":     noiseLayer(white, "highpass", t, 1.1, 2600, 1800, 0.7, 0.04, 0.45); noiseLayer(white, "bandpass", t, 0.5, 5200, 4200, 2, 0.01, 0.2); bubbles(t, 0.4, 6, 400, 900, 0.15); break;
+      // ---- the Sea Roads' boat (js/sr_boat.js): wood under strain, a hull meeting rock and sand, a sail, the sea on her bow
+      case "sr_creak": { const d = rnd(0.35, 0.6), f = rnd(55, 85);      // stick-slip: a click train rising and settling, through the hull's wooden body
+        for (const [bf, q, v] of [[rnd(700, 950), 7, 0.5], [rnd(1700, 2100), 9, 0.25]]) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * rnd(1.3, 1.7), t + d * 0.6); o.frequency.linearRampToValueAtTime(f * rnd(0.9, 1.2), t + d); const fl = filt2("bandpass", t, bf, bf * 0.9, d, q), g = amp(t, d * 0.3, d, v * 0.9); o.connect(fl); fl.connect(g); out(g, rnd(-0.3, 0.3)); o.start(t); o.stop(t + d + 0.05); }
+        noiseLayer(pinkB, "bandpass", t, d, 1200, 900, 3, d * 0.3, 0.12); break; }
+      case "sr_bump":   knock(t, 0.8); noiseLayer(brownB, "lowpass", t, 0.35, 420, 110, 0.8, 0.004, 1.0); noiseLayer(white, "bandpass", t + 0.02, 0.32, 1500, 650, 2.5, 0.01, 0.22); splash(t + 0.03, 0.45); break;
+      case "sr_scrape": noiseLayer(brownB, "lowpass", t, 0.5, 300, 120, 0.8, 0.03, 0.8); noiseLayer(white, "bandpass", t, 0.45, 2400, 900, 1.6, 0.03, 0.18); for (let k = 0; k < 6; k++) noiseLayer(white, "bandpass", t + k * rnd(0.04, 0.08), 0.04, rnd(1800, 3200), 1500, 3, 0.002, 0.08); break;
+      case "sr_luff":   noiseLayer(brownB, "lowpass", t, 0.22, 320, 110, 0.8, 0.006, 0.9); noiseLayer(pinkB, "bandpass", t, 0.16, 520, 260, 1.2, 0.004, 0.6); noiseLayer(white, "highpass", t, 0.05, 2600, 2600, 0.7, 0.002, 0.08); break;
+      case "sr_slap":   noiseLayer(white, "bandpass", t, 0.14, 900, 380, 1.0, 0.004, 0.42); noiseLayer(brownB, "lowpass", t, 0.24, 520, 140, 0.7, 0.006, 0.6); bubbles(t + 0.03, 0.16, 4, 400, 900, 0.1); break;
+      // ---- the Sea Roads' rod (js/sr_angle.js, js/sr_fish.js): the cast, the bite, the fight, the landing
+      case "sr_cast":   whoosh(t, 0.32, 380, 2600, 0.7); noiseLayer(white, "bandpass", t + 0.08, 0.5, 3800, 2400, 4, 0.02, 0.12); noiseLayer(white, "highpass", t + 0.1, 0.42, 5200, 4200, 0.8, 0.05, 0.06); break;   // the rod's swish, then the line hissing off the spool
+      case "sr_plop":   noiseLayer(white, "bandpass", t, 0.12, 1400, 600, 1.4, 0.002, 0.42); oscLayer("sine", t + 0.005, 520, 180, 0.08, 0.002, 0.18); bubbles(t + 0.03, 0.18, 4, 500, 1100, 0.12); break;
+      case "sr_tick":   noiseLayer(white, "bandpass", t, 0.03, 2600, 2200, 5, 0.001, 0.22); knock(t, 0.12); break;     // a tap through the rod
+      case "sr_strike": whoosh(t, 0.2, 260, 1500, 0.9); knock(t + 0.05, 0.4); noiseLayer(brownB, "lowpass", t + 0.05, 0.25, 300, 90, 0.8, 0.004, 0.8); break;   // the rod snapped back, the hook driven home
+      case "sr_snap":   noiseLayer(white, "highpass", t, 0.03, 3800, 3800, 0.7, 0.001, 0.9); noiseLayer(white, "bandpass", t, 0.09, 2200, 900, 3, 0.001, 0.4); whoosh(t + 0.02, 0.3, 900, 300, 0.4); break;   // the line parting: a crack, the slack whipping back
+      case "sr_jump":   splash(t, 0.7); noiseLayer(white, "bandpass", t, 0.3, 1800, 3400, 0.9, 0.01, 0.35); break;
+      case "sr_reenter": splash(t, 1.0); noiseLayer(brownB, "lowpass", t, 0.35, 700, 160, 0.8, 0.004, 0.9); bubbles(t + 0.05, 0.3, 10, 300, 900, 0.22); break;
+      case "sr_land":   noiseLayer(brownB, "lowpass", t, 0.18, 500, 140, 0.8, 0.002, 1.0); knock(t, 0.45); for (let k = 0; k < 4; k++) noiseLayer(brownB, "lowpass", t + 0.12 + k * rnd(0.07, 0.13), 0.06, 420, 200, 1, 0.002, 0.35 * (1 - k * 0.2)); splash(t, 0.25); break;   // a fish on the deck boards, flapping
+      case "sr_net":    whoosh(t, 0.28, 240, 1000, 0.6); splash(t + 0.18, 0.7); noiseLayer(white, "bandpass", t + 0.28, 0.35, 1600, 700, 1.2, 0.02, 0.3); break;
+      case "sr_gaff":   whoosh(t, 0.18, 300, 1700, 0.7); noiseLayer(brownB, "lowpass", t + 0.14, 0.16, 520, 160, 1, 0.002, 1.0); knock(t + 0.14, 0.5); splash(t + 0.16, 0.6); break;
+      case "sr_miss":   whoosh(t, 0.22, 300, 1200, 0.5); splash(t + 0.12, 0.8); bubbles(t + 0.2, 0.25, 6, 300, 800, 0.15); break;
+      // the fish's warnings (0.4 s before its move, heard even when it can't be seen)
+      case "sr_tele_jump": noiseLayer(white, "bandpass", t, 0.4, 1300, 5200, 3, 0.26, 0.24); oscLayer("sine", t, 640, 1560, 0.38, 0.24, 0.035); break;   // the line hissing up as it rises
+      case "sr_tele_dig":  noiseLayer(brownB, "lowpass", t, 0.42, 170, 330, 1.2, 0.06, 0.75); for (let k = 0; k < 7; k++) noiseLayer(white, "bandpass", t + k * rnd(0.045, 0.065), 0.035, rnd(700, 1300), 600, 2.5, 0.002, 0.1); break;   // a grind of coral, low
+      case "sr_tele_run":  { let tt = t; for (let k = 0; k < 10; k++) { noiseLayer(white, "bandpass", tt, 0.022, 2900 + k * 90, 2600, 5, 0.001, 0.1 + k * 0.018); knock(tt, 0.05 + k * 0.01); tt += 0.065 - k * 0.0048; } break; }   // the ratchet waking: clicks racing faster
+      case "sr_boil":   splash(t, 0.45); bubbles(t + 0.04, 0.2, 6, 400, 1000, 0.12); break;
+      case "sr_bird":   { const f = rnd(520, 640); for (let k = 0; k < 2; k++) { const tt = t + k * rnd(0.12, 0.18); noiseLayer(white, "bandpass", tt, 0.1, f * 1.9, f * 1.5, 4, 0.006, 0.12); oscLayer("sawtooth", tt, f, f * 0.72, 0.1, 0.008, 0.025); } break; }   // a noio's dry croak
       case "pop":       bubbles(t, 0.08, 3, 700, 1600, 0.35); noiseLayer(white, "bandpass", t, 0.03, 2400, 1800, 2, 0.001, 0.3); break;
       case "splash":    splash(t, 0.9); bubbles(t + 0.05, 0.3, 12, 300, 900, 0.3); break;
       case "clack":     knock(t, 0.7); noiseLayer(white, "bandpass", t, 0.04, 3500, 3500, 4, 0.001, 0.5); break;
@@ -905,6 +931,7 @@
     if (!ac || !isFinite(px) || !isFinite(py)) return;
     if (ac.state === "suspended") ac.resume();
     sleepLayers();
+    if (Amb.scene && Amb.scene.startsWith("sr_")) { srAmbience(t); return; }    // the Sea Roads mode (js/sr_*.js) mixes its own sea
     // how much ocean / river / jungle is around the player (sampled a few times a second)
     if (t > proxT) {
       proxT = t + 0.3;
@@ -975,6 +1002,20 @@
       nextBird = ac.currentTime + (hi ? 0.6 + Math.random() * 2.2 : 1.8 + Math.random() * 5);
     }
   };
+  // ---- the Sea Roads (js/sr_*.js). The mode sets Amb.srMix each frame (all 0..1): wind, surf, wash, lap, deep, and
+  // windHz (the wind's pitch, 0..1). The island's beds it doesn't use are faded out. A module that needs more can set
+  // Amb.srHook(t, H): H gives the beds, set() and keepBuild(fn) (build long loops that are never auto-freed).
+  const SR_H = { set: (p, v, tc) => set(p, v, tc), keepBuild: (fn) => Amb.keepBuild(fn) };
+  Amb.keepBuild = function (fn) { if (!ac) return null; keep++; try { return fn(ac, master, wet); } finally { keep--; } };
+  function srAmbience(t) {
+    const m = Amb.srMix || {};
+    for (const g of [rustleG, riverG, bugG, cicG, rumbleG, humG]) set(g.gain, 0, 0.8);
+    const w = K.clamp(m.wind || 0, 0, 1.4);
+    set(windG.gain, 0.03 + 0.26 * Math.pow(w, 1.4), 0.4); set(windF.frequency, 260 + 560 * K.clamp(m.windHz !== undefined ? m.windHz : w, 0, 1.4), 0.5);
+    set(surfG.gain, 0.2 * K.clamp(m.surf || 0, 0, 1), 0.4); set(washG.gain, 0.12 * K.clamp(m.wash || 0, 0, 1), 0.2);
+    set(lapG.gain, 0.09 * K.clamp(m.lap || 0, 0, 1), 0.3); set(droneG.gain, 0.07 * K.clamp(m.deep || 0, 0, 1), 1.2);
+    if (Amb.srHook) { SR_H.ac = ac; SR_H.master = master; SR_H.wet = wet; SR_H.beds = { windG, windF, surfG, washG, lapG, droneG }; try { Amb.srHook(t, SR_H); } catch (e) { console.error(e); } }
+  }
   // ---- the Archipelago (Zone 2). How much sea is round the hero, and how deep, is sampled from the level's
   // own water; the surf, the breeze and the water at your legs follow it. Each land then has its own life.
   let seaDeep = 0, seaNear = 0, seaWade = 0, seaT = 0;
