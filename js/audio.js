@@ -10,6 +10,7 @@
   let ac, master, wet, windG, windF, rustleG, surfG, washG, riverG, bugG, bugLfoG, droneG, lapG, cicG, cicF, rumbleG, humG;
   let nextAtmo = 0;
   let nextBird = 0, proxT = 0, oceanProx = 0, riverProx = 0, nearTrees = 1;
+  let NB = null;      // the standing noise loops' buffers (the Sea Roads' beds share them)
 
   function noiseBuffer(type, secs) {
     const n = ac.sampleRate * secs, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
@@ -121,6 +122,7 @@
     const amv = verb(1.5, 3200); wet = gain(0.25); wet.connect(amv.inp); amv.out.connect(master);
 
     const white = noiseBuffer("white", 3), pink = noiseBuffer("pink", 4), brown = noiseBuffer("brown", 5);
+    NB = { white, pink, brown };
     // wind
     windF = filt("bandpass", 420, 0.5); windG = gain(0);
     loop(pink).connect(windF); windF.connect(windG); windG.connect(master);
@@ -159,7 +161,7 @@
     keep--;
     loadLeaves(); loadThunder();
   };
-  Amb.setScene = function (sc) { Amb.scene = sc; if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" || sc === "volcano_tubes" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
+  Amb.setScene = function (sc) { Amb.scene = sc; if (!(sc && sc.startsWith("sr_"))) srSilence(); if (wet) set(wet.gain, sc === "cave" || sc === "sanctum" || sc === "ruins_halls" || sc === "ruins_heart" || sc === "volcano_tubes" ? 0.7 : sc === "ruins_pass" ? 0.45 : 0.25, 0.8); };
   // a water drop falling into the pool, echoing round the cave
   Amb.drip = function () {
     if (!ac || Amb.muted || Amb.scene !== "cave" || Math.random() < 0.5) return;
@@ -571,7 +573,7 @@
   const lastKind = {}, live = [];
   let made = 0, liveNodes = 0;
   const BUDGET = 760, KEEP = { hurt: 1, hit: 1, crit: 1, boom: 1, heal: 1, pickup: 1 };
-  const ST = (Amb._stats = { calls: 0, dup: 0, budget: 0, pre: 0, live: 0, liveKinds: {}, dropKinds: {}, evicted: 0, renders: 0, renderMs: 0 });   // (for measuring)
+  const ST = (Amb._stats = { calls: 0, dup: 0, budget: 0, pre: 0, live: 0, liveKinds: {}, dropKinds: {}, played: {}, evicted: 0, renders: 0, renderMs: 0 });   // (for measuring)
   const allow = (kind, cheap) => {
     const now = ac.currentTime; ST.calls++;
     if (lastKind[kind] !== undefined && now - lastKind[kind] < 0.03) { ST.dup++; return false; }
@@ -645,9 +647,9 @@
       return { dry, sky, bytes: n * 8 * (sky ? 2 : 1) };
     });
   }
-  function playPre(P, t) {
-    const v = P.vars[(Math.random() * P.vars.length) | 0], rate = rnd(0.975, 1.025);
-    const s1 = ac.createBufferSource(); s1.buffer = v.dry; s1.playbackRate.value = rate; s1.connect(sfxBus); s1.start(t);
+  function playPre(P, t, dest, spread) {
+    const v = P.vars[(Math.random() * P.vars.length) | 0], rate = rnd(1 - (spread || 0.025), 1 + (spread || 0.025));
+    const s1 = ac.createBufferSource(); s1.buffer = v.dry; s1.playbackRate.value = rate; s1.connect(dest || sfxBus); s1.start(t);
     if (v.sky) { const s2 = ac.createBufferSource(); s2.buffer = v.sky; s2.playbackRate.value = rate; s2.connect(skySend); s2.start(t); }
     P.used = ac.currentTime;
   }
@@ -658,22 +660,46 @@
   function warm() { const el = elem(); if (el === warmEl || !OAC) return; warmEl = el; for (const k of WARM) wantPre(k, el); }
   // in the volcano, its creatures' sounds are swapped for versions made of rock, air and fire
   const VOLC = { fire: "v_fire", stone: "v_stone", boom: "v_boom", stoneGrind: "v_grind", stoneWake: "v_wake", hawkScream: "v_hawk", screech: "v_screech", broodRoar: "v_brood", wingBeat: "v_wing", plasmaNova: "v_nova", wispBeam: "v_beam", bruteCharge: "v_charge" };
-  Amb.sfx = function (kind) {
-    if (!ac || Amb.muted) return;
+  Amb.sfx = function (kind) { fire(kind); };
+  const GAP = { sr_scrape: 1.1, sr_bump: 0.7, sr_creak: 0.5 };
+  // a sound somewhere in particular: vol (its loudness here), pan (-1 left .. 1 right), lp (a low-pass in Hz, for
+  // distance: far sounds lose their top), spread (how much its speed may vary, for sounds heard over and over).
+  // Its own little chain (gain, filter, panner) goes ahead of the shared bus, and is let go of with the sound.
+  function fire(kind, vol, pan, lp, spread, direct) {
+    if (!ac || Amb.muted) return false;
     if (Amb.scene && Amb.scene.startsWith("volcano_") && VOLC[kind]) kind = VOLC[kind];
     if (ac.state === "suspended") ac.resume();
     bus();
     const el = elem(), P = wantPre(kind, el), ready = P.vars.length > 0;
-    if (!allow(kind, ready)) return;
-    warm();
+    if (GAP[kind] && lastKind[kind] !== undefined && ac.currentTime - lastKind[kind] < GAP[kind]) return false;    // (a hull grinding on the reef: not a scrape every frame it touches)
+    if (!allow(kind, ready)) return false;
+    if (!Amb.scene || !Amb.scene.startsWith("sr_")) warm();
+    else if ((vol === undefined || direct) && SR_DIRECT.has(kind)) srDirect = ac.currentTime;
     // scheduled a little ahead, so a sound built during a busy frame still starts whole (its attack not
     // already in the past by the time the audio thread sees it)
     const t = ac.currentTime + 0.025, m0 = made;
     if (ready) ST.pre++; else { ST.live++; ST.liveKinds[kind] = (ST.liveKinds[kind] || 0) + 1; }
-    try { if (ready) playPre(P, t); else play(kind, t, rnd(0.92, 1.08), el); } finally { const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); } }
-  };
+    ST.played[kind] = (ST.played[kind] || 0) + 1;
+    const bus0 = sfxBus;
+    try {
+      let dest = null;
+      if (vol !== undefined) {
+        dest = ac.createGain(); dest.gain.value = Math.max(0, vol); let head = dest;
+        if (lp && lp < 15000) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = Math.max(200, lp); f.Q.value = 0.5; head.connect(f); head = f; }
+        if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); head.connect(p); head = p; }
+        head.connect(bus0);
+      }
+      if (ready) playPre(P, t, dest, spread);
+      else { if (dest) sfxBus = dest; play(kind, t, rnd(0.92, 1.08), el); }
+    } finally {
+      sfxBus = bus0;
+      const n = made - m0; if (n) { live.push([ac.currentTime + 0.9, n]); liveNodes += n; live.sort((a, b) => a[0] - b[0]); }
+    }
+    return true;
+  }
   // (for checking a sound by ear and by number: renders one take offline and reports its loudness)
   Amb._probe = function (kind) { if (!ac) return Promise.resolve(null); bus(); return renderSfx(kind, "steel", 4).then((r) => { if (!r || r === "long") return r; let pk = 0, ss = 0, n = 0; for (const b of [r.dry]) for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; ss += v * v; n++; } } return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / n).toFixed(4), dur: +r.dry.duration.toFixed(2) }; }); };
+  Amb._render = function (kind, secs) { if (!ac) return Promise.resolve(null); bus(); return renderSfx(kind, "steel", secs || 4); };   // (for measuring: one take, offline)
   Amb._preFails = () => [...PRE.values()].filter((P) => P.fails || (!P.vars.length && !P.busy)).map((P) => P.key + ":" + P.fails);   // (for measuring)
   Amb._pre = () => ({ kinds: [...PRE.values()].filter((P) => P.vars.length).length, bytes: preBytes, queue: preQ.length });
   function play(kind, t, r, el) {
@@ -774,32 +800,8 @@
       // the forge: the anvil's ring under Kamaka's hammer (soft, it repeats), and the hiss of a quench
       case "clank":     impact(t, 0.35); steel(t, 1580 * r, 0.16, 0.12); steel(t + 0.004, 2390 * r, 0.1, 0.06); break;
       case "steam":     noiseLayer(white, "highpass", t, 1.1, 2600, 1800, 0.7, 0.04, 0.45); noiseLayer(white, "bandpass", t, 0.5, 5200, 4200, 2, 0.01, 0.2); bubbles(t, 0.4, 6, 400, 900, 0.15); break;
-      // ---- the Sea Roads' boat (js/sr_boat.js): wood under strain, a hull meeting rock and sand, a sail, the sea on her bow
-      case "sr_creak": { const d = rnd(0.35, 0.6), f = rnd(55, 85);      // stick-slip: a click train rising and settling, through the hull's wooden body
-        for (const [bf, q, v] of [[rnd(700, 950), 7, 0.5], [rnd(1700, 2100), 9, 0.25]]) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * rnd(1.3, 1.7), t + d * 0.6); o.frequency.linearRampToValueAtTime(f * rnd(0.9, 1.2), t + d); const fl = filt2("bandpass", t, bf, bf * 0.9, d, q), g = amp(t, d * 0.3, d, v * 0.9); o.connect(fl); fl.connect(g); out(g, rnd(-0.3, 0.3)); o.start(t); o.stop(t + d + 0.05); }
-        noiseLayer(pinkB, "bandpass", t, d, 1200, 900, 3, d * 0.3, 0.12); break; }
-      case "sr_bump":   knock(t, 0.8); noiseLayer(brownB, "lowpass", t, 0.35, 420, 110, 0.8, 0.004, 1.0); noiseLayer(white, "bandpass", t + 0.02, 0.32, 1500, 650, 2.5, 0.01, 0.22); splash(t + 0.03, 0.45); break;
-      case "sr_scrape": noiseLayer(brownB, "lowpass", t, 0.5, 300, 120, 0.8, 0.03, 0.8); noiseLayer(white, "bandpass", t, 0.45, 2400, 900, 1.6, 0.03, 0.18); for (let k = 0; k < 6; k++) noiseLayer(white, "bandpass", t + k * rnd(0.04, 0.08), 0.04, rnd(1800, 3200), 1500, 3, 0.002, 0.08); break;
-      case "sr_luff":   noiseLayer(brownB, "lowpass", t, 0.22, 320, 110, 0.8, 0.006, 0.9); noiseLayer(pinkB, "bandpass", t, 0.16, 520, 260, 1.2, 0.004, 0.6); noiseLayer(white, "highpass", t, 0.05, 2600, 2600, 0.7, 0.002, 0.08); break;
-      case "sr_slap":   noiseLayer(white, "bandpass", t, 0.14, 900, 380, 1.0, 0.004, 0.42); noiseLayer(brownB, "lowpass", t, 0.24, 520, 140, 0.7, 0.006, 0.6); bubbles(t + 0.03, 0.16, 4, 400, 900, 0.1); break;
-      // ---- the Sea Roads' rod (js/sr_angle.js, js/sr_fish.js): the cast, the bite, the fight, the landing
-      case "sr_cast":   whoosh(t, 0.32, 380, 2600, 0.7); noiseLayer(white, "bandpass", t + 0.08, 0.5, 3800, 2400, 4, 0.02, 0.12); noiseLayer(white, "highpass", t + 0.1, 0.42, 5200, 4200, 0.8, 0.05, 0.06); break;   // the rod's swish, then the line hissing off the spool
-      case "sr_plop":   noiseLayer(white, "bandpass", t, 0.12, 1400, 600, 1.4, 0.002, 0.42); oscLayer("sine", t + 0.005, 520, 180, 0.08, 0.002, 0.18); bubbles(t + 0.03, 0.18, 4, 500, 1100, 0.12); break;
-      case "sr_tick":   noiseLayer(white, "bandpass", t, 0.03, 2600, 2200, 5, 0.001, 0.22); knock(t, 0.12); break;     // a tap through the rod
-      case "sr_strike": whoosh(t, 0.2, 260, 1500, 0.9); knock(t + 0.05, 0.4); noiseLayer(brownB, "lowpass", t + 0.05, 0.25, 300, 90, 0.8, 0.004, 0.8); break;   // the rod snapped back, the hook driven home
-      case "sr_snap":   noiseLayer(white, "highpass", t, 0.03, 3800, 3800, 0.7, 0.001, 0.9); noiseLayer(white, "bandpass", t, 0.09, 2200, 900, 3, 0.001, 0.4); whoosh(t + 0.02, 0.3, 900, 300, 0.4); break;   // the line parting: a crack, the slack whipping back
-      case "sr_jump":   splash(t, 0.7); noiseLayer(white, "bandpass", t, 0.3, 1800, 3400, 0.9, 0.01, 0.35); break;
-      case "sr_reenter": splash(t, 1.0); noiseLayer(brownB, "lowpass", t, 0.35, 700, 160, 0.8, 0.004, 0.9); bubbles(t + 0.05, 0.3, 10, 300, 900, 0.22); break;
-      case "sr_land":   noiseLayer(brownB, "lowpass", t, 0.18, 500, 140, 0.8, 0.002, 1.0); knock(t, 0.45); for (let k = 0; k < 4; k++) noiseLayer(brownB, "lowpass", t + 0.12 + k * rnd(0.07, 0.13), 0.06, 420, 200, 1, 0.002, 0.35 * (1 - k * 0.2)); splash(t, 0.25); break;   // a fish on the deck boards, flapping
-      case "sr_net":    whoosh(t, 0.28, 240, 1000, 0.6); splash(t + 0.18, 0.7); noiseLayer(white, "bandpass", t + 0.28, 0.35, 1600, 700, 1.2, 0.02, 0.3); break;
-      case "sr_gaff":   whoosh(t, 0.18, 300, 1700, 0.7); noiseLayer(brownB, "lowpass", t + 0.14, 0.16, 520, 160, 1, 0.002, 1.0); knock(t + 0.14, 0.5); splash(t + 0.16, 0.6); break;
-      case "sr_miss":   whoosh(t, 0.22, 300, 1200, 0.5); splash(t + 0.12, 0.8); bubbles(t + 0.2, 0.25, 6, 300, 800, 0.15); break;
-      // the fish's warnings (0.4 s before its move, heard even when it can't be seen)
-      case "sr_tele_jump": noiseLayer(white, "bandpass", t, 0.4, 1300, 5200, 3, 0.26, 0.24); oscLayer("sine", t, 640, 1560, 0.38, 0.24, 0.035); break;   // the line hissing up as it rises
-      case "sr_tele_dig":  noiseLayer(brownB, "lowpass", t, 0.42, 170, 330, 1.2, 0.06, 0.75); for (let k = 0; k < 7; k++) noiseLayer(white, "bandpass", t + k * rnd(0.045, 0.065), 0.035, rnd(700, 1300), 600, 2.5, 0.002, 0.1); break;   // a grind of coral, low
-      case "sr_tele_run":  { let tt = t; for (let k = 0; k < 10; k++) { noiseLayer(white, "bandpass", tt, 0.022, 2900 + k * 90, 2600, 5, 0.001, 0.1 + k * 0.018); knock(tt, 0.05 + k * 0.01); tt += 0.065 - k * 0.0048; } break; }   // the ratchet waking: clicks racing faster
-      case "sr_boil":   splash(t, 0.45); bubbles(t + 0.04, 0.2, 6, 400, 1000, 0.12); break;
-      case "sr_bird":   { const f = rnd(520, 640); for (let k = 0; k < 2; k++) { const tt = t + k * rnd(0.12, 0.18); noiseLayer(white, "bandpass", tt, 0.1, f * 1.9, f * 1.5, 4, 0.006, 0.12); oscLayer("sawtooth", tt, f, f * 0.72, 0.1, 0.008, 0.025); } break; }   // a noio's dry croak
+      // ---- the Sea Roads: every "sr_" sound is in srSound (at the end)
+      default: if (kind.startsWith("sr_")) srSound(kind, t, r); break;
       case "pop":       bubbles(t, 0.08, 3, 700, 1600, 0.35); noiseLayer(white, "bandpass", t, 0.03, 2400, 1800, 2, 0.001, 0.3); break;
       case "splash":    splash(t, 0.9); bubbles(t + 0.05, 0.3, 12, 300, 900, 0.3); break;
       case "clack":     knock(t, 0.7); noiseLayer(white, "bandpass", t, 0.04, 3500, 3500, 4, 0.001, 0.5); break;
@@ -931,7 +933,8 @@
     if (!ac || !isFinite(px) || !isFinite(py)) return;
     if (ac.state === "suspended") ac.resume();
     sleepLayers();
-    if (Amb.scene && Amb.scene.startsWith("sr_")) { srAmbience(t); return; }    // the Sea Roads mode (js/sr_*.js) mixes its own sea
+    if (Amb.scene && Amb.scene.startsWith("sr_")) { srAmbience(t, px, py); return; }    // the Sea Roads mode (js/sr_*.js) mixes its own sea
+    if (srOn) srSilence();
     // how much ocean / river / jungle is around the player (sampled a few times a second)
     if (t > proxT) {
       proxT = t + 0.3;
@@ -1002,20 +1005,6 @@
       nextBird = ac.currentTime + (hi ? 0.6 + Math.random() * 2.2 : 1.8 + Math.random() * 5);
     }
   };
-  // ---- the Sea Roads (js/sr_*.js). The mode sets Amb.srMix each frame (all 0..1): wind, surf, wash, lap, deep, and
-  // windHz (the wind's pitch, 0..1). The island's beds it doesn't use are faded out. A module that needs more can set
-  // Amb.srHook(t, H): H gives the beds, set() and keepBuild(fn) (build long loops that are never auto-freed).
-  const SR_H = { set: (p, v, tc) => set(p, v, tc), keepBuild: (fn) => Amb.keepBuild(fn) };
-  Amb.keepBuild = function (fn) { if (!ac) return null; keep++; try { return fn(ac, master, wet); } finally { keep--; } };
-  function srAmbience(t) {
-    const m = Amb.srMix || {};
-    for (const g of [rustleG, riverG, bugG, cicG, rumbleG, humG]) set(g.gain, 0, 0.8);
-    const w = K.clamp(m.wind || 0, 0, 1.4);
-    set(windG.gain, 0.03 + 0.26 * Math.pow(w, 1.4), 0.4); set(windF.frequency, 260 + 560 * K.clamp(m.windHz !== undefined ? m.windHz : w, 0, 1.4), 0.5);
-    set(surfG.gain, 0.2 * K.clamp(m.surf || 0, 0, 1), 0.4); set(washG.gain, 0.12 * K.clamp(m.wash || 0, 0, 1), 0.2);
-    set(lapG.gain, 0.09 * K.clamp(m.lap || 0, 0, 1), 0.3); set(droneG.gain, 0.07 * K.clamp(m.deep || 0, 0, 1), 1.2);
-    if (Amb.srHook) { SR_H.ac = ac; SR_H.master = master; SR_H.wet = wet; SR_H.beds = { windG, windF, surfG, washG, lapG, droneG }; try { Amb.srHook(t, SR_H); } catch (e) { console.error(e); } }
-  }
   // ---- the Archipelago (Zone 2). How much sea is round the hero, and how deep, is sampled from the level's
   // own water; the surf, the breeze and the water at your legs follow it. Each land then has its own life.
   let seaDeep = 0, seaNear = 0, seaWade = 0, seaT = 0;
@@ -1179,5 +1168,415 @@
     else if (r < 0.86) { const f = 900 + Math.random() * 1300; tone(t0, f * 1.6, f, 0.09, 0.05, pan, "sine"); }   // a drip, echoing
     else { noiseLayer(brownB, "lowpass", t0, 2.6, 60, 160, 0.9, 1.0, 0.9, 0, true); crackle(t0 + 0.6, 1.2, 10, 0.12); }   // the mountain shifts in its sleep
     nextAtmo = now + 1.2 + Math.random() * 3.2;
+  }
+  // ================================================================ the Sea Roads (js/sr_*.js, js/sr_sound.js)
+  // A small wooden boat at sea, every sound of it synthesized. Water is shaped noise and bubbles (a bubble rings at
+  // a pitch set by its size and rises as it closes, so every plop, chuckle and gurgle is a rising blip over a
+  // splash of noise); wood is a stick-slip click train rung through the hull's resonances, rope the same through
+  // smaller, brighter ones; canvas is noise flogged by an irregular train of flaps; a reel is a ratchet whose
+  // clicks follow the spool, and a drag scream is the same ratchet spun so fast it buzzes. Voices are wordless: a
+  // breathy buzz through three moving formants. No bells, chimes or tunes.
+  //
+  // js/sr_sound.js fills Amb.srMix each frame (all optional, 0..1 unless noted):
+  //   wind (apparent, 0..1.4), windHz, gust, windPan (-1..1, the side it comes from), aws (the wind on the sail),
+  //   swell (how big the sea runs), rise (-1..1, her heave: + lifting), surf (breaking water near), surfPan,
+  //   shore (land near), deep (blue water), speed (through the water), luff, draw (the sail full and pulling), furl,
+  //   reel (m/s wound in), drag (m/s the spool slips), sing (the line near breaking), fight (0/1), boil, boilPan,
+  //   rain, night, whales (0/1: the humpbacks are in), paused (0/1)
+  // and calls Amb.sfxAt(kind, x, y, vol) / Amb.srPlay(kind, vol, pan, lp) for the one-shots below.
+  const SRB = {};
+  function mkBuf(key, secs, fill) {
+    let b = SRB[key]; if (b && b.sampleRate === ac.sampleRate) return b;
+    const sr = ac.sampleRate, n = Math.max(2, Math.floor(sr * secs)); b = ac.createBuffer(1, n, sr); fill(b.getChannelData(0), sr, n);
+    let pk = 0; const d = b.getChannelData(0); for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 0) for (let i = 0; i < n; i++) d[i] /= pk;
+    return (SRB[key] = b);
+  }
+  // a noise layer on a looping source (for anything longer than the shared buffers)
+  function lnoise(buf, type, t, dur, f0, f1, q, att, peak, pan) {
+    const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(t, Math.random() * buf.duration); s.stop(t + dur + 0.1);
+    const f = filt2(type, t, f0, f1, dur, q), g = amp(t, att, dur, peak); s.connect(f); f.connect(g); out(g, pan); return f;
+  }
+  // spray falling back: tiny drops, each a bright tick and a ringing blip
+  function droplets(t, dur, n, peak, pan) {
+    for (let k = 0; k < n; k++) { const tt = t + Math.pow(Math.random(), 0.8) * dur, f = rnd(1300, 3600), pp = (pan || 0) + rnd(-0.25, 0.25), v = peak * rnd(0.25, 1);
+      oscLayer("sine", tt, f, f * rnd(1.25, 1.7), rnd(0.012, 0.03), 0.001, v, pp); if (Math.random() < 0.5) noiseLayer(white, "highpass", tt, 0.012, 4200, 4200, 0.7, 0.001, v * 0.5, pp); }
+  }
+  // stick-slip: wood or rope dragging over wood, a train of clicks whose rate rises under strain and settles
+  function creakTrain(d, r0, r1, r2) {
+    const sr = ac.sampleRate, n = Math.max(2, Math.floor(sr * d)), b = ac.createBuffer(1, n, sr), x = b.getChannelData(0);
+    let ph = 0, wob = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, r = u < 0.6 ? r0 + (r1 - r0) * (u / 0.6) : r1 + (r2 - r1) * ((u - 0.6) / 0.4);
+      wob = wob * 0.9995 + (Math.random() - 0.5) * 0.004;
+      ph += (r * (1 + wob)) / sr;
+      if (ph >= 1) { ph -= 1; const a = (0.5 + Math.random() * 0.5) * Math.min(1, u / 0.18) * Math.min(1, (1 - u) / 0.3); x[i] += a; if (i + 1 < n) x[i + 1] -= a * 0.5; }
+    }
+    return b;
+  }
+  function creak(t, d, r0, r1, r2, res, peak, pan) {
+    const s = ac.createBufferSource(); s.buffer = creakTrain(d, r0, r1, r2); s.start(t);
+    for (const [f, q, v] of res) { const bp = filt2("bandpass", t, f, f * rnd(0.94, 1.06), d, q), g = gain(peak * v * q * 3.2); s.connect(bp); bp.connect(g); out(g, pan); }   // (a narrow band of a click train is quiet: lifted by its Q)
+  }
+  // a voice without words: a buzz with jitter and breath through three formants gliding vowel to vowel.
+  // syl: [start, dur, f0 from, f0 to, vowel from, vowel to, level, breath]
+  const VOW = { a: [740, 1150, 2500], o: [520, 860, 2450], u: [340, 780, 2300], e: [500, 1750, 2500], i: [300, 2150, 2900], m: [260, 1050, 2300], h: [650, 1250, 2500] };
+  function voice(t, syl, pan, pk) {
+    for (const [d0, d, f0a, f0b, va, vb, v, br] of syl) {
+      const t0 = t + d0, A = VOW[va], Z = VOW[vb || va], nas = va === "m";
+      const o = ac.createOscillator(); o.type = "sawtooth";
+      o.frequency.setValueAtTime(f0a, t0); o.frequency.linearRampToValueAtTime(((f0a + f0b) / 2) * rnd(0.98, 1.03), t0 + d * 0.5); o.frequency.linearRampToValueAtTime(f0b, t0 + d);
+      const jl = ac.createOscillator(), jg = gain(f0a * 0.02); jl.type = "triangle"; jl.frequency.value = rnd(4.5, 6.5); jl.connect(jg); jg.connect(o.frequency); jl.start(t0); jl.stop(t0 + d + 0.05);
+      const tilt = ac.createBiquadFilter(); tilt.type = "lowpass"; tilt.frequency.value = nas ? 650 : 2400; tilt.Q.value = 0.4; o.connect(tilt);
+      const g = ac.createGain(), a = Math.min(0.05, d * 0.25);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.linearRampToValueAtTime(v * 0.7, t0 + d * 0.65); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      [[1, 6], [0.45, 8], [0.16, 10]].forEach(([fv, q], k) => { const f = ac.createBiquadFilter(); f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(A[k], t0); f.frequency.linearRampToValueAtTime(Z[k], t0 + d * 0.85); const fg = gain(fv * pk * (nas ? 2.2 : 3)); tilt.connect(f); f.connect(fg); fg.connect(g); });
+      if (br) { const s = src(pinkB, t0, d), f = filt2("bandpass", t0, A[1], Z[1], d, 1.1), bg = gain(br * pk * 0.6); s.connect(f); f.connect(bg); bg.connect(g); }
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200; lp.Q.value = 0.5; g.connect(lp);
+      o.start(t0); o.stop(t0 + d + 0.05);
+      out(lp, pan);
+    }
+  }
+  // a seabird's harsh call: a buzz roughened by a fast gate, through one bright formant
+  function rasp(t, d, f0, f1, form, q, peak, pan, rough, lpf) {
+    const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+    const am = gain(0.55), l = ac.createOscillator(), lg = gain(0.45); l.type = "square"; l.frequency.value = rough; l.connect(lg); lg.connect(am.gain);
+    const bp = filt2("bandpass", t, form, form * 0.9, d, q), g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + Math.min(0.015, d * 0.2)); g.gain.setValueAtTime(peak * 0.85, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(am); am.connect(bp);
+    if (lpf) { const lp = filt2("lowpass", t, lpf, lpf, d, 0.6); bp.connect(lp); lp.connect(g); } else bp.connect(g);
+    out(g, pan);
+    o.start(t); o.stop(t + d + 0.05); l.start(t); l.stop(t + d + 0.05);
+  }
+  // a low moan carried through the water (humpbacks in Hoʻoilo): muffled by the sea and the hull
+  function moan(t, d, f0, f1, pk, pan) {
+    const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + d);
+    const v = ac.createOscillator(), vg = gain(f0 * 0.012); v.frequency.value = rnd(2.5, 4.5); v.connect(vg); vg.connect(o.frequency);
+    const lp = filt2("lowpass", t, 420, 520, d, 3), g = amp(t, d * 0.35, d, pk); o.connect(lp); lp.connect(g); out(g, pan);
+    o.start(t); o.stop(t + d + 0.05); v.start(t); v.stop(t + d + 0.05);
+  }
+  // a fish thrashing on the deck boards: a wet slap and the plank under it
+  function flop(t, v, pan) {
+    noiseLayer(white, "bandpass", t, 0.07, rnd(1000, 1500), 650, 1.3, 0.002, 0.55 * v, pan);
+    noiseLayer(white, "bandpass", t, 0.1, rnd(230, 290), 250, 10, 0.002, 0.9 * v, pan);
+    oscLayer("sine", t, rnd(150, 180), 85, 0.08, 0.002, 0.3 * v, pan);
+  }
+  // hauling on a line hand over hand: the rope rasping through the hands and the block, and the sail coming up
+  function pull(t, k, pan) {
+    noiseLayer(white, "bandpass", t, 0.26, rnd(1500, 1900), rnd(2400, 2900), 2, 0.07, 0.22, pan);
+    creak(t + 0.03, 0.16, rnd(240, 300) + k * 30, rnd(520, 620) + k * 40, 420, [[rnd(1400, 1700), 12, 1], [rnd(2800, 3200), 14, 0.35]], 0.55, pan);
+    noiseLayer(pinkB, "bandpass", t + 0.05, 0.32, 700, 1400, 0.8, 0.05, 0.35, rnd(-0.3, 0.3));
+  }
+  function srSound(kind, t, r) {
+    const p = rnd(-0.15, 0.15);
+    switch (kind) {
+      // ---- water on her hull
+      case "sr_lap": { const f = rnd(240, 360);      // a small wave slopping against the planks: a hollow chuckle
+        noiseLayer(pinkB, "bandpass", t, 0.16, f, f * rnd(2.2, 3), 5, 0.012, 1.6, p);
+        oscLayer("sine", t + 0.02, f * 0.9, f * 1.8, 0.06, 0.003, 0.14, p);
+        noiseLayer(white, "bandpass", t + 0.03, 0.1, 2400, 1500, 1.4, 0.004, 0.1, p);
+        if (Math.random() < 0.6) bubbles(t + 0.05, 0.18, 2, 500, 1100, 0.06);
+        break; }
+      case "sr_lap2":                                  // a lower slosh under her quarter, the plank answering
+        noiseLayer(pinkB, "bandpass", t, 0.3, rnd(150, 210), rnd(420, 560), 3, 0.05, 1.3, p);
+        noiseLayer(white, "bandpass", t, 0.14, rnd(320, 360), 330, 12, 0.003, 0.35, p);
+        noiseLayer(white, "bandpass", t + 0.08, 0.24, 1800, 900, 1, 0.02, 0.08, p);
+        oscLayer("sine", t + 0.1, rnd(180, 240), rnd(380, 460), 0.07, 0.004, 0.1, p);
+        break;
+      case "sr_slap":                                  // her bow meeting a wave: a hollow thwock, then the spray coming down
+        oscLayer("sine", t, 125, 58, 0.16, 0.002, 0.75, p);
+        noiseLayer(brownB, "lowpass", t, 0.22, 700, 160, 0.8, 0.003, 1.0, p);
+        noiseLayer(white, "bandpass", t, 0.1, 900, 420, 1.2, 0.002, 0.55, p);
+        noiseLayer(white, "bandpass", t, 0.16, rnd(300, 360), 320, 10, 0.002, 0.45, p);
+        noiseLayer(white, "highpass", t + 0.06, 0.55, 3200, 2200, 0.6, 0.09, 0.14, rnd(-0.4, 0.4));
+        droplets(t + 0.14, 0.5, 9, 0.06, p);
+        break;
+      case "sr_breaker": { const d = rnd(3.6, 4.8);  // a swell breaking on the reef far off: the crash rolling in, then the long hiss of it draining
+        lnoise(brownB, "lowpass", t, d * 0.8, 150, 420, 0.7, rnd(0.6, 1.0), 1.1, 0);
+        lnoise(brownB, "lowpass", t + 0.5, 1.3, 420, 120, 0.8, 0.12, 0.9, 0);
+        lnoise(pinkB, "bandpass", t + 0.6, d - 0.6, 1300, 600, 0.6, 0.45, 0.4, 0);
+        lnoise(white, "highpass", t + 0.7, d - 0.9, 4200, 3000, 0.5, 0.6, 0.07, 0);
+        break; }
+      // ---- wood and rope
+      case "sr_creak": { const d = rnd(0.45, 0.85), r0 = rnd(35, 60);      // her timbers working in the swell
+        creak(t, d, r0, r0 * rnd(1.8, 2.8), r0 * rnd(1.1, 1.6), [[rnd(260, 340), 8, 1], [rnd(640, 820), 10, 0.55], [rnd(1500, 1900), 12, 0.22]], 1.0, p); break; }
+      case "sr_rope": { const d = rnd(0.18, 0.32), r0 = rnd(140, 200);     // a loaded line groaning on a cleat or the mast
+        creak(t, d, r0, r0 * rnd(1.8, 2.5), r0 * 1.4, [[rnd(950, 1250), 10, 1], [rnd(2100, 2600), 12, 0.4], [rnd(520, 640), 7, 0.35]], 0.8, p); break; }
+      case "sr_block": { const d = rnd(0.08, 0.13), r0 = rnd(260, 340);    // the sheet through its block: a squeak of the sheave, the rope's fibres
+        creak(t, d, r0, r0 * 1.9, r0 * 1.5, [[rnd(1400, 1700), 12, 1], [rnd(2900, 3300), 14, 0.35]], 0.7, p);
+        noiseLayer(white, "bandpass", t, d + 0.05, 2400, 1700, 2, 0.01, 0.12, p); noiseLayer(white, "bandpass", t, 0.06, 420, 400, 9, 0.002, 0.16, p); break; }
+      case "sr_ease":                                   // the sheet running out through the hands
+        noiseLayer(pinkB, "bandpass", t, 0.32, 1500, 1050, 1.6, 0.03, 0.4, p);
+        for (let k = 0; k < 5; k++) noiseLayer(white, "bandpass", t + k * rnd(0.04, 0.06), 0.02, rnd(2600, 3600), 2400, 5, 0.001, 0.09, p); break;
+      case "sr_hoist":                                  // the halyard hauled hand over hand, the sail climbing and shaking out; made fast on the cleat
+        for (let k = 0; k < 4; k++) pull(t + k * rnd(0.36, 0.44), k, p);
+        knock(t + 1.75, 0.22); noiseLayer(brownB, "lowpass", t + 1.8, 0.3, 500, 180, 0.8, 0.005, 0.5, p);
+        for (let k = 0; k < 3; k++) noiseLayer(brownB, "lowpass", t + 1.85 + k * 0.1, 0.08, 900, 300, 0.8, 0.003, 0.5 - k * 0.12, p);
+        break;
+      case "sr_lower": {                                // the halyard let run: rope zipping through the block, the canvas coming down in folds onto the boom
+        noiseLayer(white, "bandpass", t, 0.6, 2400, 1500, 2, 0.02, 0.25, p);
+        creak(t, 0.5, 420, 300, 180, [[1800, 12, 1], [3400, 14, 0.3]], 0.45, p);
+        lnoise(pinkB, "lowpass", t + 0.1, 0.8, 1400, 300, 0.8, 0.1, 0.22, p);
+        for (let k = 0; k < 4; k++) noiseLayer(brownB, "lowpass", t + 0.2 + k * rnd(0.12, 0.18), 0.1, 800, 250, 0.8, 0.004, 0.45, p);
+        knock(t + 0.8, 0.25); oscLayer("sine", t + 0.8, 140, 80, 0.12, 0.002, 0.25, p); break; }
+      case "sr_tiller":                                 // the tiller put over: the rudder's pintles groaning, water pushed aside under the stern
+        creak(t, rnd(0.18, 0.3), rnd(70, 95), rnd(150, 210), rnd(100, 130), [[rnd(420, 520), 9, 1], [rnd(1000, 1250), 11, 0.4]], 0.6, p);
+        noiseLayer(pinkB, "bandpass", t + 0.04, 0.35, 380, 650, 1.4, 0.08, 0.35, p); break;
+      case "sr_luff":                                   // the sail filling after luffing: a whump of canvas snapping taut, the rig taking the load
+        noiseLayer(brownB, "lowpass", t, 0.24, 280, 110, 0.8, 0.006, 1.0, p);
+        noiseLayer(pinkB, "bandpass", t, 0.16, 560, 280, 1.2, 0.004, 0.65, p);
+        noiseLayer(white, "highpass", t, 0.03, 2600, 2600, 0.7, 0.001, 0.12, p);
+        creak(t + 0.06, 0.18, 170, 380, 260, [[1100, 10, 1], [2300, 12, 0.35]], 0.35, p); break;
+      case "sr_gybe":                                   // the boom swinging across and fetching up on the other side
+        whoosh(t, 0.36, 180, 800, 0.7);
+        knock(t + 0.32, 0.8); oscLayer("sine", t + 0.32, 120, 55, 0.28, 0.002, 0.8, p);
+        noiseLayer(brownB, "lowpass", t + 0.32, 0.3, 700, 160, 0.8, 0.003, 1.0, p);
+        noiseLayer(white, "highpass", t + 0.33, 0.04, 2400, 2400, 0.7, 0.001, 0.3, p);
+        creak(t + 0.38, 0.22, 180, 420, 280, [[1100, 10, 1], [2300, 12, 0.35]], 0.5, p); break;
+      case "sr_bump":   knock(t, 0.8); noiseLayer(brownB, "lowpass", t, 0.35, 420, 110, 0.8, 0.004, 1.0); noiseLayer(white, "bandpass", t + 0.02, 0.32, 1500, 650, 2.5, 0.01, 0.22); splash(t + 0.03, 0.45); break;
+      case "sr_scrape": noiseLayer(brownB, "lowpass", t, 0.5, 300, 120, 0.8, 0.03, 0.8); noiseLayer(white, "bandpass", t, 0.45, 2400, 900, 1.6, 0.03, 0.18); for (let k = 0; k < 8; k++) noiseLayer(white, "bandpass", t + k * rnd(0.035, 0.07), 0.035, rnd(1800, 3600), 1500, 3, 0.002, 0.09); creak(t, 0.45, 60, 110, 70, [[300, 8, 1], [760, 10, 0.5]], 0.5, 0); break;
+      // ---- fish
+      case "sr_dimple":                                 // a fish sipping at the surface
+        noiseLayer(white, "bandpass", t, 0.04, 2600, 1700, 2, 0.002, 0.35, p); oscLayer("sine", t + 0.008, rnd(800, 1100), rnd(1500, 2000), 0.025, 0.001, 0.12, p); break;
+      case "sr_fsplash":                                // a small fish breaking the surface
+        noiseLayer(white, "bandpass", t, 0.18, 2300, 900, 1, 0.003, 0.7, p);
+        oscLayer("sine", t + 0.02, rnd(450, 600), rnd(1000, 1300), 0.045, 0.002, 0.16, p);
+        noiseLayer(brownB, "lowpass", t, 0.16, 420, 200, 0.8, 0.004, 0.4, p);
+        droplets(t + 0.06, 0.3, 5, 0.06, p); break;
+      case "sr_jump":                                   // a fish tearing up out of the water, the spray hanging after it
+        noiseLayer(white, "bandpass", t, 0.24, 900, 3200, 1.2, 0.01, 0.75, p);
+        noiseLayer(brownB, "lowpass", t, 0.22, 600, 280, 0.8, 0.006, 0.6, p);
+        droplets(t + 0.1, 0.55, 12, 0.07, p); break;
+      case "sr_reenter":                                // a big fish crashing back: the smack, the cavity closing with a deep gulp, the spray coming down
+        noiseLayer(white, "lowpass", t, 0.04, 6500, 1600, 0.7, 0.001, 1.0, p);
+        noiseLayer(brownB, "lowpass", t, 0.45, 900, 150, 0.8, 0.004, 1.2, p);
+        noiseLayer(white, "bandpass", t + 0.01, 0.5, 2400, 700, 1, 0.01, 0.7, p);
+        oscLayer("sine", t + 0.07, 85, 190, 0.16, 0.01, 0.5, p);
+        droplets(t + 0.12, 0.75, 16, 0.08, p); bubbles(t + 0.1, 0.4, 7, 250, 800, 0.12); break;
+      case "sr_reenter_s":                              // a smaller one
+        noiseLayer(white, "lowpass", t, 0.03, 6000, 2000, 0.7, 0.001, 0.6, p);
+        noiseLayer(brownB, "lowpass", t, 0.28, 800, 220, 0.8, 0.004, 0.7, p);
+        noiseLayer(white, "bandpass", t + 0.01, 0.3, 2600, 900, 1, 0.008, 0.45, p);
+        oscLayer("sine", t + 0.04, 160, 330, 0.08, 0.005, 0.25, p);
+        droplets(t + 0.08, 0.45, 8, 0.06, p); break;
+      case "sr_boil":                                   // the ʻahi slashing up through the bait: a burst of a dozen splashes at once
+        for (let k = 0; k < 10; k++) { const tt = t + Math.pow(Math.random(), 1.3) * 0.5; noiseLayer(white, "bandpass", tt, rnd(0.05, 0.12), rnd(1800, 3200), 900, 1.2, 0.002, rnd(0.15, 0.4), rnd(-0.3, 0.3)); }
+        noiseLayer(brownB, "lowpass", t, 0.35, 500, 200, 0.8, 0.01, 0.5); droplets(t + 0.1, 0.6, 14, 0.06, 0); break;
+      case "sr_flyfish": { let tt = t;                  // a flying fish taxiing on its tail: a racing patter, then the glide
+        const n = 16 + ((Math.random() * 10) | 0); for (let k = 0; k < n; k++) { noiseLayer(white, "bandpass", tt, 0.01, rnd(2800, 4600), 3000, 3, 0.001, 0.2 * (0.5 + k / n), p); tt += 0.024 - k * 0.0005; }
+        noiseLayer(white, "bandpass", t, tt - t, 1500, 2600, 1, 0.05, 0.08, p); break; }
+      case "sr_deck": { let tt = t; for (let k = 0; k < 6; k++) { flop(tt, 1 - k * 0.13, p); tt += rnd(0.12, 0.3) * (1 + k * 0.15); } break; }   // a fish thrashing on the boards
+      case "sr_land":                                   // a fish swung aboard: the thud on the boards, then it thrashes
+        noiseLayer(brownB, "lowpass", t, 0.2, 500, 140, 0.8, 0.002, 1.0); knock(t, 0.4); flop(t, 1, p);
+        { let tt = t + 0.2; for (let k = 0; k < 4; k++) { flop(tt, 0.8 - k * 0.15, p); tt += rnd(0.12, 0.24); } }
+        droplets(t + 0.02, 0.3, 6, 0.05, p); break;
+      case "sr_net":    whoosh(t, 0.28, 240, 1000, 0.6); splash(t + 0.18, 0.7); noiseLayer(pinkB, "bandpass", t + 0.3, 0.8, 2200, 1200, 1, 0.05, 0.25); droplets(t + 0.35, 0.8, 18, 0.06, 0); break;   // the water pouring out through the mesh
+      case "sr_gaff":   whoosh(t, 0.18, 300, 1700, 0.7); noiseLayer(brownB, "lowpass", t + 0.14, 0.16, 520, 160, 1, 0.002, 1.0); knock(t + 0.14, 0.5); splash(t + 0.16, 0.6); break;
+      case "sr_miss":   whoosh(t, 0.22, 300, 1200, 0.5); splash(t + 0.12, 0.8); bubbles(t + 0.2, 0.25, 6, 300, 800, 0.15); break;
+      // ---- the line
+      case "sr_cast": {                                 // the rod whipping through, then the line hissing off the spinning spool, slowing
+        whoosh(t, 0.17, 700, 3400, 0.8);
+        const sp = ac.createBufferSource(); sp.buffer = white; sp.loop = true; sp.start(t + 0.08, Math.random()); sp.stop(t + 1.3);
+        const bp = filt2("bandpass", t + 0.08, 4000, 2600, 1.1, 2.5), am = gain(0.5), l = ac.createOscillator(), lg = gain(0.5); l.type = "sawtooth";
+        l.frequency.setValueAtTime(95, t + 0.08); l.frequency.exponentialRampToValueAtTime(18, t + 1.2); l.connect(lg); lg.connect(am.gain); l.start(t + 0.08); l.stop(t + 1.3);
+        const g = amp(t + 0.08, 0.02, 1.15, 0.3); sp.connect(bp); bp.connect(am); am.connect(g); out(g, p); break; }
+      case "sr_plop":                                   // the lure going in: a tick, a plop, a couple of bubbles
+        noiseLayer(white, "highpass", t, 0.008, 3500, 3500, 0.7, 0.001, 0.3, p);
+        noiseLayer(white, "bandpass", t, 0.11, 1800, 700, 1.2, 0.002, 0.5, p);
+        oscLayer("sine", t + 0.012, rnd(380, 460), rnd(950, 1150), 0.05, 0.002, 0.3, p);
+        bubbles(t + 0.05, 0.2, 3, 500, 1100, 0.08); break;
+      case "sr_tick":   noiseLayer(white, "bandpass", t, 0.03, 2600, 2200, 5, 0.001, 0.22); knock(t, 0.12); break;     // a tap through the rod
+      case "sr_strike": whoosh(t, 0.18, 320, 1800, 0.85); knock(t + 0.05, 0.35); noiseLayer(brownB, "lowpass", t + 0.05, 0.25, 300, 90, 0.8, 0.004, 0.8); noiseLayer(white, "bandpass", t + 0.05, 0.06, 3800, 3000, 4, 0.001, 0.15); break;   // the rod snapped back, the hook driven home
+      case "sr_snap":                                   // the line parting: a crack, the slack zinging back, the rod springing straight
+        noiseLayer(white, "highpass", t, 0.014, 3800, 3800, 0.7, 0.0005, 1.1, p);
+        noiseLayer(white, "bandpass", t + 0.004, 0.14, 5200, 1800, 4, 0.002, 0.4, p);
+        whoosh(t + 0.01, 0.24, 1400, 420, 0.45); knock(t + 0.04, 0.3); break;
+      case "sr_tele_jump": noiseLayer(white, "bandpass", t, 0.4, 1300, 5200, 3, 0.26, 0.24); oscLayer("sine", t, 640, 1560, 0.38, 0.24, 0.035); break;   // the line hissing up as it rises
+      case "sr_tele_dig":  noiseLayer(brownB, "lowpass", t, 0.42, 170, 330, 1.2, 0.06, 0.75); for (let k = 0; k < 7; k++) noiseLayer(white, "bandpass", t + k * rnd(0.045, 0.065), 0.035, rnd(700, 1300), 600, 2.5, 0.002, 0.1); break;   // a grind of coral, low
+      case "sr_tele_run":  { let tt = t; for (let k = 0; k < 10; k++) { noiseLayer(white, "bandpass", tt, 0.022, 2900 + k * 90, 2600, 5, 0.001, 0.1 + k * 0.018); knock(tt, 0.05 + k * 0.01); tt += 0.065 - k * 0.0048; } break; }   // the ratchet waking: clicks racing faster
+      // ---- birds
+      case "sr_tern": {                                 // an ʻewaʻewa (sooty tern) over the bait: "ker-wacki-wack"
+        const f = rnd(1300, 1600), fm = rnd(2600, 3200);
+        rasp(t, 0.07, f, f * 1.25, fm, 3, 0.35, p, 85); rasp(t + 0.1, 0.09, f * 1.3, f * 1.05, fm, 3, 0.4, p, 80); rasp(t + 0.21, 0.15, f * 1.15, f * 0.82, fm * 0.92, 3, 0.4, p, 70); break; }
+      case "sr_noddy": { const f = rnd(480, 580);       // a noio's dry croak, "kark"
+        rasp(t, 0.13, f, f * 0.8, rnd(1300, 1600), 2, 0.5, p, rnd(40, 55)); noiseLayer(white, "bandpass", t, 0.1, 1900, 1500, 3, 0.006, 0.08, p);
+        if (Math.random() < 0.5) rasp(t + rnd(0.2, 0.3), 0.1, f * 1.05, f * 0.85, 1400, 2, 0.35, p, 50); break; }
+      case "sr_shearwater":                             // an ʻuaʻu kani moaning from its burrow on the shore at night
+        rasp(t, 0.9, 380, 560, 850, 1.4, 0.45, p, 22, 1300); rasp(t + 0.95, 0.75, 560, 360, 800, 1.4, 0.4, p, 30, 1200); break;
+      case "sr_dive":                                   // a bird folding its wings and dropping on the bait (its splash is the ring's, when it hits)
+        noiseLayer(pinkB, "bandpass", t, 0.32, 1200, 2400, 1.2, 0.22, 0.3, p); noiseLayer(white, "bandpass", t + 0.05, 0.25, 3000, 4800, 1.5, 0.2, 0.08, p); break;
+      case "sr_bird":   srSound(Math.random() < 0.5 ? "sr_tern" : "sr_noddy", t, r); break;   // (the M0 name)
+      case "sr_whale": { const f0 = rnd(140, 240), f1 = f0 * rnd(1.4, 1.9), d = rnd(1.6, 2.6);   // humpback song through the hull, far off
+        moan(t, d, f0, f1, 0.5, p); moan(t + d * 0.95, d * 0.8, f1 * 0.95, f0 * 0.75, 0.4, p); break; }
+      // ---- the crew: Nalu at the helm (wordless; the words are on screen)
+      case "sr_crew_aye":   voice(t, [[0, 0.3, rnd(120, 132), rnd(98, 106), "a", "i", 1, 0.25]], p, 0.5); break;                                          // "aye"
+      case "sr_crew_ok":    voice(t, [[0, 0.15, 112, 108, "m", "m", 0.8, 0.1], [0.19, 0.22, 128, 102, "m", "m", 1, 0.1]], p, 0.5); break;                // "mm-hm"
+      case "sr_crew_call":  voice(t, [[0, 0.14, 150, 172, "h", "o", 0.7, 0.6], [0.13, 0.42, 178, 148, "o", "u", 1, 0.3]], p, 0.7); break;                // a hail: "hō!"
+      case "sr_crew_hey":   voice(t, [[0, 0.12, 138, 150, "e", "e", 0.8, 0.3], [0.13, 0.3, 158, 128, "a", "a", 1, 0.3]], p, 0.6); break;                 // "ʻeā": look here
+      case "sr_crew_hmm":   voice(t, [[0, 0.5, 118, 96, "m", "m", 1, 0.15]], p, 0.45); break;                                                              // thinking it over
+      case "sr_crew_grunt": voice(t, [[0, 0.14, 106, 92, "h", "a", 1, 0.9]], p, 0.5); break;                                                               // hauling
+      case "sr_crew_laugh": voice(t, [[0, 0.11, 150, 136, "h", "e", 0.9, 0.8], [0.16, 0.1, 141, 128, "h", "e", 0.8, 0.8], [0.31, 0.15, 133, 108, "h", "a", 0.7, 0.8]], p, 0.5); break;   // a low chuckle
+    }
+  }
+
+  // ---- the beds: long loops built once (never auto-freed), each unplugged while it is silent
+  let SB = null, srOn = false, lx = 0, ly = 0;
+  const SRE = { capOn: false, capT: 0, capOff: 0, brkT: 0, lapT: 0, whaleT: 0, shwT: 0, noioT: 0 };
+  function noiseBuf(key, secs, fill) { return mkBuf(key, secs, fill); }
+  function bedBuffers() {
+    // the sail flogging: flaps at uneven intervals, each a crack and a soft body, now and then a double
+    const flog = noiseBuf("flog", 4, (x, sr, n) => {
+      let i = 0, lp = 0;
+      while (i < n) {
+        const a = 0.35 + Math.random() * 0.65, crackN = Math.floor(sr * 0.004), bodyN = Math.floor(sr * rnd(0.03, 0.06));
+        for (let k = 0; k < bodyN && i + k < n; k++) { const w = Math.random() * 2 - 1; lp += (w - lp) * 0.12; x[i + k] += a * (lp * 2.2 * Math.exp(-k / (bodyN * 0.35)) + (k < crackN ? w * 0.6 * (1 - k / crackN) : 0)); }
+        i += Math.floor(sr * (Math.random() < 0.18 ? rnd(0.025, 0.04) : rnd(0.07, 0.16)));
+      }
+    });
+    // a reel's ratchet: 24 clicks a second (sped up and slowed down with the handle)
+    const click = noiseBuf("click", 1, (x, sr, n) => {
+      for (let c = 0; c < 24; c++) { const i0 = Math.floor(((c + rnd(-0.04, 0.04)) / 24) * n), a = rnd(0.75, 1), L = Math.floor(sr * 0.004);
+        for (let k = 0; k < L && i0 + k < n; k++) x[i0 + k] += a * ((Math.random() * 2 - 1) * Math.exp(-k / (sr * 0.0005)) + 0.8 * Math.sin((k / sr) * 2 * Math.PI * 4300) * Math.exp(-k / (sr * 0.0012)) + 0.4 * Math.sin((k / sr) * 2 * Math.PI * 1150) * Math.exp(-k / (sr * 0.0018))); }
+    });
+    // the drag's ratchet, 300 clicks a second: spun fast it buzzes ("the scream")
+    const drag = noiseBuf("drag", 1, (x, sr, n) => {
+      for (let c = 0; c < 300; c++) { const i0 = Math.floor(((c + rnd(-0.12, 0.12)) / 300) * n), a = rnd(0.6, 1), L = Math.floor(sr * 0.0025);
+        for (let k = 0; k < L && i0 + k >= 0 && i0 + k < n; k++) x[i0 + k] += a * ((Math.random() * 2 - 1) * Math.exp(-k / (sr * 0.00025)) + 0.7 * Math.sin((k / sr) * 2 * Math.PI * 3100) * Math.exp(-k / (sr * 0.0008))); }
+    });
+    // bait boiling: hundreds of tiny splashes and popping bubbles
+    const fizz = noiseBuf("fizz", 3, (x, sr, n) => {
+      for (let c = 0; c < 3 * 240; c++) { const i0 = Math.floor(Math.random() * n), a = Math.pow(Math.random(), 2), f = rnd(1200, 5200), L = Math.floor(sr * rnd(0.004, 0.014));
+        for (let k = 0; k < L && i0 + k < n; k++) { const u = k / L; x[i0 + k] += a * Math.exp(-u * 5) * (0.6 * Math.sin(2 * Math.PI * f * (1 + u * 0.6) * (k / sr)) + 0.5 * (Math.random() * 2 - 1) * (u < 0.2 ? 1 : 0.2)); } }
+      for (let c = 0; c < 3 * 9; c++) { const i0 = Math.floor(Math.random() * n), L = Math.floor(sr * rnd(0.03, 0.08)); let lp = 0; for (let k = 0; k < L && i0 + k < n; k++) { const w = Math.random() * 2 - 1; lp += (w - lp) * 0.3; x[i0 + k] += 0.8 * lp * Math.exp(-(k / L) * 4); } }
+    });
+    // rain: fine ticks on the water and fatter drops on the canvas and the boards
+    const rain = noiseBuf("rain", 3, (x, sr, n) => {
+      for (let c = 0; c < 3 * 700; c++) { const i0 = Math.floor(Math.random() * n), a = Math.pow(Math.random(), 3), L = Math.floor(sr * rnd(0.0005, 0.002)); for (let k = 0; k < L && i0 + k < n; k++) x[i0 + k] += a * (Math.random() * 2 - 1) * (1 - k / L); }
+      for (let c = 0; c < 3 * 45; c++) { const i0 = Math.floor(Math.random() * n), a = rnd(0.2, 0.6), L = Math.floor(sr * 0.006), f = rnd(400, 900); for (let k = 0; k < L && i0 + k < n; k++) x[i0 + k] += a * Math.sin(2 * Math.PI * f * k / sr) * Math.exp(-k / (L * 0.3)); }
+    });
+    // water running along the planks: a steady trickle of small bubbles ringing up
+    const gurgle = noiseBuf("gurgle", 3, (x, sr, n) => {
+      for (let c = 0; c < 3 * 34; c++) { const i0 = Math.floor(Math.random() * n), a = rnd(0.2, 1), f = rnd(260, 1300), L = Math.floor(sr * rnd(0.012, 0.045));
+        let ph = 0; for (let k = 0; k < L && i0 + k < n; k++) { const u = k / L; ph += (2 * Math.PI * f * (1 + u * 0.9)) / sr; x[i0 + k] += a * Math.sin(ph) * Math.exp(-u * 3.2) * Math.min(1, u * 12); } }
+    });
+    return { flog, click, drag, fizz, rain, gurgle };
+  }
+  function srBuild() {
+    if (SB || !NB) return;
+    keep++;
+    try {
+      const bb = bedBuffers(), all = [];
+      // src -> filter -> (panner) -> gain -> master: the gain last, so the layer can be unplugged after it
+      const bed = (buf, type, f, q, pan, to) => {
+        const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * buf.duration);
+        const fl = filt(type, f, q); s.connect(fl); let head = fl, pn = null;
+        if (pan && ac.createStereoPanner) { pn = ac.createStereoPanner(); head.connect(pn); head = pn; }
+        const g = gain(0); head.connect(g); const outs = to || [master]; for (const o of outs) g.connect(o); layer(g, outs); all.push(g);
+        return { s, f: fl, p: pn, g };
+      };
+      SB = {
+        body: bed(NB.brown, "lowpass", 300, 0.7),               // the swell: the sea's low body
+        wash: bed(NB.pink, "bandpass", 650, 0.6),               // the swell: water moving all round her
+        caps: bed(NB.white, "highpass", 2400, 0.5, true),       // whitecaps breaking somewhere near
+        surf: bed(NB.brown, "lowpass", 170, 0.8, true, [master, wet]),   // surf on the reef and the shore
+        wind: bed(NB.pink, "bandpass", 420, 0.6, true),         // the wind
+        howl: bed(NB.pink, "bandpass", 420, 7, true),           // gusts moaning round the mast
+        stay: bed(NB.white, "bandpass", 1800, 28),              // the stays singing in a stiff breeze
+        bow: bed(NB.white, "bandpass", 1400, 0.6),              // her bow parting the water
+        gurgle: bed(bb.gurgle, "bandpass", 700, 0.5),           // water running along the planks
+        flog: bed(bb.flog, "lowpass", 1500, 0.6),               // the sail luffing
+        thrum: bed(NB.brown, "bandpass", 120, 4),               // the sail full and the rig humming under the load
+        click: bed(bb.click, "highpass", 600, 0.5),             // the reel's ratchet
+        whirr: bed(NB.pink, "bandpass", 700, 4),                // the reel's gears
+        drag: bed(bb.drag, "bandpass", 2600, 1.2),              // the drag screaming
+        sing: bed(NB.white, "bandpass", 3000, 40),              // the line singing near its limit
+        boil: bed(bb.fizz, "highpass", 1000, 0.5, true),        // bait boiling under the birds
+        rain: bed(NB.white, "highpass", 3800, 0.5),             // rain hissing on the sea
+        patter: bed(bb.rain, "bandpass", 1900, 0.7),            // rain on the canvas and the boards
+      };
+      SB.all = all;
+      SB.clickS = SB.click.s; SB.dragS = SB.drag.s; SB.flogS = SB.flog.s; SB.gurgleS = SB.gurgle.s;
+    } finally { keep--; }
+    // the sounds heard most often out here are recorded before they are first wanted
+    for (const k of ["sr_lap", "sr_lap2", "sr_block", "sr_ease", "sr_creak", "sr_rope", "sr_slap", "sr_luff", "sr_fsplash", "sr_dimple", "sr_plop", "sr_cast", "sr_tick", "sr_strike", "sr_jump", "sr_reenter", "sr_reenter_s", "sr_breaker", "sr_tern", "sr_noddy", "sr_boil", "sr_crew_aye", "sr_crew_call"]) wantPre(k, "-");
+  }
+  function srSilence() {
+    if (!SB || !srOn) return; srOn = false;
+    for (const g of SB.all) set(g.gain, 0, 0.12);
+    // and unplugged once they have faded (the title doesn't run the per-frame mix that would otherwise do it)
+    setTimeout(() => { if (srOn) return; for (const L of layers) if (L.on && SB.all.includes(L.g)) { L.g.disconnect(); L.on = false; } }, 1500);
+  }
+  const SR_H = { set: (p, v, tc) => set(p, v, tc), keepBuild: (fn) => Amb.keepBuild(fn) };
+  Amb.keepBuild = function (fn) { if (!ac) return null; keep++; try { return fn(ac, master, wet); } finally { keep--; } };
+  Amb.bed = Amb.keepBuild;
+  // a one-shot heard from a place in the world (game px): louder near the listener (the boat), panned to its side,
+  // its top dulled with distance; beyond about two screens it isn't played at all
+  // (distances scale with the view: what is on screen is clearly heard, a screen or two off is faint and dull)
+  // (direct: the rod's own fish, whose splashes js/sr_sound.js shouldn't hear a second time from their rings)
+  Amb.sfxAt = function (kind, x, y, vol, direct) {
+    if (!ac || !isFinite(x) || !isFinite(y)) return false;
+    const vw = (window.SR && SR.active && SR.VW) || 480, HEAR = vw * 0.46;
+    const dx = x - lx, dy = y - ly, d = Math.hypot(dx, dy); if (d > vw * 2.3) return false;
+    const g = Math.min(1.2, (vol === undefined ? 1 : vol) / (1 + (d / HEAR) * (d / HEAR))); if (g < 0.02) return false;
+    return fire(kind, g, Math.max(-0.85, Math.min(0.85, dx / (vw * 0.55))), d > vw * 0.12 ? 20000 / (1 + d / (vw * 0.38)) : 0, 0.07, direct);
+  };
+  Amb.srPlay = function (kind, vol, pan, lp) { return fire(kind, vol === undefined ? 1 : vol, pan || 0, lp || 0, 0.07); };
+  Amb.srListener = () => ({ x: lx, y: ly });
+  // (the rod's own splashes, fired straight at the bus: js/sr_sound.js doesn't hear their rings a second time)
+  const SR_DIRECT = new Set(["sr_jump", "sr_reenter", "sr_miss", "sr_net", "sr_gaff", "sr_land"]);
+  let srDirect = -9;
+  Amb._srSince = () => (ac ? ac.currentTime - srDirect : 99);
+  function srAmbience(t, px, py) {
+    if (!SB) srBuild(); if (!SB) return;
+    srOn = true; lx = px; ly = py;
+    const m = Amb.srMix || {}, c = (v, a, b) => Math.max(a, Math.min(b, +v || 0)), now = ac.currentTime;
+    for (const g of [windG, rustleG, surfG, washG, riverG, bugG, lapG, droneG, cicG, rumbleG, humG]) set(g.gain, 0, 0.8);
+    const w = c(m.wind, 0, 1.4), wHz = c(m.windHz !== undefined ? m.windHz : w, 0, 1.3), gust = c(m.gust, 0, 1), aws = c(m.aws !== undefined ? m.aws : w, 0, 1.4);
+    const swell = c(m.swell !== undefined ? m.swell : m.lap, 0, 1), rise = c(m.rise, -1, 1), surf = c(m.surf, 0, 1), deep = c(m.deep, 0, 1);
+    const speed = c(m.speed !== undefined ? m.speed : m.wash, 0, 1.2), paused = !!m.paused, rain = c(m.rain, 0, 1), fight = m.fight ? 1 : 0;
+    const duck = 1 - 0.25 * fight;     // the sea leans back a little while a fish is on
+    // the sea itself: a low body and the wash of water moving all round her, surging as she lifts on each swell
+    const lift = 0.75 + 0.45 * rise;
+    set(SB.body.g.gain, (0.06 + 0.085 * swell + 0.035 * deep) * lift * duck, 0.5);
+    set(SB.wash.g.gain, (0.025 + 0.05 * swell + 0.035 * w) * (0.8 + 0.4 * Math.abs(rise)) * duck, 0.4);
+    set(SB.wash.f.frequency, 520 + 260 * w + 160 * Math.abs(rise), 0.6);
+    // whitecaps: once the wind is up, crests break here and there round her, each a hiss that swells and dies away
+    if (w > 0.42 && !paused) {
+      if (!SRE.capOn && now > SRE.capT) { SRE.capOn = true; SRE.capOff = now + rnd(0.35, 0.9); if (SB.caps.p) set(SB.caps.p.pan, rnd(-0.8, 0.8), 0.05); set(SB.caps.g.gain, (0.012 + 0.05 * (w - 0.42)) * rnd(0.5, 1.2) * duck, 0.22); }
+      else if (SRE.capOn && now > SRE.capOff) { SRE.capOn = false; set(SB.caps.g.gain, 0, rnd(0.6, 1.4)); SRE.capT = now + rnd(1.2, 5) / (0.4 + w); }
+    } else if (SRE.capOn || now > SRE.capT) { SRE.capOn = false; set(SB.caps.g.gain, 0, 1); SRE.capT = now + 2; }
+    // surf: a steady roar near the reef and the shore, and each swell breaking on it
+    set(SB.surf.g.gain, 0.2 * surf * duck, 0.8); if (SB.surf.p) set(SB.surf.p.pan, c(m.surfPan, -0.8, 0.8), 0.8);
+    if (surf > 0.12 && !paused && now > SRE.brkT) { SRE.brkT = now + rnd(5.5, 10.5) * (1.25 - surf * 0.45); fire("sr_breaker", (0.2 + 0.55 * surf) * duck, c(m.surfPan, -0.8, 0.8) * 0.8, 900 + 5000 * surf); }
+    // the wind: from its side, rising in pitch with its strength; the gusts moan round the mast; a stiff breeze sings in the stays
+    set(SB.wind.g.gain, 0.03 + 0.3 * Math.pow(w, 1.3), 0.35); set(SB.wind.f.frequency, 240 + 520 * wHz, 0.45); if (SB.wind.p) set(SB.wind.p.pan, c(m.windPan, -0.7, 0.7), 1);
+    set(SB.howl.g.gain, Math.max(0, w - 0.5) * (0.05 + 0.2 * gust), 0.3); set(SB.howl.f.frequency, 300 + 380 * gust + 120 * Math.sin(t * 0.37) + 80 * w, 0.6); if (SB.howl.p) set(SB.howl.p.pan, c(m.windPan, -0.7, 0.7) * 0.6, 1);
+    set(SB.stay.g.gain, Math.max(0, aws - 0.65) * 0.03 * (1 - c(m.furl, 0, 1) * 0.5), 0.4); set(SB.stay.f.frequency, 1500 + 900 * aws + 300 * gust, 0.5);
+    // her own way through the water: the bow parting it, and water running and gurgling along the planks
+    set(SB.bow.g.gain, 0.09 * Math.pow(Math.min(1, speed), 1.2) * (0.75 + 0.5 * Math.max(0, -rise)), 0.25); set(SB.bow.f.frequency, 1000 + 900 * speed, 0.5);
+    set(SB.gurgle.g.gain, (0.05 + 0.3 * Math.min(1, speed * 1.4)) * (0.5 + 0.5 * swell) * duck, 0.4); set(SB.gurgleS.playbackRate, 0.8 + 0.5 * Math.min(1, speed), 0.6);
+    // the sail: luffing it flogs, faster and brighter in more wind; full and pulling, the rig hums
+    const luff = paused ? 0 : c(m.luff, 0, 1);
+    set(SB.flog.g.gain, luff * Math.min(1, 0.3 + aws) * 1.0, 0.12); set(SB.flogS.playbackRate, 0.7 + 0.8 * Math.min(1.2, aws), 0.3); set(SB.flog.f.frequency, 900 + 2400 * Math.min(1, aws), 0.3);
+    set(SB.thrum.g.gain, c(m.draw, 0, 1) * aws * 0.2, 0.4); set(SB.thrum.f.frequency, 95 + 70 * aws, 0.6);
+    // the reel: its ratchet clicking with the handle, the gears whirring; the drag screaming as the spool slips; the line singing
+    const reel = paused ? 0 : c(m.reel, 0, 5), slip = paused ? 0 : c(m.drag, 0, 30), sing = paused ? 0 : c(m.sing, 0, 1);
+    set(SB.click.g.gain, reel > 0.05 ? 0.4 + 0.1 * Math.min(1, reel) : 0, 0.05); set(SB.clickS.playbackRate, Math.max(0.15, Math.min(2.4, reel * 0.62)), 0.06);
+    set(SB.whirr.g.gain, Math.min(0.05, reel * 0.015), 0.06); set(SB.whirr.f.frequency, 500 + reel * 160, 0.1);
+    set(SB.drag.g.gain, slip > 0.08 ? Math.min(0.6, 0.22 + slip * 0.05) : 0, 0.04); set(SB.dragS.playbackRate, Math.max(0.2, Math.min(2.6, slip * 0.4)), 0.05); set(SB.drag.f.frequency, 2200 + Math.min(1800, slip * 160), 0.08);
+    set(SB.sing.g.gain, sing * sing * 0.1, 0.08); set(SB.sing.f.frequency, 2600 + 1700 * sing, 0.1);
+    // bait boiling somewhere near; rain on the sea and on her
+    set(SB.boil.g.gain, c(m.boil, 0, 1) * 0.35, 0.5); if (SB.boil.p) set(SB.boil.p.pan, c(m.boilPan, -0.85, 0.85), 0.4);
+    set(SB.rain.g.gain, rain * 0.05, 1.2); set(SB.patter.g.gain, rain * 0.32, 1.2);
+    // events: water slopping against her (more often under way and in a bigger sea), the reef far off, the life round her
+    if (!Amb.muted && now > SRE.lapT) {
+      const rate = paused ? 0.25 : 0.7 + 2.6 * Math.min(1, speed) + 2.2 * swell;
+      SRE.lapT = now + (-Math.log(1 - Math.random() * 0.95) / rate);
+      if (!paused) fire(Math.random() < 0.6 ? "sr_lap" : "sr_lap2", (0.18 + 0.35 * swell + 0.15 * Math.min(1, speed)) * rnd(0.5, 1) * duck, rnd(-0.55, 0.55), 0, 0.12);
+    }
+    const night = c(m.night, 0, 1), shore = c(m.shore, 0, 1);
+    if (m.whales && deep > 0.5 && now > SRE.whaleT) { if (SRE.whaleT) fire("sr_whale", 0.35 * deep, rnd(-0.7, 0.7), 700); SRE.whaleT = now + rnd(35, 110); }
+    if (night > 0.6 && shore > 0.15 && now > SRE.shwT) { if (SRE.shwT) fire("sr_shearwater", 0.35 * shore, rnd(-0.8, 0.8), 2600); SRE.shwT = now + rnd(14, 40); }
+    if (night < 0.4 && shore > 0.25 && now > SRE.noioT) { if (SRE.noioT) fire("sr_noddy", 0.22 * shore, rnd(-0.8, 0.8), 3200); SRE.noioT = now + rnd(6, 20); }
+    if (Amb.srHook) { SR_H.ac = ac; SR_H.master = master; SR_H.wet = wet; SR_H.beds = SB; try { Amb.srHook(t, SR_H); } catch (e) { console.error(e); } }
   }
 })();

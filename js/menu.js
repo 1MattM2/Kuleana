@@ -1,7 +1,11 @@
 // Settings: Esc opens it (C jumps straight to Co-op). Tabs for co-op, gameplay controls, sound and
 // how to work the menu itself. Solo play pauses while it is open; co-op keeps running.
+// In the Sea Roads (window.SR.active) the island's own tabs (Gear, Bestiary) are hidden, the Controls tab lists the
+// Sea Roads' controls with its settings (js/sr_controls.js: SRControls.menuHTML / menuAction), the Co-op notes are the
+// sea's, and the menu opens on Controls the first time (then on whichever tab was last used there).
 (function () {
-  const M = (window.Menu = { open: false, tab: "coop", el: null, openedAt: 0 });
+  const M = (window.Menu = { open: false, tab: "coop", srTab: "controls", el: null, openedAt: 0 });
+  const sea = () => !!(window.SR && SR.active);
   const TABS = [["gear", "Gear"], ["book", "Bestiary"], ["coop", "Co-op"], ["controls", "Controls"], ["sound", "Sound"], ["menu", "Menu"]];
   const CONTROLS = [
     ["Move", "W A S D  /  Arrow keys"], ["Run", "Shift (hold)"], ["Attack", "J  /  Left click. Press again mid-swing to chain a combo"],
@@ -24,15 +28,20 @@
         <div class="mn-row"><button data-a="host">Host a game</button><button data-a="leave">Leave co-op</button></div>
         <div class="mn-row"><input class="mn-code" maxlength="5" placeholder="CODE" spellcheck="false" autocomplete="off"><button data-a="join">Join</button></div>
         <div class="mn-status"></div>
-        <ul class="mn-list">
+        <ul class="mn-list mn-isle">
           <li>The host leads: when anyone uses a door, gate or exit, the whole party goes.</li>
           <li>Creatures fight whoever is closest. Two heroes face 1.75× the creatures and three face 2.5×, spread wider and a little tougher. Bosses get one health bar per hero.</li>
           <li>Fall in battle and you are knocked down. A partner revives you by standing over you and holding E (USE on a phone) for 3 seconds; you get up with half your hearts. If everyone falls, the area starts over.</li>
           <li>Berries heal whoever grabs them. Pele's shrine gives the Ember Heel to you both.</li>
           <li>The host wears red, the second hero gold and the third teal; arrows in their colour at the screen edge point to partners off screen.</li>
         </ul>
+        <ul class="mn-list mn-sea">
+          <li>Everyone must be on the Sea Roads: a friend on the island can't join a sea game, or the other way round.</li>
+          <li>You sail the host's sea: the host's clock, tide, wind and weather are everyone's.</li>
+          <li>Your own save keeps your own sea; when co-op ends you are back in it.</li>
+        </ul>
       </div>
-      <div class="mn-page" data-page="controls"><table class="mn-table">${CONTROLS.map(([a, k]) => `<tr><td>${a}</td><td>${k}</td></tr>`).join("")}</table></div>
+      <div class="mn-page" data-page="controls"></div>
       <div class="mn-page" data-page="sound">
         <div class="mn-row mn-vol"><span>Volume</span><input type="range" min="0" max="100" value="100" data-a="vol"><span class="mn-volv">100%</span></div>
         <div class="mn-row"><button data-a="mute">Mute</button></div>
@@ -69,7 +78,17 @@
       #menu .mn-shard i{display:inline-block;width:6px;height:9px;margin-right:5px;transform:rotate(45deg) scale(0.8)}
       #menu .mn-table td{padding:5px 6px;border-bottom:1px solid #2e2234;vertical-align:top}
       #menu .mn-table td:first-child{color:#f2d070;white-space:nowrap;width:34%}
-      #menu .mn-vol input{flex:1}`;
+      #menu .mn-vol input{flex:1}
+      #menu .mn-togs{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+      #menu .mn-tog{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;text-align:left}
+      #menu .mn-tog b{font-weight:600;color:#a89880;min-width:36px;text-align:right}
+      #menu .mn-tog.on b{color:#f2d070}
+      #menu .mn-ctl td{font-size:14px;line-height:1.35}
+      #menu .mn-ctl td:first-child{white-space:normal;width:32%}
+      #menu .mn-ctl td:nth-child(3){color:#a89880}
+      #menu .mn-ctl .mn-cols td{color:#a89880;font-size:12px;border-bottom:1px solid #4a3a50;padding-top:0}
+      #menu .mn-ctl .mn-sec td{color:#a8e8d8;font-size:15px;padding-top:12px;border-bottom:1px solid #4a3a50;width:auto}
+      @media (max-width:560px){#menu .mn-ctl td{font-size:13px;padding:4px 3px}}`;
     document.head.appendChild(st); document.body.appendChild(el);
     el.addEventListener("click", (e) => {
       const t = e.target, a = t.dataset && t.dataset.a, tab = t.dataset && t.dataset.tab;
@@ -82,19 +101,22 @@
       else if (a === "save") { if (window.SR && SR.active) SR.save(); else window.Game && Game.save(); t.textContent = "Saved"; setTimeout(() => (t.textContent = "Save game"), 1200); }
       else if (a === "quit") { M.toggle(false); if (window.SR && SR.active) SR.exit(); else window.Game && Game.quit(); }
       else if (a === "mute") { window.Ambience && Ambience.toggleMute(); M.refresh(); }
+      else if (a && window.SRControls && SRControls.menuAction(a)) M.refresh();
     });
     el.querySelector('[data-a="vol"]').addEventListener("input", (e) => { const v = +e.target.value; window.Ambience && Ambience.setVolume(v / 100); el.querySelector(".mn-volv").textContent = v + "%"; });
     el.querySelector(".mn-code").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") Net.join(e.target.value); if (e.key === "Escape") M.toggle(false); });
-    M.show(M.tab);
+    M.show(cur());
   };
   // before a game is running (the title screen), only the tabs that make sense there are offered
   const titleTabs = ["controls", "sound"];
   const onTitle = () => !!(window.Title && Title.open);
-  const usable = (k) => !onTitle() || titleTabs.includes(k);
+  const seaTabs = ["coop", "controls", "sound", "menu"];        // (gear and the bestiary are the island's)
+  const usable = (k) => (onTitle() ? titleTabs.includes(k) : sea() ? seaTabs.includes(k) : true);
+  const cur = () => (sea() ? M.srTab : M.tab);
   M.show = function (tab) {
-    if (!usable(tab)) tab = titleTabs[0];
+    if (!usable(tab)) tab = onTitle() ? titleTabs[0] : sea() ? "controls" : titleTabs[0];
     for (const b of M.el.querySelectorAll(".mn-tab")) b.style.display = usable(b.dataset.tab) ? "" : "none";
-    M.tab = tab;
+    if (sea()) M.srTab = tab; else M.tab = tab;
     for (const b of M.el.querySelectorAll(".mn-tab")) b.classList.toggle("on", b.dataset.tab === tab);
     for (const p of M.el.querySelectorAll(".mn-page")) p.classList.toggle("on", p.dataset.page === tab);
     M.refresh();
@@ -104,20 +126,26 @@
     M.open = v === undefined ? !M.open : v;
     if (M.open) M.openedAt = performance.now();
     M.el.style.display = M.open ? "flex" : "none";
-    if (M.open) M.show(tab || M.tab); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (M.open) M.show(tab || cur()); else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   };
   // keys while the menu is open (returns true if the menu used the key)
   M.key = function (e) {
     if (e.code === "Escape") { M.toggle(false); return true; }
-    const i = TABS.findIndex(([k]) => k === M.tab);
+    const i = TABS.findIndex(([k]) => k === cur());
     if (e.code === "Tab" || e.code === "ArrowRight" || e.code === "ArrowLeft") { e.preventDefault(); const d = e.code === "ArrowLeft" || (e.code === "Tab" && e.shiftKey) ? -1 : 1; let j = i; for (let n = 0; n < TABS.length; n++) { j = (j + d + TABS.length) % TABS.length; if (usable(TABS[j][0])) break; } M.show(TABS[j][0]); return true; }
     if (e.code === "KeyC" && usable("coop")) { M.show("coop"); return true; }
     return true;   // nothing reaches the game while the menu is open
   };
   M.refresh = function () {
     if (!M.el) return;
-    const gw = M.el.querySelector(".mn-gearwrap"); if (gw && window.Gear && M.tab === "gear") Gear.renderTab(gw);
-    const bw = M.el.querySelector(".mn-bookwrap"); if (bw && window.Gear && M.tab === "book") Gear.renderBook(bw);
+    // the Controls page and the co-op notes: the island's, or the Sea Roads'
+    const S = sea() && window.SRControls, cp = M.el.querySelector('[data-page="controls"]'), want = S ? "sea" : "isle";
+    if (cp && (cp.dataset.kind !== want || S)) { cp.dataset.kind = want; cp.innerHTML = S ? SRControls.menuHTML() : `<table class="mn-table">${CONTROLS.map(([a, k]) => `<tr><td>${a}</td><td>${k}</td></tr>`).join("")}</table>`; }
+    for (const l of M.el.querySelectorAll(".mn-isle")) l.style.display = sea() ? "none" : "";
+    for (const l of M.el.querySelectorAll(".mn-sea")) l.style.display = sea() ? "" : "none";
+    const tab = cur();
+    const gw = M.el.querySelector(".mn-gearwrap"); if (gw && window.Gear && tab === "gear" && !sea()) Gear.renderTab(gw);
+    const bw = M.el.querySelector(".mn-bookwrap"); if (bw && window.Gear && tab === "book" && !sea()) Gear.renderBook(bw);
     const s = M.el.querySelector(".mn-status"), N = window.Net;
     const code = N && N.role === "host" && N.code && N.count() < N.MAX ? `<div class="mn-big">${N.code}</div>` : "";
     s.innerHTML = code + ((N && N.status) || "Playing solo.");

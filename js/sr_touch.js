@@ -1,16 +1,19 @@
 // Nā Ala Kai on a phone: the Sea Roads' touch layouts (TouchPad.define / SR.layout) and its haptics. Design:
 // docs/SEA_ROADS.md, "Mobile".
 //
-//   "sr_sail"  left: a floating stick, push it where you want her to go (the boat reads TouchPad.axes.stick).
+//   "sr_sail"  left: the HELM wheel, your orders to Nalu (he steers, js/sr_helm.js): slide your thumb left or right a
+//              little for port or starboard a little, all the way over for hard over (hold it there and he keeps her
+//              coming round until you let go, then steadies her), up for "steady as she goes", down for "hold her here".
+//              Top right, ORDERS: the whole list (a mark, follow the birds, heave to, home, "where I tap").
 //              right: CAST (hold it, let go when the marker is on the water you want; slide your thumb off it to aim,
 //              or leave it still to cast abeam on the rod's side), SAIL (up/down), TRIM (Nalu or you) and, while you
-//              hold the sheet yourself, a SHEET slider (up hauls in). Holding open water outside the stick casts too.
+//              hold the sheet yourself (the default), a SHEET slider (up hauls in). Holding open water casts too.
 //   "sr_fight" left: the stick is the rod: up lifts (pump), down drops, sideways is side pressure, a flick up
 //              twitches a lure. right: the crank wheel (its own pointer; a turn clockwise winds the reel, its signed
 //              angular velocity is TouchPad.axes.crank.vel); the drag slider while the lure is out (the drag is set
 //              before the fight), BUMP in the fight (one notch for a moment). STRIKE: a quick straight flick up across
 //              the wheel's hub (not a winding arc), or the 56 px button. NET / GAFF / SWING only when that landing is on;
-//              CHASE (hold: Nalu goes after it); OK on the catch card.
+//              CHASE (hold: Nalu goes after it); OK on the catch card; ORDERS while the lure is out.
 //   "sr_deck"  a stub for walking the deck (M1): the stick, USE, MENU.
 // Every layout keeps a 24 px dead margin on the left and bottom edges (iOS's system gestures) and MENU top right.
 // The layouts switch by themselves: a line out (or a card up) is "sr_fight", otherwise "sr_sail".
@@ -72,12 +75,54 @@
     return o;
   }
 
+  // ---------------------------------------------------------------- orders: the list (one panel, shown in either layout)
+  const HL = () => window.SRHelm || null;
+  const ord = { el: null, marks: false };
+  function ordersPanel() {
+    if (ord.el) return ord.el;
+    const p = div("left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 150px));padding:8px 10px 10px;border-radius:10px;display:none;background:rgba(8,18,48,.96)", "srw srord");
+    p.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); });
+    ord.el = p; return p;
+  }
+  function ordersFill() {
+    const p = ordersPanel(), H = HL(); p.innerHTML = "";
+    const head = div("position:relative;color:#fcdd76;font-size:13px;font-weight:600;letter-spacing:.06em;margin:0 0 6px", "", ord.marks ? "HEAD FOR A MARK" : "ORDERS FOR NALU");
+    p.appendChild(head);
+    const grid = div("display:grid;grid-template-columns:1fr 1fr;gap:6px");
+    const item = (label, fn, on) => {
+      const b = div(`position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:2px 6px;border-radius:8px;font-size:13px;line-height:1.15;color:${on ? "#fcdd76" : "#fff2d0"};background:rgba(26,18,32,.6);border:2px solid ${on ? "rgba(252,221,118,.9)" : "rgba(240,200,120,.45)"}`, "", label);
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); b.style.background = "rgba(240,200,120,.35)"; window.Ambience && Ambience.start(); });
+      b.addEventListener("pointerup", (e) => { e.preventDefault(); e.stopPropagation(); b.style.background = "rgba(26,18,32,.6)"; fn(); });
+      b.addEventListener("pointercancel", () => (b.style.background = "rgba(26,18,32,.6)"));
+      grid.appendChild(b);
+    };
+    if (!H) return;
+    const st = H.state;
+    if (ord.marks) {
+      H.marks().forEach((m, i) => item(m.name.charAt(0).toUpperCase() + m.name.slice(1), () => { H.give("mark", i); ordersShow(false); }, st.order === "mark" && st.markI === i));
+      item("Back", () => { ord.marks = false; ordersFill(); });
+    } else {
+      for (const o of H.ORDERS) item(o.label, () => { if (o.id === "mark") { ord.marks = true; ordersFill(); return; } H.give(o.id); ordersShow(false); }, st.order === o.id);
+      item("Where I tap", () => { H.pick(true); ordersShow(false); }, false);
+      item("Close", () => ordersShow(false));
+    }
+    p.appendChild(grid);
+  }
+  function ordersShow(v) {
+    const p = ordersPanel();
+    if (v) { const g = document.querySelector(`#touch .lay.on`); if (g && p.parentNode !== g) g.appendChild(p); ord.marks = false; ordersFill(); }
+    p.style.display = v ? "block" : "none";
+    if (HL()) HL().state.panel = false;
+  }
+  const ordersOpen = () => !!(ord.el && ord.el.style.display !== "none" && ord.el.parentNode && ord.el.parentNode.classList.contains("on"));
+  const ORDERS_BTN = { id: "ORDERS", label: "ORDERS", r: 62, t: 8, small: true, size: 62, tap: true, onDown: () => ordersShow(!ordersOpen()) };
+
   // ---------------------------------------------------------------- sr_sail
-  const sail = { cast: null, sheet: null, castId: null };
+  const sail = { cast: null, sheet: null, castId: null, helm: null };
   P.define("sr_sail", {
-    stick: { left: 0.5, margin: 24, R: 50 },
+    stick: false,
     buttons: [
-      MENU,
+      MENU, ORDERS_BTN,
       { id: "SAIL", label: "SAIL", code: "KeyX", r: 112, b: 28, size: 52 },
       { id: "TRIM", label: "TRIM", code: "KeyT", r: 116, b: 94, small: true, size: 44, tap: true },
     ],
@@ -104,15 +149,79 @@
       });
       const up = (e) => { if (e.pointerId !== sail.castId) return; sail.castId = null; c.classList.remove("down"); knob.style.opacity = "0"; AT() && AT().release("touchCast"); };
       c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); c.addEventListener("lostpointercapture", up);
-      // the sheet in your own hands (TRIM gave it you): up hauls in
+      // the sheet in your own hands (the default; TRIM lets Nalu have it): up hauls in
       sail.sheet = slider(el, {
         r: 36, b: 120, w: 34, h: 96,
         get: () => (SR.boat ? 1 - SR.boat.sheet : 0), set: (v) => { if (SR.boat) { SR.boat.sheet = 1 - v; SR.boat.auto = false; } },
         label: () => "SHEET", show: () => !!(SR.boat && !SR.boat.auto && SR.boat.furlTo === 0),
       });
+      sail.helm = helmWheel(el);
     },
-    hit: (e) => !!(sail.cast && (sail.cast.contains(e.target) || sail.sheet.el.contains(e.target))),
+    hit: (e) => !!(sail.cast && (sail.cast.contains(e.target) || sail.sheet.el.contains(e.target) || (sail.helm && sail.helm.contains(e.target)) || (ord.el && ord.el.contains(e.target)))),
+    leave: () => { sail.helmLeave && sail.helmLeave(); },
   });
+
+  // the HELM wheel: a ring under the left thumb. Where the thumb goes from where it landed is the order: left/right a
+  // little (port/starboard a little), all the way over (hard over; held there, keep her coming round), up (steady),
+  // down (hold her here). While the thumb is down the order it will give is written over the wheel.
+  function helmWheel(el) {
+    const Rw = 62;
+    const w = div(`left:calc(30px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:${Rw * 2}px;height:${Rw * 2}px;border-radius:50%`, "srw srhelm");
+    w.appendChild(div("position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px dashed rgba(240,200,120,.35);pointer-events:none"));
+    const lab = (txt, css) => { const d = div(css + ";font-size:11px", "srl", txt); w.appendChild(d); return d; };
+    const L = { up: lab("STEADY", "top:5px"), dn: lab("HOLD", "top:auto;bottom:5px"), lf: lab("PORT", "left:4px;right:auto;top:50%;margin-top:-7px"), rt: lab("STBD", "left:auto;right:4px;top:50%;margin-top:-7px"), mid: lab("HELM", "top:50%;margin-top:-7px;color:#fff2d0") };
+    const knob = div("width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0", "srk"); w.appendChild(knob);
+    const cap = div("position:absolute;left:0;bottom:calc(100% + 6px);white-space:nowrap;padding:3px 7px;border-radius:6px;background:rgba(8,18,48,.88);color:#fcdd76;font-size:13px;font-weight:600;letter-spacing:.04em;display:none;pointer-events:none");
+    w.appendChild(cap); el.appendChild(w);
+    let id = null, x0 = 0, y0 = 0, zone = null, zT = 0, turning = false, tick = 0;
+    const zoneOf = (dx, dy) => {
+      const ax = Math.abs(dx), ay = Math.abs(dy);
+      if (ay > ax && ay > 24) return dy < 0 ? "steady" : "hold";
+      if (ax > 46) return dx < 0 ? "hardP" : "hardS";
+      if (ax > 16) return dx < 0 ? "port" : "stbd";
+      return null;
+    };
+    const WORD = { steady: "STEADY AS SHE GOES", hold: "HOLD HER HERE", hardP: "HARD TO PORT", hardS: "HARD TO STARBOARD", port: "PORT A LITTLE", stbd: "STARBOARD A LITTLE" };
+    const show = () => {
+      cap.style.display = id !== null ? "block" : "none";
+      cap.textContent = turning ? (zone === "hardP" ? "KEEP HER COMING TO PORT" : "KEEP HER COMING TO STARBOARD") : zone ? WORD[zone] : "SLIDE TO GIVE AN ORDER";
+      for (const [k, d] of Object.entries(L)) d.style.color = (k === "up" && zone === "steady") || (k === "dn" && zone === "hold") || (k === "lf" && (zone === "port" || zone === "hardP")) || (k === "rt" && (zone === "stbd" || zone === "hardS")) ? "#fff2d0" : k === "mid" ? "#fff2d0" : "#fcdd76";
+    };
+    w.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); e.stopPropagation(); window.Ambience && Ambience.start();
+      if (id !== null) return;
+      id = e.pointerId; capture(w, id); w.classList.add("down"); x0 = e.clientX; y0 = e.clientY; zone = null; turning = false;
+      knob.style.opacity = ".85"; knob.style.transform = ""; show();
+      clearInterval(tick);
+      tick = setInterval(() => {      // held all the way over: keep her coming round
+        if (id === null) { clearInterval(tick); return; }
+        if (!turning && (zone === "hardP" || zone === "hardS") && performance.now() - zT > 600 && HL()) { turning = true; HL().turnStart(zone === "hardP" ? -1 : 1); show(); }
+      }, 60);
+    });
+    w.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      let dx = e.clientX - x0, dy = e.clientY - y0; const l = Math.hypot(dx, dy), k = Math.min(1, 46 / Math.max(1, l));
+      knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+      const z = zoneOf(dx, dy);
+      if (z !== zone) { if (turning && z !== zone) { turning = false; HL() && HL().turnStop(); } zone = z; zT = performance.now(); }
+      show();
+    });
+    const up = (e) => {
+      if (e.pointerId !== id) return;
+      id = null; clearInterval(tick); w.classList.remove("down"); knob.style.opacity = "0";
+      const H = HL();
+      if (H && e.type === "pointerup") {
+        if (turning) H.turnStop();
+        else if (zone === "steady") H.give("steady");
+        else if (zone === "hold") H.give("hold");
+        else if (zone) H.give(zone === "port" || zone === "hardP" ? "port" : "stbd", zone === "hardP" || zone === "hardS" ? "hard" : "little");
+      } else if (H && turning) H.turnStop();
+      turning = false; zone = null; show();
+    };
+    w.addEventListener("pointerup", up); w.addEventListener("pointercancel", up); w.addEventListener("lostpointercapture", up);
+    sail.helmLeave = () => { if (id !== null) { try { w.releasePointerCapture(id); } catch (e) {} if (turning && HL()) HL().turnStop(); } id = null; clearInterval(tick); turning = false; zone = null; w.classList.remove("down"); knob.style.opacity = "0"; show(); };
+    return w;
+  }
 
   // ---------------------------------------------------------------- sr_fight
   const fight = { crank: null, drag: null };
@@ -122,7 +231,10 @@
   P.define("sr_fight", {
     stick: { left: 0.45, margin: 24, R: 50 },
     buttons: [
-      MENU,
+      MENU, Object.assign({}, ORDERS_BTN, { show: () => { const m = mode(); return m === "wait" || m === "cast" || m === "bite"; } }),
+      // the sail stays yours while the lure is out (Nalu keeps steering to your last order)
+      { id: "SAIL", label: "SAIL", code: "KeyX", r: 132, t: 8, small: true, size: 46, tap: true, show: () => { const m = mode(); return m === "wait" || m === "cast" || m === "bite"; } },
+      { id: "TRIM", label: "TRIM", code: "KeyT", r: 186, t: 8, small: true, size: 46, tap: true, show: () => { const m = mode(); return m === "wait" || m === "cast" || m === "bite"; } },
       { id: "STRIKE", label: "STRIKE", code: "KeyF", r: 150, b: 30, size: 56, show: () => mode() === "wait" || mode() === "bite" },
       { id: "NET", label: "NET", code: "KeyF", r: 150, b: 30, size: 56, show: () => landWith() === "net" },
       { id: "GAFF", label: "GAFF", code: "KeyF", r: 150, b: 30, size: 56, show: () => landWith() === "gaff" },
@@ -184,9 +296,14 @@
         get: () => (AT() ? (AT().dragNow() - 0.1) / 0.9 : 0.5), set: (v) => AT() && AT().setDrag(0.1 + v * 0.9),
         label: () => "DRAG " + (AT() ? Math.round(AT().dragNow() * 100) : 0), show: () => { const m = mode(); return m === "idle" || m === "charge" || m === "cast" || m === "wait"; },
       });
+      fight.sheet = slider(el, {
+        r: 100, b: 168, w: 34, h: 104,
+        get: () => (SR.boat ? 1 - SR.boat.sheet : 0), set: (v) => { if (SR.boat) { SR.boat.sheet = 1 - v; SR.boat.auto = false; } },
+        label: () => "SHEET", show: () => { const m = mode(); return (m === "wait" || m === "cast" || m === "bite") && !!(SR.boat && !SR.boat.auto && SR.boat.furlTo === 0); },
+      });
     },
-    hit: (e) => !!(fight.crank && (fight.crank.contains(e.target) || fight.drag.el.contains(e.target))),
-    leave: () => fight.leave && fight.leave(),
+    hit: (e) => !!(fight.crank && (fight.crank.contains(e.target) || fight.drag.el.contains(e.target) || (fight.sheet && fight.sheet.el.contains(e.target)) || (ord.el && ord.el.contains(e.target)))),
+    leave: () => { fight.leave && fight.leave(); },
   });
   function flick() {
     const m = mode();
@@ -210,17 +327,20 @@
       const a = AT(), want = a && a.busy() && mode() !== "charge" ? "sr_fight" : "sr_sail";
       if (P.cur !== want && (P.cur === "sr_sail" || P.cur === "sr_fight" || !P.cur || P.cur === "base")) SR.layout(want);
       if (P.cur === "sr_fight" && fight.drag) fight.drag.paint();
+      if (P.cur === "sr_fight" && fight.sheet) fight.sheet.paint();
       if (P.cur === "sr_fight" && fight.crank) { const v = mode() === "card" ? "none" : ""; if (fight.crank.style.display !== v) fight.crank.style.display = v; }   // (the card: just OK)
       if (P.cur === "sr_fight" && fight.crankLab) {      // the wheel's word: what a flick on it would do now
         const m = mode(), lw = landWith(), t = m === "wait" || m === "bite" ? "FLICK UP: STRIKE" : lw ? "FLICK UP: " + lw.toUpperCase() : "REEL";
         if (fight.crankLab.textContent !== t) fight.crankLab.textContent = t;
       }
       if (P.cur === "sr_sail" && sail.sheet) sail.sheet.paint();
+      if (ordersOpen() && (mode() === "fight" || mode() === "card")) ordersShow(false);        // (a fish on: no time for that)
+      if (ord.el && ord.el.style.display !== "none") { const g = document.querySelector("#touch .lay.on"); if (g && ord.el.parentNode !== g) g.appendChild(ord.el); }
       // the line singing near its breaking point: pulses, faster as it comes closer
       const F = window.SRAngle && SRAngle.fight();
       strainT -= dt;
       if (F && mode() === "fight" && F.Tv > 0.88 && strainT <= 0) { T.buzz(F.Tv > 1 ? 28 : 14); strainT = F.Tv > 1 ? 0.18 : 0.42; }
     },
-    exit() { const C = P.axes.crank; if (C) { C.turn = 0; C.vel = 0; C.active = false; } sail.castId = null; },
+    exit() { const C = P.axes.crank; if (C) { C.turn = 0; C.vel = 0; C.active = false; } sail.castId = null; if (ord.el) ord.el.style.display = "none"; sail.helmLeave && sail.helmLeave(); },
   });
 })();

@@ -320,7 +320,7 @@
   // 0.6 s of a fight and until you let go of it after the strike. Touch ("sr_fight"): the stick is the rod (up lifts,
   // sideways is side pressure, a flick up twitches), the crank wheel reels, the drag slider before the fight and BUMP
   // in it, STRIKE, then NET / GAFF / SWING and CHASE when they apply. Casting on touch: hold the water.
-  const PX_M = 8, MIN_CAST = 6, MAX_CAST = 30, M_PER_FM = 1.83, RETRIEVE = 1.25;
+  const PX_M = 20, MIN_CAST = 4, MAX_CAST = 20, M_PER_FM = 1.83, RETRIEVE = 1.25;
   const FS = () => window.SRFish, BT = () => window.SRBoat;
   const A = {
     mode: "idle",          // idle | charge | cast | wait | bite | fight | card
@@ -332,8 +332,10 @@
   const busy = () => A.mode !== "idle" && A.mode !== "charge";
   A.busy = () => A.mode !== "idle";      // (for the boat's HUD: anything but idle hands)
   const say = (text, sub, d) => { A.msg = { text, sub: sub || "", t0: SR.time, d: d || 2.6 }; };
-  const hint = (key, text, n) => { const c = A.said[key] || 0; if (c >= (n || 2)) return; A.said[key] = c + 1; say(text, "", 3.2); };
+  const hint = (key, text, n) => { const c = A.said[key] || 0; if (c >= (n || 2)) return; A.said[key] = c + 1; say(text, "", 4.6); };
   const sfx = (k) => window.Ambience && Ambience.sfx && Ambience.sfx(k);
+  // (the hooked fish's own splashes, from where it is: carried a little louder than other fish, it is yours)
+  const sfxAt = (k, x, y) => { const A0 = window.Ambience; if (!A0) return; if (A0.sfxAt && Number.isFinite(x)) A0.sfxAt(k, x, y, 1.7, true); else A0.sfx && A0.sfx(k); };
   const vib = (ms) => { if (window.SRTouch) SRTouch.buzz(ms); };
 
   // ---------------------------------------------------------------- touch
@@ -362,7 +364,8 @@
     A.wheel *= Math.exp(-dt * 5); reel = Math.max(reel, Math.min(1, A.wheel));
     const cr = P && P.axes && P.axes.crank;
     if (cr) { const rate = cr.turn / Math.max(1e-3, dt); cr.turn = 0; A.crankF += (rate - A.crankF) * Math.min(1, dt * 9); if (!cr.active) A.crankF *= Math.exp(-dt * 10); reel = Math.max(reel, clamp(A.crankF / (Math.PI * 2 * 1.4), 0, 1)); }      // (winding backwards gives nothing back: the reel's anti-reverse)
-    let rod = k.KeyW || k.ArrowUp ? 1 : k.KeyS || k.ArrowDown ? 0 : 0.45;
+    const sh = k.ShiftLeft || k.ShiftRight;          // (Shift + W/S works the sheet instead: js/sr_boat.js)
+    let rod = sh ? 0.45 : k.KeyW || k.ArrowUp ? 1 : k.KeyS || k.ArrowDown ? 0 : 0.45;
     let side = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     const st = P && P.axes && P.axes.stick;
     if (st && st.active && P.cur === "sr_fight") {
@@ -387,6 +390,7 @@
     }
     if (m === "idle" || m === "charge") return false;        // (the boat keeps her keys)
     if (code === "KeyF") { if (down && !repeat) A.act = true; return true; }
+    if ((code === "KeyW" || code === "ArrowUp") && (S.keys.ShiftLeft || S.keys.ShiftRight)) return true;
     if (code === "KeyW" || code === "ArrowUp") { if (down && !repeat && m === "wait") twitch(S); return true; }
     if (code === "KeyS" || code === "ArrowDown") return true;
     if (code === "KeyR") return true;
@@ -418,7 +422,7 @@
   // ---------------------------------------------------------------- the cast
   function startCharge(S, wx, wy, pid) {
     const B = S.boat, tip = tipG(S);
-    if (wx === null || wx === undefined) { const a = B.h + (B.rodSide >= 0 ? 1 : -1) * Math.PI / 2; wx = tip.x + Math.cos(a) * 160; wy = tip.y + Math.sin(a) * 160; }
+    if (wx === null || wx === undefined) { const a = B.h + (B.rodSide >= 0 ? 1 : -1) * Math.PI / 2; wx = tip.x + Math.cos(a) * 400; wy = tip.y + Math.sin(a) * 400; }
     A.aim.x = wx; A.aim.y = wy; A.mode = "charge"; A.charge = { t: 0, pid };
     hint("cast", S.TOUCH ? "Let go when the marker reaches the water you want" : "Let go when the marker is where you want the lure", 2);
   }
@@ -433,7 +437,7 @@
       if (!W || (!W.blocked(lx, ly, 0.05))) break;
       dist *= 0.85;
     }
-    A.lure = { sx: tip.ax, sy: tip.ay, x: lx, y: ly, ex: lx, ey: ly, t: 0, T: 0.28 + dist * 0.017, z: 0, hz: 10 + dist * 0.9, vx: 0, vy: 0, px: lx, py: ly, speed: 0, twitch: 0, twitchT: 9, still: 0, pause: 9, moved: false, dart: 0, ring: 0 };
+    A.lure = { sx: tip.ax, sy: tip.ay, x: lx, y: ly, ex: lx, ey: ly, t: 0, T: 0.28 + dist * 0.017, z: 0, hz: 25 + dist * 3, vx: 0, vy: 0, px: lx, py: ly, speed: 0, twitch: 0, twitchT: 9, still: 0, pause: 9, moved: false, dart: 0, ring: 0 };
     A.mode = "cast"; A.castT = 0; A.charge = null;
     sfx("sr_cast");
   }
@@ -519,9 +523,10 @@
     let rockSide = 0;
     if (sp.fight.sig === "dig") {
       const tmp = { fx: rx || 0.01, fy: ry, latSign: 1, sigDir: 1, rockSide: 0 }, [lx, ly] = core.lateral(tmp);
-      let best = null, bd = 260;
+      let best = null, bd = 650;
       for (const R of W.rocks) { const d = Math.hypot(R.x - f.x, R.y - f.y); if (d < bd) { bd = d; best = R; } }
-      const tx = best ? best.x - f.x : 0, ty = best ? best.y - f.y : W.reefY(f.x) - f.y;
+      if (!best && W.crestNear) best = W.crestNear(f.x, f.y, bd);
+      const tx = best ? best.x - f.x : 0, ty = best ? best.y - f.y : 40;
       rockSide = (tx * lx + ty * ly) >= 0 ? 1 : -1;
     }
     A.F = core.create(sp.fight, { seed: (Math.random() * 2e9) | 0, kg: f.kg, avgKg: Fm.avgKg(sp), drag: A.drag, line: Math.max(4, Math.hypot(hd, z) + 0.5), dir: Math.atan2(ry, rx), depth: z, bottom, rockSide, hookQ: q });
@@ -568,14 +573,14 @@
         if (e.sig === "run") hint("run", S.TOUCH ? "It's turning to run: let it go, hold CHASE" : "It's turning to run: stop winding, hold R to chase", 2);
         break;
       }
-      case "jump": sfx("sr_jump"); Fm.splash(x, y, 0.7); vib(25); break;
-      case "splash": sfx("sr_reenter"); Fm.splash(x, y, 1.0); break;
+      case "jump": sfxAt("sr_jump", x, y); Fm.splash(x, y, 0.7); vib(25); break;
+      case "splash": sfxAt("sr_reenter", x, y); Fm.splash(x, y, 1.0); break;
       case "rocks": sfx("sr_scrape"); say("It's in the rocks!", "", 1.6); vib(40); break;
       case "free": break;
       case "charge": hint("charge", "It's swimming at you: wind!", 2); break;
       case "beaten": say("It's tiring", "", 1.6); break;
       case "land": say(e.method === "swing" ? "Swing it in!" : e.method === "net" ? "Net it!" : "Gaff it!", S.TOUCH ? "As it comes close" : "F as it comes close", 2.4); break;
-      case "miss": sfx("sr_miss"); Fm.splash(x, y, 0.8); say("Missed! It's off again", "", 1.8); break;
+      case "miss": sfxAt("sr_miss", x, y); Fm.splash(x, y, 0.8); say("Missed! It's off again", "", 1.8); break;
       case "bump": sfx("sr_tick"); say(`Drag ${Math.round(e.drag * 100)}%`, "", 1); break;
       case "recover": say("It found its strength again", "", 1.6); break;
     }
@@ -626,7 +631,8 @@
       rig.side = A.rigSide;
     }
     B.rig = rig;
-    if (A.mode !== "fight") B.cmd = A.mode === "wait" || A.mode === "bite" || A.mode === "cast" ? { trim: "spill", noStick: true } : null;
+    // (while the lure is out Nalu keeps steering to your last order and the sail stays yours: Z/C or the SHEET slider)
+    if (A.mode !== "fight") B.cmd = A.mode === "wait" || A.mode === "bite" || A.mode === "cast" ? { noStick: true } : null;
     // the camera watches what you're watching
     const L = A.lure;
     S.camFocus = A.mode === "fight" && A.fish ? { x: A.fish.x, y: A.fish.y, k: 0.5 } : (A.mode === "wait" || A.mode === "bite") && L ? { x: L.x, y: L.y, k: 0.4 } : null;
@@ -661,7 +667,7 @@
       if (A.mode === "charge") {
         const dir = Math.atan2(ay - tip.gy, ax - tip.gx), f = markerF(A.charge.t), d = (MIN_CAST + f * (MAX_CAST - MIN_CAST)) * PX_M;
         const cx = Math.cos(dir), sy = Math.sin(dir);
-        for (let s = MIN_CAST * PX_M; s <= MAX_CAST * PX_M; s += 7) {
+        for (let s = MIN_CAST * PX_M; s <= MAX_CAST * PX_M; s += 16) {
           g.fillStyle = PAL.css(s <= d ? PAL.R.sun[4] : FO[3]);
           plot(g, tip.gx + cx * s, tip.gy + sy * s, ox, oy); plot(g, tip.gx + cx * (s + 1), tip.gy + sy * (s + 1), ox, oy);
         }
@@ -727,8 +733,22 @@
   const STAM = ["Spent", "Tiring", "Strong", "Fresh"];
   function hud(s, u, S) {
     const VW = S.VW, VH = S.VH, cx = VW / 2, px = 6, th = S.textPx(px) + 3;
-    const panelY = VH - (S.TOUCH ? 34 : 10) - 30, bw = 120;
-    const BG = "rgba(8,18,48,0.66)";
+    const bw = 120, BG = "rgba(8,18,48,0.8)";
+    // the panel sits at the bottom, unless the boat is down there (a phone's short screen, the camera framing a fish
+    // above her): then it goes up top, under the clock, and the rod's words go under it
+    let panelY = VH - (S.TOUCH ? 34 : 10) - 30, top = false;
+    const Bt = S.boat;
+    if (Bt && (A.mode === "fight" || A.mode === "wait" || A.mode === "bite" || A.mode === "cast" || A.mode === "charge")) {
+      const bx = Bt.x - S.cam.x, by = Bt.y - S.cam.y + (Bt.heave || 0), hw = (A.mode === "fight" ? bw / 2 + 30 : 60) + 34;
+      const m = A.hudTop ? 18 : 0;          // (once up top it stays there until she's well clear: no flicking)
+      if (Math.abs(bx - cx) < hw + m && by + 18 + m > panelY - 6 - th - 4 && by - 52 - m < panelY + 34) {
+        top = true;
+        panelY = S.TOUCH ? S.hintTop() + (S.hintY || 0) : (S.topY || 0) + (S.showClock ? 6 + th * 2 + 6 : 4) + 4;
+        if (A.mode === "fight") panelY += th + 6;         // (room above it for the landing word)
+        if (S.TOUCH) S.hintY = (S.hintY || 0) + (A.mode === "fight" ? 34 + th + 10 : th + 12);
+      }
+    }
+    A.hudTop = top;
     if (A.mode === "fight" && A.F) {
       const F = A.F, x0 = cx - bw / 2, y0 = panelY + th + 2;
       box(s, u, x0 - 30, panelY - 3, bw + 60, 34, BG);
@@ -776,8 +796,9 @@
         S.hint(s, M.text, 0, 7, "#fcdd76", al); if (M.sub) S.hint(s, M.sub, 0, 5, "#e2faf6", al);
       } else {
         // (above the gauge; above the landing word too while that shows, so the two never overlap)
-        const my = panelY - (A.mode === "fight" ? 22 + (A.F && A.F.land.on ? S.textPx(8) + 2 : 0) : 14) - th;
-        s.globalAlpha = Math.max(0, Math.min(1, a * 4, (M.d - a) / 0.6)); S.text(s, M.text, cx, my, 7, "#fcdd76", "center"); if (M.sub) S.text(s, M.sub, cx, my + S.textPx(7) + 2, 5, "#e2faf6", "center"); s.globalAlpha = 1;
+        const my = top ? panelY + (A.mode === "fight" ? 36 : th + 10) : panelY - (A.mode === "fight" ? 22 + (A.F && A.F.land.on ? S.textPx(8) + 2 : 0) : 14) - th;
+        const al = Math.max(0, Math.min(1, a * 4, (M.d - a) / 0.6));
+        S.hint(s, M.text, my, 7, "#fcdd76", al); if (M.sub) S.hint(s, M.sub, my + S.textPx(7) + 5, 5, "#e2faf6", al);
       }
     }
   }
@@ -837,33 +858,7 @@
     s.globalAlpha = 1;
   }
 
-  // ---------------------------------------------------------------- sound: the reel's ratchet and the drag's scream (long loops)
-  let loops = null;
-  function audio(t, H, S) {
-    if (!loops) loops = H.keepBuild((ac, master) => {
-      const n = ac.sampleRate * 2, nb = ac.createBuffer(1, n, ac.sampleRate), d = nb.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      const mk = (f, q, lfoType) => {
-        const s = ac.createBufferSource(); s.buffer = nb; s.loop = true;
-        const bp = ac.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
-        const am = ac.createGain(); am.gain.value = 0.5;
-        const lfo = ac.createOscillator(); lfo.type = lfoType; lfo.frequency.value = 20; const lg = ac.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
-        const out = ac.createGain(); out.gain.value = 0;
-        s.connect(bp); bp.connect(am); am.connect(out); out.connect(master); s.start(); lfo.start();
-        return { out, lfo, bp };
-      };
-      return { scream: mk(3400, 3, "square"), crank: mk(1100, 2, "square") };
-    });
-    if (!loops) return;
-    const live = !S.paused && A.mode === "fight" && A.F;
-    const slip = live ? A.F.slip : A.mode === "bite" && A.bite && A.bite.load > 0 ? 1.2 : 0;
-    H.set(loops.scream.out.gain, Math.min(0.09, slip * 0.03), 0.04);
-    H.set(loops.scream.lfo.frequency, 26 + Math.min(60, slip * 9), 0.05);
-    H.set(loops.scream.bp.frequency, 3000 + Math.min(1400, slip * 160), 0.08);
-    const rv = live ? A.F.reelV : (A.mode === "wait" && !S.paused ? A.in.reel * RETRIEVE * 2 : 0);
-    H.set(loops.crank.out.gain, Math.min(0.05, rv * 0.016), 0.05);
-    H.set(loops.crank.lfo.frequency, 6 + rv * 6, 0.05);
-  }
+  // (the reel's ratchet, the drag's scream and the line singing are beds in js/audio.js, mixed by js/sr_sound.js from A.F)
 
   // ---------------------------------------------------------------- module
   function init(S, saved) {
@@ -878,8 +873,6 @@
   }
   const save = () => ({ drag: A.drag, log: A.log.slice(-60), said: A.said });
   function exit(S) {
-    const ac = window.Ambience && Ambience._ac && Ambience._ac();
-    if (ac && loops) { loops.scream.out.gain.setTargetAtTime(0, ac.currentTime, 0.05); loops.crank.out.gain.setTargetAtTime(0, ac.currentTime, 0.05); }
     if (S.boat) { S.boat.rig = null; S.boat.cmd = null; }
     S.camFocus = null; S.pause.qte = false; A.mode = "idle";
   }
@@ -897,7 +890,7 @@
     // (for tests and the next stages) what the rod is doing
     mode: () => A.mode, fight: () => A.F,
   };
-  if (window.SR) SR.register("angle", { order: 50, init, update, hud, key, pointer, wheel, save, audio, exit, release });
+  if (window.SR) SR.register("angle", { order: 50, init, update, hud, key, pointer, wheel, save, exit, release });
   // the line and the lure go over the rocks in front and under the light pass
   if (window.SR) SR.register("angleLine", { order: 75, draw });
 })();

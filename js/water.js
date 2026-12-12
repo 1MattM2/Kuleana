@@ -179,7 +179,9 @@
     function init(o) { level = o.level; TS = o.TS; TM = TS - 1; R = o.R; }
     // M: { W, H, flags (1 land, 2 open ocean, 4 beach near the ocean), dist (to shore: depth in water, distance
     // to the water on land), sea }
-    function paint(out, M, camX, camY, vw, vh, t) {
+    // (a Sea Roads map: M.x0/M.y0 place a window of the world, M.see makes the water see-through over the floor drawn
+    //  under it, deep water opaque; o.cloud (the light pass's cloud field) keeps the sun's glints out of the shade)
+    function paint(out, M, camX, camY, vw, vh, t, o) {
       {
         const gx0 = Math.floor(camX / 8) - 1, gy0 = Math.floor(camY / 8) - 1, gw = Math.ceil(vw / 8) + 3, gh = Math.ceil(vh / 8) + 3;
         if (!NZ || NZ.length < gw * gh) NZ = new Float32Array(gw * gh);
@@ -187,17 +189,19 @@
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) NZ[j * gw + i] = noise((gx0 + i) * 8 * 0.012, (gy0 + j) * 8 * 0.012);
       }
       tideGrid(camX, camY, vw, vh, t);
-      const W = M.W, H = M.H, F = M.flags, D = M.dist, sea = M.sea;
+      const W = M.W, H = M.H, F = M.flags, D = M.dist, sea = M.sea, X0 = M.x0 | 0, Y0 = M.y0 | 0, SEE = !!M.see;
+      const CL = o && o.cloud && o.cloud.k > 0.02 ? o.cloud : null;
+      const shaded = (wx, wy) => { const X = wx * 0.8 - wy * 0.6, Y = wx * 0.6 + wy * 0.8; return noise((X + CL.ax) / CL.s1, (Y + CL.ay) / CL.s1) * 0.65 + noise((X + CL.bx) / CL.s2 + 31.7, (Y + CL.by) / CL.s2) * 0.35 > CL.thr; };
       const deep = R.deep, mid = R.mid, shallow = R.shallow, vshallow = R.vshallow, river = R.river, riverDeep = R.riverDeep;
       const FOAM = R.FOAM, FOAM2 = R.FOAM2, CREST = R.CREST, SPARK = R.SPARK, SWASH = R.SWASH, SWASH2 = R.SWASH2;
       const aX = t * 1.3, aY = t * 0.55, bX = -t * 0.9 + 13, bY = t * 0.75 + 7, flow = t * 5, sparkFrame = Math.floor(t * 2), lace3 = (t * 3) | 0;
       for (let y = 0; y < vh; y++) {
         const wy = camY + y, row = y * vw, riverWob = (Math.sin(wy * 0.05 + t * 0.6) * 0.8) | 0;
-        if (wy < 0 || wy >= H) { out.fill(deep[0], row, row + vw); continue; }
-        const rowW = wy * W;
+        if (wy - Y0 < 0 || wy - Y0 >= H) { out.fill(deep[0], row, row + vw); continue; }
+        const rowW = (wy - Y0) * W - X0;
         for (let x = 0; x < vw; x++) {
           const wx = camX + x;
-          if (wx < 0 || wx >= W) { out[row + x] = deep[0]; continue; }
+          if (wx - X0 < 0 || wx - X0 >= W) { out[row + x] = deep[0]; continue; }
           const i = rowW + wx, f = F[i];
           if (f & 1) {
             // waves washing up the beach
@@ -217,19 +221,22 @@
           if (f & 2) {
             let de = d, lace = false;
             if (d < 16) { de = d + tideAt(wx, wy) * 6.5; lace = !rushing; }
-            let c;
+            let c, ab = 255;
             if (de < 2.5) c = FOAM;
             else if (de < 4.5 && hash2(wx >> 1, wy, sparkFrame) > 0.45) c = FOAM2;
             else if (lace && de < 9 && hash2(wx, wy, sparkFrame) > 0.86) c = FOAM2;
             else {
               const band = de + dith * 7;
               c = band > 54 ? deep[lv] : band > 32 ? mid[lv] : band > 16 ? shallow[lv] : vshallow[lv];
+              // see-through: the floor shows under shallow water, fading out by the deep band (a few dithered steps)
+              if (SEE) ab = band < 12 ? 84 : band < 20 ? 112 : band < 30 ? 146 : band < 40 ? 184 : band < 52 ? 222 : 255;
               // swells: crest lines rolling slowly toward the shore (out among the atolls, long thin lines across)
               if (d > 8 && d < 84) {
                 const nz = nzAt(wx, wy), ph = sea ? (wx * 0.45 + wy) * 0.021 + d * 0.012 + t * 0.1 + nz * 0.8 : d * 0.034 + t * 0.1 + nz * 0.7, fr = ph - Math.floor(ph);
                 if (fr < (sea ? 0.08 : 0.15)) {
                   const brk = sea ? noise(wx * 0.07 + t * 0.05, wy * 0.07) : noise(wx * 0.02 + t * 0.03, wy * 0.02), need = sea ? 0.62 + d * 0.002 : 0.46 + d * 0.004;
                   if (brk > need) {
+                    if (SEE) ab = ab < 200 ? ab + 56 : 255;
                     if (sea) c = fr < 0.035 && brk > need + 0.06 ? vshallow[3] : shallow[lv < 3 ? lv + 1 : 3];
                     else if (fr < 0.06) c = CREST;
                     else if (fr < 0.11) c = vshallow[3];
@@ -237,9 +244,9 @@
                   }
                 }
               }
-              if (band > 26 && lv >= 2 && hash2(wx >> 1, wy >> 1, sparkFrame) > 0.997) c = SPARK;
+              if (band > 26 && lv >= 2 && hash2(wx >> 1, wy >> 1, sparkFrame) > 0.997 && !(CL && shaded(wx, wy))) { c = SPARK; ab = 255; }
             }
-            out[row + x] = c;
+            out[row + x] = ab === 255 ? c : (c & 0x00ffffff) | (ab << 24);
           } else {
             // river / lagoon: the water flows gently south
             const lr = level[((wx + riverWob) & TM) + ((((wy - flow) | 0) & TM) * TS)], lv2 = lr > lb ? lr : lb;
@@ -265,11 +272,12 @@
       if (m.k === "init") K.init(m);
       else if (m.k === "map") maps[m.id] = m;
       else if (m.k === "drop") delete maps[m.id];
-      else if (m.k === "paint") { const M = maps[m.id]; if (M) K.paint(new Uint32Array(m.buf), M, m.x, m.y, m.w, m.h, m.t); postMessage(m, [m.buf]); }
+      else if (m.k === "paint") { const M = maps[m.id]; if (M) K.paint(new Uint32Array(m.buf), M, m.x, m.y, m.w, m.h, m.t, m.o); postMessage(m, [m.buf]); }
     };
   }
   // flags + distance: the five per-pixel arrays of a water map packed into two
   function pack(Wd) {
+    if (Wd.flags && Wd.dist) return Wd;        // (already packed: a Sea Roads window, with its own x0, y0 and see)
     const N = Wd.W * Wd.H, flags = new Uint8Array(N), dist = new Uint8Array(N), terr = Wd.terr, wd = Wd.waterDist, ld = Wd.landDist, oc = Wd.oceanMask, no = Wd.nearOcean;
     for (let i = 0; i < N; i++) { if (terr[i] !== 0) { flags[i] = 1 | (no[i] ? 4 : 0); dist[i] = ld[i]; } else { flags[i] = oc[i] ? 2 : 0; dist[i] = wd[i]; } }
     return { W: Wd.W, H: Wd.H, flags, dist, sea: !!Wd.sea };
@@ -300,11 +308,12 @@
         let m = sentMaps.find((q) => q.wd === Wd);
         if (!m) {
           const P = pack(Wd); m = { wd: Wd, id: ++mapSeq };
-          worker.postMessage({ k: "map", id: m.id, W: P.W, H: P.H, flags: P.flags, dist: P.dist, sea: P.sea }, [P.flags.buffer, P.dist.buffer]);
+          worker.postMessage({ k: "map", id: m.id, W: P.W, H: P.H, flags: P.flags, dist: P.dist, sea: P.sea, x0: P.x0 | 0, y0: P.y0 | 0, see: !!P.see }, [P.flags.buffer, P.dist.buffer]);
           sentMaps.unshift(m); while (sentMaps.length > 2) worker.postMessage({ k: "drop", id: sentMaps.pop().id });
         }
         curMap = m;
-        if (have) { spare.push(have.buf); have = null; }
+        // (a window moved on over the same world, Wd.cont: the last water stays up, shifted, until the new one lands)
+        if (have && !Wd.cont) { spare.push(have.buf); have = null; }
       }
       const w = vw + MARGIN * 2, h = vh + MARGIN * 2;
       if (!wCanvas || wCanvas.width !== w || wCanvas.height !== h) { [wCanvas, wCtx] = K.canvas(w, h); spare = []; if (have) have = null; }
@@ -312,7 +321,7 @@
       // ask for the next frame as soon as the worker is free (one in flight at a time)
       if (!pending) {
         let buf = spare.pop(); if (!buf || buf.byteLength !== w * h * 4) buf = new ArrayBuffer(w * h * 4);
-        pending = true; worker.postMessage({ k: "paint", id: curMap.id, x: camX - MARGIN, y: camY - MARGIN, w, h, t: t + 0.016, buf }, [buf]);
+        pending = true; worker.postMessage({ k: "paint", id: curMap.id, x: camX - MARGIN, y: camY - MARGIN, w, h, t: t + 0.016, buf, o: Wd.paintOpt || null }, [buf]);
       }
       if (have && have.w === w && have.h === h) {
         const dx = have.x - camX, dy = have.y - camY;
@@ -324,10 +333,10 @@
     // no worker: paint here, every other frame (in between, last frame's water shifted with the camera)
     if (!kernel) { kernel = makeKernel(); kernel.init(kernelInit()); }
     ensure(vw, vh);
-    if (sent && sent.wd === Wd && sent.vw === vw && sent.vh === vh && !sent.skipped && Math.abs(camX - sent.x) < 6 && Math.abs(camY - sent.y) < 6) { sent.skipped = true; dst.drawImage(canvas, sent.x - camX, sent.y - camY); return; }
+    if (sent && (sent.wd === Wd || Wd.cont) && sent.vw === vw && sent.vh === vh && !sent.skipped && Math.abs(camX - sent.x) < 6 && Math.abs(camY - sent.y) < 6) { sent.skipped = true; dst.drawImage(canvas, sent.x - camX, sent.y - camY); return; }
     sent = { wd: Wd, vw, vh, x: camX, y: camY, skipped: false };
     let P = localMaps.get(Wd); if (!P) { P = pack(Wd); localMaps.clear(); localMaps.set(Wd, P); }
-    kernel.paint(out, P, camX, camY, vw, vh, t);
+    kernel.paint(out, P, camX, camY, vw, vh, t, Wd.paintOpt || null);
     ctx.putImageData(img, 0, 0);
     dst.drawImage(canvas, 0, 0);
   };

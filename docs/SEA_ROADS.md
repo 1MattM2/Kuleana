@@ -268,6 +268,10 @@ A public building the town is proud of:
 
 ### Mobile
 - **Layouts:** a refactored `TouchPad.layout('base'|'sr_sail'|'sr_fight'|'sr_deck')` plus `TouchPad.axes`.
+- **The sailing layout:**
+  - left = the HELM wheel, orders to Nalu: slide left or right a little for port or starboard a little, all the way over for hard over (held there, he keeps her coming round until you let go), up for "steady as she goes", down for "hold her here";
+  - top right = ORDERS, the whole list (also there while the lure is out);
+  - right side = CAST, SAIL, TRIM and the SHEET slider.
 - **The fight layout:**
   - left stick = rod angle (pump, side pressure);
   - right side = crank wheel (angular velocity) and a drag slider;
@@ -278,6 +282,33 @@ A public building the town is proud of:
 - **Portrait:** blocked by an overlay that can't be dismissed, and the solo clock pauses.
 - **Vibration:** on Android where supported; iOS has none.
 - **iOS:** fullscreen only via Add to Home Screen.
+- **HUD placement:** the fight's gauge goes up under the clock whenever the boat is low on the screen, so it never covers her (iPhone SE and 14 in landscape).
+
+### Controls: you command, Nalu steers
+- **The helm is Nalu's** (`sr_helm`). You give orders; he steers by them and answers each one, on screen over the boat and in a wordless voice.
+  - **Orders:**
+    - port or starboard a little (15°) or hard over (60°);
+    - keep her coming round, then steady;
+    - steady as she goes;
+    - head for a chart mark;
+    - take us over there (right-click the water, or on a phone ORDERS > Where I tap);
+    - follow the birds, or a fish showing;
+    - hold her here;
+    - heave to;
+    - take us home.
+  - **How he sails:**
+    - he beats to windward, tacking (working the oar in light air) or gybing when she has no way on;
+    - he routes round the reef and the rocks (A* on the tile grid, pulled tight) and looks ahead for shoal water;
+    - he bears her off when she's in irons and pushes her off when she touches;
+    - with the sail down, he sculls her;
+    - he plans with a third of a fathom to spare under the keel (tighter only if there's no other way), and a leg to windward costs more, much more between hazards;
+    - with no room to tack, or in water too shallow to sail, he poles her (or sculls her in deeper water), off a flat first toward the deepest water near;
+    - with no way on in open water he bears away onto a close reach for a few seconds to build speed;
+    - holding a spot: at anchor under 10 fm; deeper, hove to about 50° off the wind with the sail spilled (on the oar with it down), drifting back and shooting up to the spot when she's blown off. The player's sheet still counts: hauled hard in, she won't sit still, and he says so.
+- **The sail is yours:** X hoists and lowers it, W/S hauls in and eases out the sheet (it's yours from the start), T lets Nalu trim.
+- **Every control in one place** (`sr_controls`):
+  - the settings menu's Controls tab lists every control for keyboard and touch while the Sea Roads is up, and the island's tabs are hidden;
+  - a compact, context-sensitive strip at the top of the screen can be switched on or off (Settings > Controls, or H) and is remembered (`localStorage "kuleana.seaprefs"`), along with the clock (F3).
 - **Memory:** cap each region's water map at about the island's pixel count, built from tile-resolution fields without Float32 temporaries. Keep the heap under 300 MB on iPhone.
 
 ### Architecture
@@ -301,6 +332,9 @@ A public building the town is proud of:
   | `sr_story` | the hidden story |
   | `sr_net` | co-op |
   | `sr_touch` | touch layouts |
+  | `sr_helm` | Nalu at the helm: your orders, his steering (routes, tacking, holding a spot) |
+  | `sr_controls` | every control in one list: the settings menu's Controls tab and the strip at the top of the screen |
+  | `sr_sound` | listens to the mode and mixes its sound (the sounds themselves live in `audio.js`) |
 - **Changes to `main.js`:**
   - in `frame()`, after the Title check, `if (SR.active) { SR.frame(); K.perf.tick(); rAF; return; }`;
   - gate keydown, keyup, pointerdown and wheel while SR is active;
@@ -310,7 +344,11 @@ A public building the town is proud of:
 - **Audio:**
   - scene names start with `sr_`, through an early branch in `Amb.update`;
   - `Amb.bed()` (wrapped in keep) holds long loops such as the drag scream, rigging and creaks;
-  - new one-shot sounds are pre-rendered.
+  - new one-shot sounds are pre-rendered;
+  - the beds (sea, surf, wind, hull, sail, reel, drag, line, boil, rain) are built once in `audio.js` and mixed from
+    `Amb.srMix`, which `sr_sound` fills each frame from the boat, the rod, the fish and the weather;
+  - a sound from a place: `Amb.sfxAt(kind, x, y, vol)` (louder near the boat, panned, dulled with distance);
+    the crew speaks wordlessly through `SRSound.crew(kind)` (the words go on screen).
 - **Pure modules:** `sr_angle`, `sr_time` and `sr_econ` are pure (seeded) so they can be tested.
 
 ### Milestones (each pushed)

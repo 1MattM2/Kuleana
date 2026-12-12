@@ -178,7 +178,7 @@
     SR.keys = {}; SR.pressed = {}; SR.released = {}; SR.paused = false;
     SR.pause.building = SR.pause.qte = SR.pause.allDocked = false;
     SR.net = { helloed: {}, hostHello: false, hostAway: false, solo: null, sendT: 0 };
-    SR.cam.x = SR.cam.y = 0; SR.mix = {};
+    SR.cam.x = SR.cam.y = 0; SR.mix = {}; lastMix = null;
     toasts.length = 0; errs.clear();
     SR.active = true;
     fitView();
@@ -218,10 +218,10 @@
     if (down("key", code, isDown, !!repeat, SR)) return;
     if (!isDown || repeat) return;
     // nobody took it: the mode's own keys
-    if (code === "Escape") { releaseKeys(); window.Menu && Menu.toggle(true); }
+    if (code === "Escape") { releaseKeys(); window.Menu && Menu.toggle(true); }     // (js/menu.js opens on the Sea Roads' own tab)
     else if (code === "KeyC") { releaseKeys(); window.Menu && Menu.toggle(true, "coop"); }
     else if (code === "KeyM") window.Ambience && Ambience.toggleMute && Ambience.toggleMute();
-    else if (code === "F3") SR.showClock = !SR.showClock;
+    else if (code === "F3") SR.showClock = !SR.showClock;      // (js/sr_controls.js takes F3 first and keeps the choice)
   };
   // a pointer in game pixels (the screen-fixed layer's coordinates); world = p + SR.cam
   SR.toG = function (e) {
@@ -311,18 +311,23 @@
     if (SR.TOUCH) y = SR.hintTop() + (SR.hintY || 0);
     const w = Math.max(...lines.map((l) => s.measureText(l).width / u));
     s.globalAlpha = alpha === undefined ? 1 : alpha;
-    s.fillStyle = "rgba(8,18,48,0.62)"; s.fillRect(Math.round((SR.VW / 2 - w / 2 - 4) * u), Math.round((y - 2) * u), Math.round((w + 8) * u), Math.round((lh * lines.length + 2) * u));
+    // (a dark panel with a warm rule under it: readable over bright shallows and white water alike)
+    const bx = Math.round((SR.VW / 2 - w / 2 - 5) * u), by = Math.round((y - 3) * u), bw = Math.round((w + 10) * u), bh = Math.round((lh * lines.length + 4) * u);
+    s.fillStyle = "rgba(8,18,48,0.86)"; s.fillRect(bx, by, bw, bh);
+    s.fillStyle = "rgba(240,200,120,0.55)"; s.fillRect(bx, by + bh - Math.max(1, u >> 1), bw, Math.max(1, u >> 1));
     lines.forEach((l, i) => SR.text(s, l, SR.VW / 2, y + i * lh, px, col || "#e2faf6", "center"));
     s.globalAlpha = 1;
     if (SR.TOUCH) SR.hintY = (SR.hintY || 0) + lh * lines.length + 6;       // (a second hint this frame goes under the first)
     return lh * lines.length + 2;
   };
   // on a phone: where hints start (under the clock, and under any toast)
-  SR.hintTop = () => Math.max(SR.showClock ? 6 + (SR.textPx(6) + 3) * 3 + 4 : 8, toasts.length ? 30 + toasts.length * 30 : 0);
+  // (and under the controls strip, when it shows: SR.topY, set by js/sr_controls.js)
+  SR.hintTop = () => (SR.topY || 0) + Math.max(SR.showClock ? 6 + (SR.textPx(6) + 3) * 3 + 4 : 8, toasts.length ? 30 + toasts.length * 30 : 0);
   const toasts = [];
   SR.toast = (title, sub, secs) => { toasts.push({ title, sub: sub || "", t0: SR.time, d: secs || 4.5 }); if (toasts.length > 3) toasts.shift(); };
 
   // ---------------------------------------------------------------- the frame
+  let lastMix = null;
   SR.frame = function (dt, now) {
     if (!SR.active) return;
     const v = fitView(); if (!v) return;
@@ -342,13 +347,18 @@
     netTick();
     if (SR.isHost() && SR.slot && SR.time - (SR.saveT || 0) > 60) SR.save();
     render(v);
-    // the sound of the sea: a module may fill SR.mix; otherwise the wind and a steady swell
+    // the sound of the sea: the modules fill SR.mix as they update. Paused (the menu, the phone upright) nothing
+    // updates, so the last frame's mix holds, marked paused (the beds hold steady; no laps, breakers or reel); only
+    // with nothing at all yet, the wind alone (no surf: open water must not roar)
     if (window.Ambience && Ambience.update) {
       const w = SR.env.wind;
+      if (SR.paused && lastMix) SR.mix = Object.assign({}, lastMix, { paused: 1 });
+      else if (SR.paused) SR.mix.paused = 1;
       if (SR.mix.wind === undefined) SR.mix.wind = w.speed;
-      if (SR.mix.surf === undefined) SR.mix.surf = 0.35 + 0.3 * w.strength;
+      if (SR.mix.surf === undefined) SR.mix.surf = 0;
       Ambience.srMix = SR.mix;
       Ambience.update(SR.time, SR.listener.x, SR.listener.y);
+      if (!SR.paused) lastMix = SR.mix;
       SR.mix = {};
     }
   };
@@ -356,14 +366,17 @@
     const g = SR.g, ug = SR.ug, VW = SR.VW, VH = SR.VH, u = v.SCALE, s = v.sctx;
     // the deep: the darkest water step until a sea module paints over it
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = PAL.css(PAL.R.water[0]); g.fillRect(0, 0, VW + 1, VH + 1);
-    ug.setTransform(1, 0, 0, 1, 0, 0); ug.clearRect(0, 0, VW, VH);
+    // (the screen-fixed pixel layer only when some module draws on it: each full-screen scaled blit is a real cost on a
+    // phone, and the sea's own layer is the one that has to go up every frame)
+    const ui = SR.mods.some((m) => m.ui);
+    if (ui) { ug.setTransform(1, 0, 0, 1, 0, 0); ug.clearRect(0, 0, VW, VH); }
     SR.cam.ix = Math.floor(SR.cam.x); SR.cam.iy = Math.floor(SR.cam.y);
     each("draw", g, SR);
-    each("ui", ug, SR);
+    if (ui) each("ui", ug, SR);
     s.setTransform(1, 0, 0, 1, 0, 0); s.imageSmoothingEnabled = false; s.globalAlpha = 1;
     const fx = Math.round((SR.cam.x - SR.cam.ix) * u), fy = Math.round((SR.cam.y - SR.cam.iy) * u);
     s.drawImage(SR.G, -fx, -fy, (VW + 1) * u, (VH + 1) * u);
-    s.drawImage(SR.U, 0, 0, VW * u, VH * u);
+    if (ui) s.drawImage(SR.U, 0, 0, VW * u, VH * u);
     SR.hintY = 0;
     each("hud", s, u, SR);
     ownHud(s, u);
@@ -380,7 +393,7 @@
       const E = SR.env, px = 6, th = SR.textPx(px) + 3;
       const l1 = `Day ${E.phase.day + 1}  ${SRTime.clockText(SR.clock.t)}  ${E.moon.name}`;
       const l2 = `Tide ${E.tide.rising ? "rising" : "falling"} ${Math.round(E.tide.h * 100)}%  Wind ${compass(E.wind.from)} ${Math.round(E.wind.speed * 20)} kt  ${E.season.name}`;
-      const x0 = SR.TOUCH ? 30 : 6, y0 = 6;
+      const x0 = SR.TOUCH ? 30 : 6, y0 = 6 + (SR.topY || 0);
       s.font = SR.font(px); const w = Math.max(s.measureText(l1).width, s.measureText(l2).width) / u;
       s.fillStyle = "rgba(8,18,48,0.62)"; s.fillRect((x0 - 3) * u, (y0 - 2) * u, (w + 6) * u, (th * 2 + 2) * u);
       SR.text(s, l1, x0, y0, px, "#fcdd76");
@@ -396,7 +409,7 @@
     toasts.forEach((q, i) => {
       const a = SR.time - q.t0, al = Math.min(1, a * 2, (q.d - a) / 1.2);
       s.globalAlpha = Math.max(0, al);
-      const y = 30 + i * 30;
+      const y = 30 + i * 30 + (SR.topY || 0);
       SR.text(s, q.title, VW / 2, y, 14, "#fcdd76", "center");
       if (q.sub) SR.text(s, q.sub, VW / 2, y + SR.textPx(14) + 2, 7, "#e2faf6", "center");
       s.globalAlpha = 1;
